@@ -1,0 +1,36 @@
+The One Off Two (OO-2)
+======================
+
+The OO-2 is the OO-1's successor, and a fresh start. It is a new machine with its own repository, not a revision of
+the OO-1: the OO-1 is frozen at 1.0, and the OO-2 takes from it only what is chosen and ported here.
+
+**Status: nothing yet.** This repository was made on 2026-12-01, when the 6502 project was split. What the OO-2
+is, and which parts of the OO-1 it starts from, the owner decides in an OO-2 kickoff.
+[PORTS.md](PORTS.md) lists the candidates; nothing has been ported.
+
+## Where its parts come from
+
+- **The hardware** is ported from [oo-1](https://github.com/jeffersonjhunt/oo-1): its design record (`hw/`), the
+  ROM BIOS and `backplane.inc` (`backplane/`), the machine file. A chosen file comes here with its history
+  (`git filter-repo`), and from then on it is the OO-2's and changes here. Nothing here links to oo-1's files or
+  builds from them.
+- **The operating system** is [oodos](https://github.com/jeffersonjhunt/oodos): OODOS 1.x stays the OO-1's, and
+  OODOS 2.x, for the OO-2, will develop on oodos's main. OODOS 2.x takes the OO-2's register map from this
+  repository.
+- **The emulator** is [ooe-6502](https://github.com/jeffersonjhunt/ooe-6502), the One Off Emulator for 6502. The
+  OO-2 will run on it as a machine file of its own, and its tests use ooe-6502's testing API.
+
+## The sibling repositories
+
+| Repository | What |
+|---|---|
+| [oo-1](https://github.com/jeffersonjhunt/oo-1) | the One Off One: its hardware design, ROM BIOS and Technical Reference, frozen at 1.0 |
+| [oodos](https://github.com/jeffersonjhunt/oodos) | One Off DOS: OODOS, OOLIB, OOUI, GW-BASIC, and the Programmer's and User's Guides |
+| [ooe-6502](https://github.com/jeffersonjhunt/ooe-6502) | the emulator, its WebAssembly build and the web app |
+| [6502](https://github.com/jeffersonjhunt/6502) | the archive: the whole project until the split |
+
+Working here? Read [AGENTS.md](AGENTS.md) first.
+
+## Licence
+
+MIT ([LICENSE](LICENSE)).
