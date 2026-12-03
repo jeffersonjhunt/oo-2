@@ -4174,7 +4174,10 @@ widths, and how the CPU card grants the bus. This supersedes the switch list in 
     all, the OO-1's open question 1);
   - the flash and the bridge's and the DMA controller's own registers are the CPU card's and answer no backplane
     cycle, so EXAM there reads `$FF`.
-- **EXAM and DEP work only while halted,** as on the PDP-11.
+- **EXAM and DEP, halted or running** (decided 2026-12-03, the emulator's M5, points 1-3). Halted, as on the PDP-11,
+  they take no time. Running, the card asks for the bus by RDY and the CPU card's arbiter grants it
+  ([taking the bus](#taking-the-bus-the-cpu-cards-grant)): four cycles, the grant, the take, the access and the idle
+  cycle, the access taking the same built-in wait states as the CPU's (one on an I/O cycle and on an aperture read).
 - **Live lights.** The CPLD latches the address, the data and the status on every bus cycle, so the lights glow with
   real bus activity and freeze when halted.
 - **Wiring.** Shift-register chains, or LED drivers, keep the card to the panel down to one ribbon cable.
