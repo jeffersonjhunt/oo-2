@@ -2,21 +2,20 @@
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point.
 >
-> **Rewritten by the OO-2's spec, batch 5 (2026-12-02, a draft for the owner's dispositions,
-> [the plan](plans/spec.md)):** this file is now the OO-2's plan for its diagnostics, per stage and per card, at the
+> **Rewritten by the OO-2's spec, batch 5 (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** this file is now the OO-2's plan for its diagnostics, per stage and per card, at the
 > level of what each stage checks, not of code. The OO-1's record (its plans 1 and 2, the questions and answers, D1-D3
 > as built, DIAG.COM, SYSINFO's first build, the notes for BIOS 0.20-0.24) is deleted here: oo-1 v1.0.1 keeps it
 > ([its diag.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/diag.md)). The registers batch 2 removed
-> (the OO-1's bridge and DMA IDs, its windows and their bits) are no longer named. A choice is marked **OO-2
-> (decided 2026-12-02)** where the kickoff or a batch's dispositions decided it, and **OO-2 (proposed, for the
-> owner)** otherwise; the choices are among [design.md's batch 5 open points](design.md#batch-5s-open-points) (its
-> 24th).
+> (the OO-1's bridge and DMA IDs, its windows and their bits) are no longer named. The plan was batch 5's 24th open
+> point, decided as recommended; a **proposed** mark is left only where the ROM work, batch 4's cards, batch 6 or
+> OODOS 2.x still owns a detail, and names it ([What is left](#what-is-left)).
 
 ## What carries from the OO-1 ##
 
 **OO-2 (decided 2026-12-02, batch 1's 3 and batch 2's 11):** the diagnostics are in the ROM, in flash pages 6 and 7,
-and run from the ROM's slots. **Carried, as the OO-1's owner decided them (2026-11-13 and 2026-11-14), and proposed
-for the OO-2:**
+and run from the ROM's slots. **Carried, as the OO-1's owner decided them (2026-11-13 and 2026-11-14), and decided
+for the OO-2 (2026-12-02, batch 5's dispositions):**
 
 - **All of them in the ROM,** dead-test style: a core that runs with no working RAM assumed, then every memory test
   over all of RAM, then every card. The ROM owns the machine while they run, so nothing is OODOS's and nothing is
@@ -45,7 +44,7 @@ ROM's side of the hand-off.
 
 ## Where they run ##
 
-**OO-2 (proposed, for the owner).**
+**OO-2 (decided 2026-12-02, batch 5's dispositions; the ROM work owns the code and may move details).**
 
 - **Pages 6 and 7** of the flash, 128 KB (the OO-1's had 48 KB in three 16 KB blocks), with the BIOS's fixed page 0
   holding only the entry, the switch check and the hand-off.
@@ -64,7 +63,7 @@ ROM's side of the hand-off.
 
 ## Stages and order ##
 
-**OO-2 (proposed, for the owner).** Each stage needs only what the ones before it proved.
+**OO-2 (decided 2026-12-02, batch 5's dispositions; the ROM work owns the code and may move details).** Each stage needs only what the ones before it proved.
 
 | Stage | Page | What it checks | Needs | No RAM? |
 |---|---|---|---|---|
@@ -151,11 +150,18 @@ Stages 9-11, and Ethernet's later: one routine for every card that takes the dev
 | P6 | the event path: with DP_IEN's EVT on, a NOP's REPLY pulls the card's line (its poll bit 0, IRQWHO its ID); read, the line lets go |
 | P7 | FREEALL and CTRL's RESET at the end, so the boot finds the card as a power-on leaves it |
 
-**Video and sound** (stages 9 and 10) add their class's tests: for video, the aperture (a surface given by MEM_HOST,
-written and read through `VIDEO_APERTURE`, checked by CHECKSUM), its display registers, the beam's frame rate, and the
-interactive test card; for sound, its parts' self-test, a short stream's rate, and the interactive tones. **Their
-detail is batch 4's,** with those cards' registers and commands; the OO-1's tests V1-V8 and S1-S10 are their starting
-point.
+**Video and sound** (stages 9 and 10) add their class's tests, on [design.md's Video](design.md#video) and
+[Sound](design.md#sound):
+
+- **Video** (ID byte `$93`, DP_DEVICE `$0093`): SELFTEST with `VIDEO_T_MEMORY`, `VIDEO_T_LINES` and `VIDEO_T_DRAW`;
+  the aperture, a surface given by MEM_HOST, written and read through `VIDEO_APERTURE` and checked by CHECKSUM;
+  `VIDEO_STATUS`'s VBLANK and `VIDEO_LINE` timed against the timebase for the frame and line rates; and the
+  interactive test card.
+- **Sound** (ID byte `$A3`, DP_DEVICE `$00A3`): SELFTEST with `SOUND_T_STORE`, `SOUND_T_WAVE`, `SOUND_T_SIDS` and
+  `SOUND_T_CODEC`; a short stream's rate; and the interactive tones.
+
+**Proposed, for the ROM work:** the order of these tests and their limits; the OO-1's V1-V8 and S1-S10 are their
+starting point.
 
 **The OO-AP** (stage 11) adds: a scalar FADD and FMUL on known MBF32 and MBF64 values, read back through OPBUF;
 division by zero setting ERRCODE's DZ; FTOA through TEXT; a JOB (VADD over 1,000 elements in two handles), its REPLY
@@ -200,8 +206,8 @@ OO-2 ROM DIAGNOSTICS 0.1          BIOS 0.1          PASS 1         QUICK
       $1A4123: READ 08, WROTE 00, BIT 3
  7  NORTH BRIDGE $D5; CLOCK 10227272 HZ .................... PASS
  8  DMA $84, 8 CHANNELS, TOP 1 MB .......................... PASS
- 9  VIDEO ................................................... PASS
-10  SOUND ................................................... PASS
+ 9  VIDEO $93 ............................................... PASS
+10  SOUND $A3 ............................................... PASS
 11  OO-AP $51 ............................................... SKIP
 12  SD $72 (READ ONLY), DISK II $C1 ........................ PASS
 13  USB $B2, SERIAL $61, PANEL $E2 ......................... PASS
@@ -214,8 +220,8 @@ CONT OR RETURN: BOOT        EXAM OR ESC: MONITOR
 
 The plan above is at the level of what each stage checks. Left for later, each with its owner:
 
-1. **Video's and sound's stages in detail** (stages 9 and 10, their class tests and interactive tests): batch 4's
-   registers and commands decide them.
+1. **Video's and sound's stages in detail** (stages 9 and 10: the order, the limits, the test card's and the tones'
+   content): the ROM work's, on batch 4's registers and commands.
 2. **The ROM's side:** the entry in the fixed page, the monitor's command for it, the hand-off from OODOS 2.x, the
    pages' layout and the sums' table: the ROM work's (roadmap C6), with the jump table.
 3. **`DIAG` at `A>` and SYSINFO:** OODOS 2.x's, including whether SYSINFO keeps the OO-1's exception (a program that

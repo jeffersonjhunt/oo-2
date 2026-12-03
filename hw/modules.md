@@ -10,11 +10,14 @@
 > carries nothing for them; batch 2's /ML, /BREQ2 and /BGNT2, which took RSV1, BR0 and BR1 for SMP, are undone.)
 > The positions are still the owner's. The module ID list's memory rows are the OO-2's.
 >
-> **The OO-2's spec, batch 5 (2026-12-02, proposed until the owner's dispositions):** the module ID list is the
+> **The OO-2's spec, batch 5 (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** the module ID list is the
 > OO-2's, with each card's ID byte ([design.md](design.md), each card's section); the chain and the notes name the
 > flash, not ROM A and ROM B; the interrupt poll answers on D(ID) across D0-D15, as batch 2's poll registers (IRQL
-> and IRQH) read it; and RSV1 is proposed for **/XGNT,** the CPU card's grant to the Console card or the bus spy
-> ([design.md, "Taking the bus"](design.md#taking-the-bus-the-cpu-cards-grant), batch 5's open point 14).
+> and IRQH) read it; and the Console card and the bus spy ask for the bus by RDY and are granted it by the CPU card's
+> **external grant,** a cycle with /DMA and /IACK low and PS0-PS3 `0xE`, before they pull BE
+> ([design.md, "Taking the bus"](design.md#taking-the-bus-the-cpu-cards-grant), batch 5's point 14). No contact is
+> added: RSV1 stays spare.
 
 ## Chain ##
 
@@ -52,7 +55,8 @@ the grounds are open, for the owner's board design.
 
 Dir is seen from the CPU card. OUT: the CPU card drives it. IN: a card drives it. IN/OUT: both. OUT (master): the
 master holding the bus drives it, which is the CPU card (the north bridge, or the DMA controller beside it), or the
-Console card or the bus spy once it has taken the bus with BE. While the Console card or the bus spy holds BE, the
+Console card or the bus spy once it has taken the bus with BE, which it pulls only after it has asked by RDY and
+seen the CPU card's external grant (/DMA and /IACK low, PS0-PS3 `0xE`). While the Console card or the bus spy holds BE, the
 CPU card lets go of /WORD, /OE, /MEM and PS0-PS3 as well as the address, the data and RWB; a master that makes only
 byte cycles, such as the bus spy, may leave /WORD to its pull-up. /IACK and /DMA stay the CPU card's. In the cycle
 it pulls BE low, the Console card or the bus spy enables its own drivers, with /MEM and /OE high, RWB a read and
@@ -91,9 +95,9 @@ again at once (B6, review rounds 2 and 3).
 | A37 | GND | | ground, beside PHI2 |
 | A38 | PHI2 | OUT | the CPU clock, 50% duty |
 | A39 | GND | | ground, beside PHI2 |
-| A40 | RDY | IN/OUT | ready; open drain, pulled up; the DMA controller's and the Console card's only (a slow card uses /WAIT) |
-| A41 | BE | IN/OUT | bus enable; open drain, pulled up; low floats the CPU (its address, data and RWB) and the north bridge's address drivers, and the DMA controller, the Console card or the bus spy then drives the bus; the DMA controller (on the CPU card), the Console card and the bus spy pull it |
-| A42 | /WAIT | IN | a slow card's wait states; open drain, pulled up (about 470 Ω for 8.18 MHz: [clock-8mhz.md](clock-8mhz.md#the-backplane-at-818-mhz)); the north bridge turns it into RDY for the CPU, and the DMA controller stretches its grant by it |
+| A40 | RDY | IN/OUT | ready; open drain, pulled up; the DMA controller's, and the Console card's and the bus spy's request for the bus (or a halt), which the CPU card passes to the CPU at a cycle boundary (a slow card uses /WAIT) |
+| A41 | BE | IN/OUT | bus enable; open drain, pulled up; low floats the CPU (its address, data and RWB) and the north bridge's address drivers, and the DMA controller, the Console card or the bus spy then drives the bus; the DMA controller (on the CPU card) pulls it, and the Console card or the bus spy only after the CPU card's external grant ([design.md](design.md#taking-the-bus-the-cpu-cards-grant)) |
+| A42 | /WAIT | IN | a slow card's wait states; open drain, pulled up (about 470 Ω, back up in about 26 ns, a quarter of the 97.8 ns cycle at 10.23 MHz: [clock-8mhz.md, the backplane at 10.23 MHz](clock-8mhz.md#the-backplane-at-818-mhz); when a card must pull it: [design.md](design.md#wait-states-and-the-read-budget)); the north bridge turns it into RDY for the CPU, and the DMA controller stretches its grant by it |
 | A43 | SYNC | OUT | opcode fetch: the W65C816S's VDA and VPA both high (single step, the bus spy) |
 | A44 | GND | | ground, beside OSC |
 | A45 | OSC | OUT | the 14.31818 MHz master clock |
@@ -111,7 +115,7 @@ again at once (B6, review rounds 2 and 3).
 | B8 | BR2 | | reserved, as BR0 |
 | B9 | /DREQ | IN | a card's DMA request; one open-drain line all cards share, pulled up |
 | B10 | GND | | ground |
-| B11 | RSV1 | | spare: routed to every slot, no card connects it. Batch 5 proposes it for **/XGNT** (OUT: the CPU card's grant to the Console card or the bus spy, after a request on RDY; [design.md](design.md#taking-the-bus-the-cpu-cards-grant)) |
+| B11 | RSV1 | | spare: routed to every slot, no card connects it (batch 5 considered a grant line here, and grants by a cycle instead) |
 | key | | | |
 | B12 | GND | | ground |
 | B13-B16 | A0-A3 | OUT (master) | address; A0-A6 are also a card's register select |
@@ -128,8 +132,8 @@ again at once (B6, review rounds 2 and 3).
 | B42 | GND | | ground |
 | B43-B46 | PS0-PS3 | OUT (master) | module ID: the card of the I/O block; `0xD` on the CPU's memory cycle, `0x8` on DMA's own cycles, the card's in a fly-by grant, `0xE` while the Console card or the bus spy holds the bus; pulled up, to `0xF`, the idle bus's ID, never a card's, so a cycle no master drives selects no card's registers |
 | B47 | GND | | ground |
-| B48 | /IACK | OUT | the north bridge's interrupt poll (with /DMA low too: the DMA controller's request poll); pulled up |
-| B49 | /DMA | OUT | the DMA controller's poll and grant cycles; in a grant the card named on PS0-PS3 moves its data register; pulled up |
+| B48 | /IACK | OUT | the north bridge's interrupt poll (with /DMA low too: the DMA controller's request poll with PS0-PS3 `0x8`, or the external grant with `0xE`); pulled up |
+| B49 | /DMA | OUT | the DMA controller's poll and grant cycles, and the external grant (with /IACK); in a DMA grant the card named on PS0-PS3 moves its data register; pulled up |
 
 **The counts.** 68 lines (65 signals and BR0-BR2), 6 +5V, 23 GND and 1 spare: 98 contacts, 49 a side (batch 2, as
 corrected; the OO-1's draft had 67 lines and 2 spares).

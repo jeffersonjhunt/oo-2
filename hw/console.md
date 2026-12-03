@@ -3,7 +3,8 @@
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
 > OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
 >
-> **The OO-2's spec, batch 5 (2026-12-02, proposed until the owner's dispositions):** superseded by
+> **The OO-2's spec, batch 5 (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** superseded by
 > [design.md, "Front Panel"](design.md#front-panel): 24 address switches and lights (A0-A23), the data lights 8, the
 > TOPRAM light and bits, and the Console card's registers at `$F8E000`. This early note is kept as the panel's first
 > sketch; where it differs, design.md stands.

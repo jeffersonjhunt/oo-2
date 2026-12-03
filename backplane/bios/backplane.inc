@@ -14,17 +14,12 @@
 ;     (SOUND_), on the device protocol, rewritten in place below, each headed so, at their OO-2 blocks (IO_BASE + ID x
 ;     $1000). Every name in them is in hw/design.md's text. Revision 2's slots, port and MEMSIZE, and sound revision
 ;     3's own registers, device commands and protocol-level codes (now the DP_ names), are deleted.
-;   - Still the OO-1's: the other cards, after the second rule. Each keeps the OO-1's registers, at the OO-1's I/O
-;     addresses ($C000 + module ID x $80), until batch 5 places them in its OO-2 block (IO_BASE + ID x $1000, the
-;     OO-1's 128 bytes first) and rewrites them.
-
-; Batch 5's parts (spec/batch5, 2026-12-02, proposed until the owner's dispositions): the cards batch 5 rewrites stay
-; where they were in this file, each now at its OO-2 block and marked "OO-2 (batch 5)": the Apple IIe images (in
-; flash pages), the serial card and its VIA (module 6), the USB card (B), the SD card (7), the Disk II (C), the
-; Console card (E), and the OO-AP (module 5, new, at the end, on the device protocol). Every name in them is in
-; hw/design.md's text. Deleted with them: IIE_CHARS_BLOCK (flash blocks are pages now) and the OO-1's card IDs
-; USB_ID_V1, SD_ID_V1 and CONSOLE_ID_V1, and
-; SD_ZP (the OO-1 BIOS's zero page for sd.s). Only video and sound are still the OO-1's (batch 4's).
+;   - OO-2 (batch 5, 2026-12-02, the owner's dispositions the same day): the other cards, after the second rule,
+;     rewritten in place, each headed so, at their OO-2 blocks (IO_BASE + ID x $1000, the OO-1's 128 bytes first): the
+;     Apple IIe images (in flash pages), the serial card and its VIA (module 6), the USB card (B), the SD card (7), the
+;     Disk II (C), the Console card (E), and the OO-AP (module 5, at the end, on the device protocol). Every name in
+;     them is in hw/design.md's text. IIE_CHARS_BLOCK, SD_ZP and the OO-1's USB_ID_V1, SD_ID_V1 and CONSOLE_ID_V1 are
+;     deleted. No part of this file is still the OO-1's.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -340,11 +335,11 @@ DP_F_APERTURE   = $08                  ;   MEM_HOST and DP_MA_MAPPABLE work
 DP_F_SELFTEST   = $10                  ;   SELFTEST tests something
 
 ; ---------------------------------------------------------------------------------------------------------------
-; Still the OO-1's from here (see the head): the cards. In the OO-1's native mode module n's registers were at
-; $C000 + n * $80, in the I/O hole $C000-$C7FF; on the OO-2 the same 128 bytes are the first of module n's block
-; at IO_BASE + n * $1000 (hw/design.md, "Module decode"), where each card's batch moves them.
+; The cards (batches 4 and 5, see the head). In the OO-1's native mode module n's registers were at $C000 + n * $80,
+; in the I/O hole $C000-$C7FF; on the OO-2 the same 128 bytes are the first of module n's block at
+; IO_BASE + n * $1000 (hw/design.md, "Module decode").
 
-; OO-2 (batch 5, proposed): the Apple IIe ROM images, in the flash's pages (hw/design.md, "Apple IIe Mode"; batch
+; OO-2 (batch 5, decided 2026-12-02): the Apple IIe ROM images, in the flash's pages (hw/design.md, "Apple IIe Mode"; batch
 ; 2's page layout). The owner supplies them; the launcher copies one by DMA into APPLE_ROM.
 IIE_PAGE        = 4                    ; flash page 4: the IIe ROM images, each as at $C000-$FFFF
 IIE_IMAGES      = 4                    ;   four of them, image n at n x IIE_IMAGE_SIZE in the page
@@ -354,7 +349,7 @@ IIE_CHARS_SIZE  = $2000
 IIE_ID_AT       = $3BB3                ; in an image ($FBB3 as the CPU sees it): IIE_ID if it is a IIe's
 IIE_ID          = $06
 
-; OO-2 (batch 5, proposed): the serial card (module 6, hw/design.md, "The serial card"), its block at
+; OO-2 (batch 5, decided 2026-12-02): the serial card (module 6, hw/design.md, "The serial card"), its block at
 ; IO_BASE + $6000, the OO-1's layout: a TL16C552A on its own 1.8432 MHz crystal, two 16550-class UARTs at COM1 and
 ; COM2, each its eight registers in a PC's order (COM1 + UART_LSR, say), and the LPT at LPT; then the card's CPLD's
 ; own registers and the VIA. The console is COM1, at 19,200 8-N-1. Every access takes the I/O wait state.
@@ -440,7 +435,7 @@ LPT_CT_SLIN     = $08                  ; control: SELECT IN asserted (nSelectIn 
                 sta     f:COM1 + UART_MCR
 .endmacro
 
-; OO-2 (batch 5, proposed): the serial card's W65C22S VIA, at SER + $40 (hw/design.md, "The VIA and the joystick
+; OO-2 (batch 5, decided 2026-12-02): the serial card's W65C22S VIA, at SER + $40 (hw/design.md, "The VIA and the joystick
 ; ports"): the joysticks on port A (1) and port B (2), bits 0-4, 0 = pressed. Its timers count PHI2, 10.23 MHz.
 ; Which of its registers are OODOS 2.x's is OODOS's.
 VIA             = SER + $40            ; $F86040
@@ -582,7 +577,7 @@ VIDEO_F_SNES    = $04                  ;   the SNES mode: reserved, 0
 ;              screen's scroll buffer (video.s), reached only by DMA
 BIOS_ZP         = $E0                  ; the screen (video.s)
 
-; OO-2 (batch 5, proposed): the USB card (module B, hw/design.md, "The USB card"), its block at IO_BASE + $B000:
+; OO-2 (batch 5, decided 2026-12-02): the USB card (module B, hw/design.md, "The USB card"), its block at IO_BASE + $B000:
 ; the keyboard, mice, gamepads, the game port and the speaker.
 USB             = IO_BASE + $B000      ; $F8B000
 USB_KEY         = USB + $00            ; cooked ASCII, bit 7 the strobe
@@ -647,7 +642,7 @@ USB_PAD_START   = $0800
 USB_ID_V2       = $B2                  ; module B, revision 2: the OO-2's (gamepads)
 
 
-; OO-2 (batch 5, proposed): the SD card (module 7, hw/design.md, "Mass storage registers"), its block at
+; OO-2 (batch 5, decided 2026-12-02): the SD card (module 7, hw/design.md, "Mass storage registers"), its block at
 ; IO_BASE + $7000: an IDE-style register card, DMA on channel 0 (CARD DMA_MOD_SD), WIDE through DATA.
 SD              = IO_BASE + $7000      ; $F87000
 SD_CTRL         = SD + $00
@@ -780,7 +775,7 @@ SOUND_E_JAM     = $40                  ; the class's errors: the 6510 met a JAM 
 SOUND_E_KIND    = $41                  ;   a handle of the wrong kind
 
 ; Disk II controller (module C), slot 6 in Apple II mode. In native mode its block has slot 6's sixteen
-; switches, in the same order, and its ID. OO-2 (batch 5, proposed): its block at IO_BASE + $C000 (hw/design.md,
+; switches, in the same order, and its ID. OO-2 (batch 5, decided 2026-12-02): its block at IO_BASE + $C000 (hw/design.md,
 ; "The Disk II"). Any access works a switch; a read of an even one gives the data register, of an odd one $FF.
 DISK2           = IO_BASE + $C000      ; $F8C000
 DISK2_PH0OFF    = DISK2 + $00          ; stepper phase 0 off, then on; phases 1-3 the same
@@ -804,7 +799,7 @@ DISK2_ID_V1     = $C1
 DISK2_STEP      = 5                    ; native cycles a sequencer step (140 master ticks against 28)
 DISK2_BYTE      = 320                  ; native cycles a disk byte (64 steps): a write loop's exact period
 
-; OO-2 (batch 5, proposed): the Console card (module E, hw/design.md, "Console registers"), its block at
+; OO-2 (batch 5, decided 2026-12-02): the Console card (module E, hw/design.md, "Console registers"), its block at
 ; IO_BASE + $E000: the front panel, its addresses 24 bits.
 CONSOLE         = IO_BASE + $E000      ; $F8E000
 CONSOLE_SWR     = CONSOLE + $00        ; 3 bytes: the switches, 24 bits
@@ -831,7 +826,7 @@ CONSOLE_BP_TOPRAM = $20                ; BPCTRL: match only cycles with /TOPRAM 
 CONSOLE_LS_TOPRAM = $20                ; LSTAT: the latched cycle had /TOPRAM low
 NB_IRQ_CONSOLE  = $40                  ; IRQH bit 6, ID E: the Console card
 
-; OO-2 (batch 5, proposed): the OO-AP (module 5, hw/design.md, "The OO-AP"; hw/expansion/ooap-design.md), the math
+; OO-2 (batch 5, decided 2026-12-02): the OO-AP (module 5, hw/design.md, "The OO-AP"; hw/expansion/ooap-design.md), the math
 ; coprocessor, its block at IO_BASE + $5000. It takes the device protocol (DP_CLASS_MATH): its jobs go through the
 ; command ring as JOB commands, its 256 KB of vector memory is named by handles, and data moves by MEM_WRITE and
 ; MEM_READ through DP_DATA (DMA channel 4 under OODOS, WIDE). Its scalar unit keeps its registers in the block's first
@@ -851,7 +846,7 @@ OOAP_TEXT       = OOAP + $40           ; 32 bytes: FTOA's ASCII result, ATOF's i
 OOAP_TEXT_SIZE  = 32
 OOAP_ID         = OOAP + $7F
 OOAP_ID_V1      = $51                  ; module 5, revision 1
-OOAP_DEVICE     = $0005                ; its DP_DEVICE (DP_VENDOR_OO's)
+OOAP_DEVICE     = $0051                ; its DP_DEVICE (DP_VENDOR_OO's): the ID byte, as video's $0093 and sound's $00A3
 OOAP_MEMSIZE    = 4                    ; its DP_MEMSIZE: 256 KB of vector memory, in 64 KB units
 OOAP_SLOT       = 8                    ; a vector memory slot, an element: the handles' unit
 

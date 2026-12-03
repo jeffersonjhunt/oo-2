@@ -43,14 +43,14 @@ Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. 
 Card pin-outs and the module ID list are in [modules.md](modules.md), the front panel in [console.md](console.md).
 The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
-> **Batch 5, "the other cards and modes" (2026-12-02, a draft for the owner's dispositions, [the
-> plan](plans/spec.md)):** Storage (the SD card and the Disk II), Apple IIe mode (the bridge's map and switches,
+> **Batch 5, "the other cards and modes" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** Storage (the SD card and the Disk II), Apple IIe mode (the bridge's map and switches,
 > [Apple II mode](#apple-ii-mode), and the mode as a whole), Input and Ports (the USB card, and the serial card with
 > its parallel port and VIA), the OO-AP, Ethernet's placeholder, the Front Panel, the bus spy and the diagnostics are
 > rewritten for the OO-2, with [modules.md](modules.md)'s card list, the OO-AP's two documents and
-> [diag.md](diag.md); the OO-1's text they replace is deleted. A choice is marked **OO-2 (decided 2026-12-02)** only
-> where the kickoff or an earlier batch's dispositions decided it, and **OO-2 (proposed, for the owner)** otherwise,
-> each in [batch 5's open points](#batch-5s-open-points) with a recommendation. Their registers are in backplane.inc,
+> [diag.md](diag.md); the OO-1's text they replace is deleted. Its choices were its twenty-six open points, all decided
+> as recommended (the bus grant by a grant cycle on the existing lines, not a new contact); a **proposed** mark is
+> left only where batch 6, the ROM work, OODOS 2.x or a card's own design still owns a detail, and names it. Their registers are in backplane.inc,
 > each card's part at its OO-2 block.
 
 
@@ -103,11 +103,11 @@ bridge reserves `$40-$4F` and the backplane needs nothing.
   |   ROM (flash, 2 MB)    |   DMA controller (8 channels, 24-bit addresses)            |
   +------------------------|----------------|-------------------------------------------+
                            | OSC            |
-  ==== backplane: A0-A23, D0-D15, PS0-PS3, /MEM, /DMA, /IACK, /WORD, RWB, /WAIT, BE, OSC ... ====
-      |          |          |          |          |          |          |          |        |
-   RAM card   video      sound     serial       SD        USB, game  Disk II   console  bus spy
-   (16 MB)   (8 MB, the  (8 MB)    COM1/COM2,  storage    port and             (front   (ESP32)
-             aperture)             LPT, VIA               speaker              panel)
+  ==== backplane: A0-A23, D0-D15, PS0-PS3, /MEM, /DMA, /IACK, /WORD, RWB, /WAIT, BE, OSC ... ==============
+      |          |          |          |          |          |          |          |        |          |
+   RAM card   video      sound     serial       SD        USB, game  Disk II   console  bus spy    OO-AP
+   (16 MB)   (8 MB, the  (8 MB)    COM1/COM2,  storage    port and             (front   (ESP32)    (math,
+             aperture)             LPT, VIA               speaker              panel)              256 KB)
 ```
 
 The CPU card carries the CPU, the clock, the north bridge, the real-time clock, the DMA controller and the ROM, as
@@ -841,7 +841,7 @@ already had room for.
 **OO-2 (decided 2026-12-02, the kickoff's 4 and batch 1's 8):** the north bridge holds Apple IIe mode's map, in banks
 `$00`-`$05` and `$0E` with A20-A23 0 ([the memory map](#apple-iie-modes-memory)), and the IIe's soft switches.
 **OO-2 (decided 2026-12-02, batch 2's dispositions):** MODE's APPLE enters the mode, with the ÷70/÷80 clock, AMODE
-and a /RESET pulse ([mode switching](#mode-switching)). **OO-2 (proposed, for the owner):** the rest of this
+and a /RESET pulse ([mode switching](#mode-switching)). **OO-2 (decided 2026-12-02, batch 5's dispositions):** the rest of this
 subsection, which carries the OO-1's rules with A16-A23 where the OO-1 drove A16-A19. The mode as a whole (entering
 it, the CPU in emulation mode, what each card does) is [Apple IIe Mode](#apple-iie-mode).
 
@@ -864,9 +864,9 @@ byte is ignored. This is the IIe's design: auxiliary memory is the same addresse
   CPU card, so the USB card answers the cycle alone.
 - **`$C019`, the vertical blank,** reads bit 7 = 0 during lines 192-261 of the IIe's 262, counted by the bridge in
   the mode's own cycles (65 a line, 17,030 a frame): the clock's divider already counts them, so the flag is in step
-  with the CPU, as a IIe's is. **Proposed, for the owner:** the bridge counts it, where the OO-1's text had the video
-  card drive it; the card's display isn't locked to the CPU (batch 4's [Video](#video)), and the emulator already
-  counts it in CPU cycles.
+  with the CPU, as a IIe's is. **Decided 2026-12-02 (batch 5's dispositions):** the bridge counts it, where the OO-1's
+  text had the video card drive it; the card's display isn't locked to the CPU ([Video's Apple II
+  modes](#apple-ii-modes)), and the emulator already counts it in CPU cycles.
 
 **Who answers the `$C000` page.** In the mode, CPU addresses `$C000-$CFFF` are I/O cycles or the ROM image's, sent by
 the bridge:
@@ -898,7 +898,8 @@ those switches change on either.
   sets text mode. APPLE survives it.
 - Empty slots, the cassette and other unused reads return `$FF` (no floating-bus video data).
 
-**The video side** (the character ROM, the colours, the modes) is the video card's, batch 4's ([Video](#video)).
+**The video side** (the character set by APPLE_CHARS, the colours, the modes) is the video card's
+([Video's Apple II modes](#apple-ii-modes)).
 
 ### Real-time clock ###
 
@@ -1426,8 +1427,10 @@ the figures at 10.23 MHz, and how a space reaches the bus.
 - **Apple IIe mode:** the controller is held idle, its master enable off, as on the OO-1: stolen cycles would break
   code timed to the cycle.
 
-**The OO-1's console card and bus spy** remain bus masters beside it, by BE and RDY (EXAM, DEP, the spy's loads):
-[the bus](#taking-and-giving-back-the-bus).
+**The Console card and the bus spy** remain bus masters beside it (EXAM, DEP, the spy's loads): each asks by RDY,
+and the CPU card's arbiter grants by a cycle on the bus, the external grant, before it pulls BE
+([the cycles](#taking-and-giving-back-the-bus), [taking the bus](#taking-the-bus-the-cpu-cards-grant)). While an
+external master holds the grant, the controller starts no take.
 
 
 ## The device protocol ##
@@ -1439,8 +1442,8 @@ driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b
 aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB. **OO-2 (decided
 2026-12-02, batch 3's dispositions):** everything else in this section: the layout in a card's block, the records, the
 rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it (its open
-points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the OO-AP's port
-(batch 5) and the emulator's base (batch 6). The video card's registers and surfaces' formats, the sound card's
+points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the emulator's
+base (batch 6). The OO-AP's port was batch 5's, decided 2026-12-02 (batch 5's dispositions: [The OO-AP](#the-oo-ap)). The video card's registers and surfaces' formats, the sound card's
 objects and the class feature bits were batch 4's, decided 2026-12-02 (batch 4's dispositions).
 
 The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
@@ -1457,7 +1460,7 @@ card's own beside them.
 | Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes; **decided 2026-12-02 (batch 4's dispositions, [Video](#video)):** they name surfaces by handle, latched at vertical blank, not card addresses, and the protocol's transfers (with a rectangle write of the card's own) replace the PADDR/PSTEP port |
 | Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records. **Decided 2026-12-02 (batch 4's dispositions, [Sound](#sound)):** its typed loads (tunes, samples, music, streams) become handles in the same memory, its command and event numbers kept in the class's ranges, JAM in its own error codes |
 | Ethernet | **yes, when it is designed** (13a, the kickoff's 18) | socket-like commands, received data and connections as events, buffers in card memory |
-| The OO-AP | **yes** (13a, the kickoff's 17) | **proposed, for batch 5:** its job ring becomes the protocol's command ring and its vector memory handles (HOSTIN and HOSTOUT become MEM_WRITE and MEM_READ, its microcode overlays a command of its own, its memory range in the top megabyte dropped); its scalar registers stay registers, in its first 128 bytes, for speed |
+| The OO-AP | **yes** (13a, the kickoff's 17) | **decided 2026-12-02 (batch 5's dispositions, [The OO-AP](#the-oo-ap)):** its job ring becomes the protocol's command ring and its vector memory handles (HOSTIN and HOSTOUT become MEM_WRITE and MEM_READ, its microcode overlays a command of its own, its memory range in the top megabyte dropped); its scalar registers stay registers, in its first 128 bytes, for speed |
 | SD (mass storage) | **no** (batch 3's 1) | an IDE-style card: a sector, a count, a command and a byte stream. One command at a time is what a disk driver wants; the ROM boots from it with a few register writes; a ring would add a step to every sector and buy nothing |
 | USB | **no** (batch 3's 1) | keys, the mouse and the game port are a few live registers and a small event FIFO; Apple IIe mode reads its game port and speaker as registers |
 | Serial | **no** (batch 3's 1) | two UARTs and a printer port, laid out as a PC's, for software that expects them |
@@ -2325,7 +2328,8 @@ batch 4's dispositions):** how the card does it on the OO-2.
 - **What it draws:** 40- and 80-column text, low-res, hi-res, double low-res, double hi-res and mixed mode; flashing
   characters, the alternate character set and MouseText; NTSC colour by the OO-1's simple artifact rules. Apple
   graphics (280×192, or 560×192 in the double modes) are doubled to 560×384 and centred in 640×480, at the one timing.
-  `$C019`'s vertical blank comes from the card, in step with the Apple timing.
+  `$C019`'s vertical blank comes from the north bridge, counted in the mode's own cycles
+  ([Apple II mode](#apple-ii-mode)), not from the card, whose display isn't locked to the CPU.
 - **While the mode runs** the card's block can't be reached, the protocol is idle (the kickoff's rule for the protocol
   cards), the aperture is inert, and the native display isn't drawn. Leaving the mode is a hard reset, after which the
   ROM sets the native display up again; the handles it had are kept, as /RESET keeps them.
@@ -3048,7 +3052,7 @@ SIDs, the ES5503) are unchanged. Its `memsize=` option goes: the card is 8 MB.
 IDE-style card whose sectors move by DMA, as on the OO-1. The **Disk II** (module `0xC`) is kept for Apple IIe mode.
 **OO-2 (decided 2026-12-02, batch 1's 1 and batch 2's dispositions):** each card's registers are its block's first
 128 bytes, at `IO_BASE + ID × $1000`, its ID byte at `+$7F`, and DMA is the eight-channel controller with 24-bit
-addresses. **OO-2 (proposed, for the owner):** the rest of this section: the blocks' contents, the word port, the
+addresses. **OO-2 (decided 2026-12-02, batch 5's dispositions):** the rest of this section: the blocks' contents, the word port, the
 figures at 10.23 MHz.
 
 The two stay apart, as the owner kept them on the OO-1 (2026-11-14): the Disk II is a clone of Apple's slot 6
@@ -3076,7 +3080,7 @@ and `0xC` stays an option for the board design.
 
 ### Mass storage registers ###
 
-**OO-2 (proposed, for the owner):** module 7's block, `SD` = `IO_BASE` + `$7000` (`$F87000`). The OO-1's registers keep
+**OO-2 (decided 2026-12-02, batch 5's dispositions):** module 7's block, `SD` = `IO_BASE` + `$7000` (`$F87000`). The OO-1's registers keep
 their offsets; one is new, DATAW, the word port.
 
 | Offset | Name | Access | Purpose |
@@ -3154,11 +3158,11 @@ and the interrupt poll's `NB_IRQ_SD`.
 
 ### What changes at 10.23 MHz, and with 24-bit DMA ###
 
-**OO-2 (proposed, for the owner).**
+**OO-2 (decided 2026-12-02, batch 5's dispositions).**
 
 - **The bus outruns a byte port now.** A demand take moves a byte a cycle, about 10.2 MB/s
   ([transfers](#transfers)): a sector in about 50 µs, twice the card's 25 µs. With WIDE the grant moves a word, about
-  20.5 MB/s, a sector in about 25 µs: the card's own pace. So **the word port** is proposed: a WIDE grant moves two
+  20.5 MB/s, a sector in about 25 µs: the card's own pace. So **the word port** (decided, batch 5's dispositions): a WIDE grant moves two
   bytes through DATA (the card answers D0-D15 when /WORD is low), and DATAW gives the CPU the same two bytes in one
   16-bit access. COUNT is in sectors, so a transfer is always whole words; LBA, COUNT and the commands don't change.
   At the card's pace, 64 KB comes in about 3.3 ms.
@@ -3178,8 +3182,8 @@ and the interrupt poll's `NB_IRQ_SD`.
 ### The Disk II ###
 
 **OO-2 (decided 2026-12-02, the kickoff's 4 and 7):** kept, for Apple IIe mode, as a clone of Apple's slot 6
-controller with a Floppy Emu for its drive (the OO-1's decisions of 2026-10-24 and 2026-10-25). **OO-2 (proposed, for
-the owner):** its native block, and its figures at 10.23 MHz.
+controller with a Floppy Emu for its drive (the OO-1's decisions of 2026-10-24 and 2026-10-25). **OO-2 (decided 2026-12-02, batch
+5's dispositions):** its native block, and its figures at 10.23 MHz.
 
 - **In Apple IIe mode it is a Disk II:** its sixteen switches at `$C0E0-$C0EF`, its boot ROM at `$C600`, the
   sequencer and shift register driven by its PROM, on its own 2 MHz clock. It fits in a CPLD with sockets for the
@@ -3232,8 +3236,8 @@ the extended 80-column card. **OO-2 (decided 2026-12-02, batch 1's 8):** its mem
 ([the memory map](#apple-iie-modes-memory)). **OO-2 (decided 2026-12-02, batch 2's and batch 3's dispositions):**
 MODE's APPLE, the /RESET pulse and AMODE ([mode switching](#mode-switching)), the DMA controller held idle
 ([transfers](#transfers)), the protocol cards idle ([reset and Apple IIe mode](#reset-and-apple-iie-mode)), and the
-boot shadow off for the mode ([the boot shadow's register](#the-boot-shadows-register)). **OO-2 (proposed, for the
-owner):** the rest of this section. The bridge's map and switches are [Apple II mode](#apple-ii-mode), under the north
+boot shadow off for the mode ([the boot shadow's register](#the-boot-shadows-register)). **OO-2 (decided 2026-12-02, batch 5's
+dispositions):** the rest of this section. The bridge's map and switches are [Apple II mode](#apple-ii-mode), under the north
 bridge.
 
 | | |
@@ -3259,7 +3263,7 @@ bridge.
 
 ### Entering it ###
 
-**OO-2 (proposed, for the owner):** the ROM's launcher, carried from the OO-1's `C806R`, does it; OODOS 2.x reaches it
+**OO-2 (decided 2026-12-02, batch 5's dispositions):** the ROM's launcher, carried from the OO-1's `C806R`, does it; OODOS 2.x reaches it
 the way OODOS 1.x's `APPLE2` did, through the ROM.
 
 1. **The image.** The launcher chooses one of the four IIe images in flash page 4 (`IIE_PAGE`) and checks its
@@ -3267,7 +3271,7 @@ the way OODOS 1.x's `APPLE2` did, through the ROM.
 2. **The copies, by DMA from the flash** (no ROM slot needed: [the banked ROM](#the-banked-rom)): the image's 16 KB
    into `APPLE_ROM` (`$0EC000-$0EFFFF`), by a channel with ASPACE's FLASH bit; then banks `$00-$05` filled with 0, a
    memory-to-memory fill with HOLD (384 KB, about 38 ms). The IIe's character set, from flash page 5
-   (`IIE_CHARS_PAGE`), goes to the video card as its batch says ([Video](#video)).
+   (`IIE_CHARS_PAGE`), goes to the video card by APPLE_CHARS ([Video's Apple II modes](#apple-ii-modes)).
 3. **Quiet.** Every card's interrupt off, every DMA channel stopped and the controller's master enable off; the
    protocol cards are left to the /RESET that follows.
 4. **MODE's APPLE written.** The bridge switches the map to the IIe's, changes the divider to ÷70/÷80 at a cycle
@@ -3320,7 +3324,8 @@ middle cycle, a real write.
   write (a switch that acts on reads, or the language card's two-read rule, sees one read fewer); and software that
   uses the Rockwell instructions, or executes an opcode the 65C02 left undefined (a 65C02 runs it as a NOP; the
   65C816 runs one of its own instructions, `XCE` among them, which would leave emulation mode).
-- **What is proposed:** document the differences, and change nothing in the bridge ([batch 5's open points](#batch-5s-open-points)).
+- **Decided (batch 5's dispositions):** document the differences, and change nothing in the bridge
+  ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 10).
   The IIgs ran IIe software on a 65C816 with the same differences.
 
 ### What the cards do in it ###
@@ -3345,8 +3350,8 @@ CPU, so effects that switch modes at an exact cycle mid-frame don't show as on a
 ### The IIe ROM images ###
 
 **OO-2 (decided 2026-12-02, batch 2's page layout, as a starting point for the ROM work):** flash page 4 holds four
-IIe ROM images of 16 KB each, as `$C000-$FFFF`, and page 5 their character sets, 8 KB each. **OO-2 (proposed, for
-the owner):** the names below.
+IIe ROM images of 16 KB each, as `$C000-$FFFF`, and page 5 their character sets, 8 KB each. **OO-2 (decided 2026-12-02, batch
+5's dispositions):** the names below.
 
 - Apple's IIe ROMs are copyrighted: the owner supplies them, and the flash update writes them from the owner's files.
   None is ever shipped.
@@ -3396,7 +3401,7 @@ that fetch itself:
 3. **No card interrupting** (one let go between /IRQ and the fetch) gives **entry 15,** ID `0xF`'s, which no card
    has: the spurious entry, which returns.
 
-- **The priority is fixed, the lowest ID first:** `0x6` (serial), `0x7` (storage), `0x8` (DMA), `0x9` (video),
+- **The priority is fixed, the lowest ID first:** `0x5` (the OO-AP), `0x6` (serial), `0x7` (storage), `0x8` (DMA), `0x9` (video),
   `0xA` (sound), `0xB` (USB), `0xC` (Disk II), `0xD` (the north bridge's tick), `0xE` (the Console card). A
   handler that returns with another card still interrupting is entered again at once, for that card.
 - **Masking stays in the cards:** each card's IEN turns its interrupt off, as on the OO-1. The bridge has no mask
@@ -3449,7 +3454,7 @@ card on /IRQ and the poll, which the bridge routes. Nothing else is designed.
 register cards, not on the device protocol; the USB card keeps the game port and the speaker, for Apple IIe mode.
 **OO-2 (decided 2026-12-02, batch 1's 1 and batch 2's dispositions):** each card's registers are its block's first
 128 bytes at `IO_BASE + ID × $1000`, its ID byte at `+$7F`; every access takes the I/O wait state, and more by /WAIT.
-**OO-2 (proposed, for the owner):** the rest of this section.
+**OO-2 (decided 2026-12-02, batch 5's dispositions):** the rest of this section.
 
 - **USB** (module `0xB`, `$F8B000`): the keyboard, mice and game controllers; the Apple-style game port with its
   558, and the speaker.
@@ -3476,7 +3481,7 @@ register cards, not on the device protocol; the USB card keeps the game port and
 - **DMA:** the raw event FIFO asks for DMA by the card's /DREQ while it isn't empty, served by a channel whose CARD
   software sets to `$0B`; no channel's reset value names it, so nothing is moved until one is armed.
 
-**USB card registers** (**OO-2 (proposed, for the owner):** module `0xB`'s block, `USB` = `IO_BASE` + `$B000`,
+**USB card registers** (**OO-2 (decided 2026-12-02, batch 5's dispositions):** module `0xB`'s block, `USB` = `IO_BASE` + `$B000`,
 `$F8B000`; the OO-1's offsets kept, the gamepads new at `$40-$48`).
 
 *The keyboard.*
@@ -3521,7 +3526,7 @@ register cards, not on the device protocol; the USB card keeps the game port and
 | `$31` | ISR | read; write 1 to clear | the same bits, pending; any of them, with its IEN bit, pulls /IRQ (ID `0xB`) |
 | `$32` | DEVICES | read | bit 0 a keyboard, bit 1 a mouse, **bit 2 a gamepad** (reserved on the OO-1) |
 
-*The gamepads* (**new, proposed**).
+*The gamepads* (**new;** decided 2026-12-02, batch 5's dispositions).
 
 | Offset | Name | Access | Purpose |
 |---|---|---|---|
@@ -3595,7 +3600,7 @@ gamepads aren't seen by IIe software.
 - **In Apple IIe mode** the block is out of sight and quiet. A stock IIe has no serial card; a Super Serial Card in
   slot 2 would be a later extra.
 
-**Serial card registers** (**OO-2 (proposed, for the owner):** module 6's block, `SER` = `IO_BASE` + `$6000`,
+**Serial card registers** (**OO-2 (decided 2026-12-02, batch 5's dispositions):** module 6's block, `SER` = `IO_BASE` + `$6000`,
 `$F86000`; the OO-1's layout kept). The TL16C552A's own registers sit in the PC's order, so 16550 and LPT driver code
 needs only its base addresses changed.
 
@@ -3626,7 +3631,7 @@ needs only its base addresses changed.
   holds the data, pulses STROBE and waits for ACK, keeping the chip's 1 µs set-up, pulse and hold.
 - **Bus timing at 10.23 MHz.** The chip's /IOR and /IOW must be low at least 80 ns, longer than PHI2's 55.9 ns high
   phase, but every I/O cycle now has the bridge's built-in wait state, which stretches the cycle to 195.6 ns: the
-  CPLD's strobe fits inside it with room. So, **proposed,** a single access needs no /WAIT (on the OO-1 at 8.18 MHz
+  CPLD's strobe fits inside it with room. So (decided, batch 5's dispositions; the strobe's timing to confirm on the bench) a single access needs no /WAIT (on the OO-1 at 8.18 MHz
   every access pulled one). The chip also wants 80 ns between strobes; the CPLD pulls /WAIT for one cycle when
   accesses come back to back (a DMA demand take, a 16-bit access, a read-modify-write), as before. In FIFO mode the
   chip wants 425 ns between reading the receive FIFO and reading IIR or LSR: the driver's to allow, and at serial
@@ -3699,8 +3704,8 @@ an FPU, vector jobs for FFT and matrix work, GW-BASIC's MBF formats; no second F
 2026-12-02, batch 3's 1, 15 and 21):** it takes the device protocol; its scalar registers stay registers, in its first
 128 bytes; its jobs go through the command ring; its vector memory becomes handles; its range in the top megabyte is
 dropped; its DMA channel under OODOS is 4. **OO-2 (decided 2026-12-02, batch 2's dispositions, as corrected):** BR0-BR2
-are reserved for the bridged expansion bus, so the OO-AP is a card in a slot and uses none of them. **OO-2 (proposed,
-for the owner):** the rest of this section, the port's detail; the design document's OO-2 parts and the emulator
+are reserved for the bridged expansion bus, so the OO-AP is a card in a slot and uses none of them. **OO-2 (decided 2026-12-02,
+batch 5's dispositions):** the rest of this section, the port's detail; the design document's OO-2 parts and the emulator
 spec's host interface follow it.
 
 What doesn't change: the datapath, the microcode and its sequencer, the number formats, the scalar commands, the job
@@ -3711,7 +3716,7 @@ operations and their arguments, and the game workloads. What changes is only how
 | | The OO-1's design | The OO-2's |
 |---|---|---|
 | Where | a slot, or the expansion bus (BR0-BR2) | **a slot**: module 5, its block at `OOAP` = `IO_BASE` + `$5000` (`$F85000`) |
-| Identification | ID byte `$51` and "OAP" at `$7C-$7E` | ID byte **`$51`** at `+$7F`; DP_MAGIC, **DP_CLASS 4** (a coprocessor, `DP_CLASS_MATH`), DP_VENDOR `$4F4F`, **DP_DEVICE `$0005`** (`OOAP_DEVICE`); "OAP" dropped |
+| Identification | ID byte `$51` and "OAP" at `$7C-$7E` | ID byte **`$51`** at `+$7F`; DP_MAGIC, **DP_CLASS 4** (a coprocessor, `DP_CLASS_MATH`), DP_VENDOR `$4F4F`, **DP_DEVICE `$0051`** (`OOAP_DEVICE`); "OAP" dropped |
 | Scalar commands | the registers at `$00-$0F` | **the same registers at the same offsets,** in the block's first 128 bytes, and a 32-byte text buffer for FTOA and ATOF |
 | Vector jobs | 16-byte descriptors in a ring in vector memory, HEAD, TAIL, DONE_TAG, FAIL_TAG | **the JOB command** in the protocol's command ring; its REPLY is the job's end, with the command's tag and its status |
 | Vector memory | 256 KB of slots, addressed by VADDR, VDATA and a memory range at `$E40000` | **256 KB of card memory named by handles** (DP_MEMSIZE 4), allocated by MEM_ALLOC; no address range |
@@ -3721,7 +3726,7 @@ operations and their arguments, and the game workloads. What changes is only how
 
 ### Its own registers ###
 
-**OO-2 (proposed, for the owner):** the scalar unit keeps its OO-1 registers and offsets, at `OOAP` + `$00-$7F`; the
+**OO-2 (decided 2026-12-02, batch 5's dispositions):** the scalar unit keeps its OO-1 registers and offsets, at `OOAP` + `$00-$7F`; the
 job ring's, the port's and the control store's registers go (their offsets read `$FF`).
 
 | Offset | Name | Access | What |
@@ -3748,7 +3753,7 @@ take vector memory.
 
 ### Jobs: the JOB command ###
 
-**OO-2 (proposed, for the owner):** one class command, **JOB** (`$20`), whose arguments are the OO-1's descriptor with
+**OO-2 (decided 2026-12-02, batch 5's dispositions):** one class command, **JOB** (`$20`), whose arguments are the OO-1's descriptor with
 its slot indices made handles and offsets. The job operations keep their numbers (`$01-$82`), so the microcode's
 mapping is unchanged; HOSTIN and HOSTOUT (`$F0`, `$F1`) go.
 
@@ -3780,7 +3785,7 @@ mapping is unchanged; HOSTIN and HOSTOUT (`$F0`, `$F1`) go.
   stops the ring only for a malformed one. The OO-1's stop-on-error (TAIL left on the failing job) was the job ring's,
   and goes with it.
 
-**Its class's numbers** (**proposed**): commands `$20` JOB and `$30` UCLOAD; errors `$40` OVF, `$41` UNF, `$42` DZ,
+**Its class's numbers** (decided 2026-12-02, batch 5's dispositions): commands `$20` JOB and `$30` UCLOAD; errors `$40` OVF, `$41` UNF, `$42` DZ,
 `$43` OPERR, `$44` BADJOB (an operation the card doesn't know, or bad arguments for it), `$45` NOUCODE (the operation's
 routine isn't in the control store); feature bits in DP_FEATURES's byte 2: bit 0 JOBS (JOB works), bit 1 OVERLAYS
 (UCLOAD works), bit 2 DOUBLE (reserved: full double precision, the design's open question).
@@ -3802,7 +3807,7 @@ routine isn't in the control store); feature bits in DP_FEATURES's byte 2: bit 0
 ### Microcode ###
 
 - **The resident microcode** (the OO-1's bank 0, `AP.MC`'s first part) and the card's own logic are **the protocol's
-  firmware:** two images in the card's flash, the `OOFW` header with DP_DEVICE `$0005`, updated by FW_BEGIN and
+  firmware:** two images in the card's flash, the `OOFW` header with DP_DEVICE `$0051`, updated by FW_BEGIN and
   FW_COMMIT, booted on trial with fallback ([firmware](#firmware)). So the card starts with its microcode, and nothing
   loads it from a disk.
 - **An overlay** (a game's, `WOLF.MC`, `DOOM.MC`, or a later library's) is loaded by **UCLOAD** (`$30`): +0 the
@@ -3822,7 +3827,7 @@ routine isn't in the control store); feature bits in DP_FEATURES's byte 2: bit 0
 - **The discrete build** (bit-slice, 1970s parts) needs more current and board space than a slot gives; it reached
   its own chassis by the expansion bus on the OO-1. On the OO-2 its control board is the slot card, and the arithmetic
   and memory boards ride its private ribbon, with their own supply: nothing of it uses the backplane's BR0-BR2
-  ([batch 5's open points](#batch-5s-open-points)).
+  ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 21).
 
 **backplane.inc** names the card `OOAP` and its registers `OOAP_VER`, `OOAP_STATUS`, `OOAP_CONTROL`, `OOAP_CMD`,
 `OOAP_REGSEL`, `OOAP_FMT`, `OOAP_ERRCODE`, `OOAP_OPBUF`, `OOAP_UPC`, `OOAP_UBRK`, `OOAP_TEXT` (`OOAP_TEXT_SIZE`
@@ -3897,10 +3902,10 @@ modules.md.
 | PHI2 | out | the CPU's clock, 10.23 MHz in native mode, 4:3 high to low |
 | OSC | out | 14.31818 MHz, in every mode |
 | /IRQ, /NMI | in | interrupts, open drain ([Interrupts](#interrupts)) |
-| /IACK | out | the interrupt poll; with /DMA, the DMA request poll |
-| /DMA, /DREQ, TC | out, in, out | DMA's grant and poll, the cards' request, terminal count |
-| RDY | in/out | stops the CPU: the DMA controller's and the Console card's only |
-| BE | in/out | floats the CPU's address, data and RWB, so another master can drive |
+| /IACK | out | the interrupt poll; with /DMA, the DMA request poll (PS0-PS3 `0x8`) and the external grant (`0xE`) |
+| /DMA, /DREQ, TC | out, in, out | DMA's grant and poll, the external grant, the cards' request, terminal count |
+| RDY | in/out | stops the CPU: the DMA controller's; and the Console card's and the bus spy's request for the bus (or a halt), which the CPU card passes to the CPU at a cycle boundary |
+| BE | in/out | floats the CPU's address, data and RWB, so another master can drive: the DMA controller, or the Console card or the bus spy after its grant |
 | /WAIT | in | a slow card's wait states ([below](#wait-states-and-the-read-budget)) |
 | /RESET, /BOOTSEL | in/out, in | reset; the bus spy's boot from RAM |
 | AMODE | out | Apple IIe mode is active |
@@ -3928,6 +3933,7 @@ everything inactive for one cycle before it lets BE go, as on the OO-1.
 | The interrupt poll (IRQL, IRQH, IRQWHO, the IRQ vector fetch) | high | high, low | high | `0xD` | each interrupting card pulls D(ID) |
 | DMA: the takeover (RDY, then BE) | high | high, high | high | `0x8` | nobody |
 | DMA: the request poll | high | low, low | high | `0x8` | each requesting card pulls D(ID) |
+| The external grant: the Console card or the bus spy may take the bus | high | low, low | high | `0xE` | nobody; the master that asked by RDY sees it |
 | DMA: a fly-by grant | low (high for a flash source) | low, high | low for the top megabyte's RAM | the channel's module | the memory by address, and the named card's data register |
 | DMA: memory to memory, each side | low (high for a flash read) | high, high | low for the top megabyte's RAM | `0x8` | the memory by address |
 | The Console card, the bus spy | low (it drives it) | high, high | as it chooses | `0xE` | the memory by address; or, with /MEM high and PS0-PS3 from A12-A15, a card's registers |
@@ -3995,7 +4001,7 @@ batch 2's dispositions):** the contacts below.
 | ID | Card | Where |
 |---|---|---|
 | `0x0`-`0x4` | free | |
-| `0x5` | the OO-AP (proposed on the OO-1, 2026-11-27; the kickoff's 17 makes it the math coprocessor) | a slot |
+| `0x5` | the OO-AP, ID byte `$51` (the kickoff's 17; batch 5's dispositions: [The OO-AP](#the-oo-ap)) | a slot |
 | `0x6` | serial: COM1, COM2, the LPT, the VIA | a slot |
 | `0x7` | mass storage (SD) | a slot |
 | `0x8` | the DMA controller | the CPU card |
@@ -4028,8 +4034,9 @@ the owner's board design, as on the OO-1.
   undone.
 - **The bridged expansion bus** keeps its three reserved contacts, as on the OO-1, where it was possible, not
   designed, with the OO-AP its likely only device; the OO-2 makes the OO-AP a card (the kickoff's 17).
-- **The Console card and the bus spy** stay bus masters by BE and RDY, as on the OO-1: they halt the CPU and drive
-  single cycles.
+- **The Console card and the bus spy** stay bus masters: they ask by RDY, wait for the CPU card's external grant (a
+  cycle with /DMA and /IACK low and PS0-PS3 `0xE`), then pull BE and drive single cycles
+  ([taking the bus](#taking-the-bus-the-cpu-cards-grant)). No contact is added: RSV1 stays spare.
 - **The counts:** 68 lines (BR0-BR2 among them, still reserved), 6 +5V, 23 GND and one spare (RSV1) fill the 98
   contacts; the ground rule (at most four lines between grounds) holds, since the draft already counted the spares as
   lines.
@@ -4108,7 +4115,7 @@ aperture's read wait state, and /WAIT's timing below.
 PDP-11-style front panel on its own card, module `0xE`, with a switch register and live lights, which works without
 the bus spy. **OO-2 (decided 2026-12-02, batch 2's dispositions):** it is a bus master by RDY and BE, and may drive
 /TOPRAM ([the cycles](#the-cycles)); on a dual-CPU card the CPU card's arbiter grants it the bus only outside a CPU's
-lock (the kickoff's 19). **OO-2 (proposed, for the owner):** the rest: 24 address switches and lights, the registers'
+lock (the kickoff's 19). **OO-2 (decided 2026-12-02, batch 5's dispositions):** the rest: 24 address switches and lights, the registers'
 widths, and how the CPU card grants the bus. This supersedes the switch list in [console.md](console.md).
 
 **The controls,** after the PDP-11/70:
@@ -4163,31 +4170,41 @@ widths, and how the CPU card grants the bus. This supersedes the switch list in 
 
 ### Taking the bus: the CPU card's grant ###
 
-**OO-2 (proposed, for the owner).** On the OO-1 the Console card and the bus spy took the bus themselves, by RDY and
-then BE. On the OO-2 two things make the CPU card the arbiter: a DMA take under way must end before another master
-drives, and a dual-CPU card (the kickoff's 19) must never give the bus away inside a CPU's lock (MLB), which never
-leaves the CPU card. So:
+**OO-2 (decided 2026-12-02, batch 5's dispositions, point 14).** On the OO-1 the Console card and the bus spy took
+the bus themselves, by RDY and then BE. On the OO-2 two things make the CPU card the arbiter: a DMA take under way
+must end before another master drives, and a dual-CPU card (the kickoff's 19) must never give the bus away inside a
+CPU's lock (MLB), which never leaves the CPU card. The grant reuses the bus's own grant signalling, so no contact is
+added:
 
-- **The request:** the Console card or the bus spy pulls **RDY** low, as now. The CPU card already keeps the CPU's own
-  RDY pin apart from the backplane's ([wait states](#wait-states-and-the-read-budget)), so it can hold the request
-  until the moment is right.
-- **The grant:** the CPU card's arbiter, beside the DMA controller, stops the CPU at a cycle boundary when no DMA take
-  is under way (and, on a dual-CPU card, no CPU holds MLB), then pulls a new line, **/XGNT, on the spare RSV1,** low.
-  Only then does the master pull BE and drive, with its first cycle PS0-PS3 `0xE`, as now. While /XGNT is low the DMA
-  controller starts no take.
-- **The release:** the master drives its idle cycle, lets BE go, then RDY; the arbiter lets /XGNT go.
-- **Halting without the bus** (HALT, a step, a breakpoint's halt) is RDY alone, as now; the arbiter passes it on at
-  the same boundary.
-- **One external master at a time:** both ask by RDY, so the arbiter can't tell them apart. With a Console card
-  fitted, the bus spy reaches the bus through the Console card's SPI header (its EXAM and DEP), and takes it itself
-  only while it holds /RESET (its boot override, [Boot](#boot)), when the Console card has nothing to do.
-- *Considered:* keeping the OO-1's way (no grant). It works with one CPU and no DMA take under way, but a master
-  pulling BE in the middle of a take, or of a dual-CPU card's lock, breaks it; and a later dual-CPU card would need
-  the line anyway.
+- **The request:** the Console card or the bus spy pulls **RDY** low, as on the OO-1. The CPU card keeps the CPU's
+  own RDY pin apart from the backplane's ([wait states](#wait-states-and-the-read-budget)), so it holds the request
+  until the moment is right, and a CPU inside a lock finishes it first.
+- **The grant:** the CPU card's arbiter, beside the DMA controller, stops the CPU at a cycle boundary when no DMA
+  take is under way and (on a dual-CPU card) no CPU holds MLB, then makes one **external grant** cycle: /MEM high,
+  **/DMA and /IACK both low, PS0-PS3 `0xE`.** The master that asked sees it on lines every slot has, and pulls BE in
+  the next cycle, driving as before (its first cycle PS0-PS3 `0xE`, /MEM and /OE high). From the grant until the
+  backplane's RDY goes high again, the DMA controller starts no take and the arbiter makes no other grant.
+- **Why it can't be mistaken:** /DMA with /IACK both low is otherwise only the DMA request poll, whose PS0-PS3 is
+  always `0x8`; a card answers the request poll only with `0x8`, so in the external grant no card drives the data
+  lines. A fly-by grant has /IACK high; an idle cycle and a BE handover have /DMA and /IACK high (their pull-ups);
+  and the CPU card drives /DMA and /IACK at all times, a BE take included, so they are never left to float into it.
+  The Console card's registers are chosen by PS0-PS3 `0xE` only with /DMA and /IACK high.
+- **The release:** the master drives its idle cycle, lets BE go, then RDY; when the arbiter sees RDY high it lets
+  DMA take the bus again and the CPU run.
+- **Halting without the bus** (HALT, a step, a breakpoint's halt) is RDY alone, as on the OO-1: the arbiter passes it
+  on at the same boundary and makes the grant, which a master that only halts ignores.
+- **One external master at a time:** both ask by RDY and the grant names `0xE` for either, so the arbiter can't tell
+  them apart. With a Console card fitted, the bus spy reaches the bus through the Console card's SPI header (its
+  EXAM and DEP), and takes it itself only while it holds /RESET (its boot override, [Boot](#boot)), when the Console
+  card has nothing to do.
+- *Considered:* a new grant line, /XGNT, on the spare RSV1. It works as well, but the external grant cycle says the
+  same with the lines the bus already has, and keeps the backplane's last spare contact free. Also considered,
+  keeping the OO-1's way (no grant): a master pulling BE in the middle of a take, or of a dual-CPU card's lock,
+  breaks it.
 
 ### Console registers ###
 
-**OO-2 (proposed, for the owner):** module `0xE`'s block, `CONSOLE` = `IO_BASE` + `$E000` (`$F8E000`); the OO-1's
+**OO-2 (decided 2026-12-02, batch 5's dispositions):** module `0xE`'s block, `CONSOLE` = `IO_BASE` + `$E000` (`$F8E000`); the OO-1's
 offsets kept, the addresses 24 bits wide.
 
 | Offset | Name | Access | Purpose |
@@ -4226,8 +4243,8 @@ BPCTRL's `CONSOLE_BP_TOPRAM`, LSTAT's `CONSOLE_LS_TOPRAM`, and the interrupt pol
 **OO-2 (decided 2026-12-02, carried, and batch 2's Boot and the cycles):** the bus spy (the OO-1's design: an ESP32 on
 a card of its own) is a bus master with no registers and no module ID. It overrides the ROM's boot by loading RAM and
 holding **/BOOTSEL**, so the boot shadow starts off and the CPU starts from RAM's own vectors ([Boot](#boot),
-[the boot shadow's register](#the-boot-shadows-register)), and it may drive /TOPRAM. **OO-2 (proposed, for the
-owner):** the rest of this section.
+[the boot shadow's register](#the-boot-shadows-register)), and it may drive /TOPRAM. **OO-2 (decided 2026-12-02, batch 5's
+dispositions):** the rest of this section.
 
 **What it is for** (the OO-1's): firmware development in seconds with no flash programming; recovery from a bad
 flash; test images and diagnostics; loading programs straight into RAM; and automated hardware tests that compare the
@@ -4249,7 +4266,7 @@ bus's trace with the emulator's. The machine works without it.
 - **Its trace** takes the backplane's lines: A0-A23, D0-D15, PS0-PS3, /MEM, RWB, /WORD, /DMA, /IACK, SYNC, VPB, /TOPRAM,
   AMODE, /IRQ, /NMI, RDY, BE and /WAIT. At 10.23 MHz a cycle is 97.8 ns, faster than a microcontroller's own pins can
   sample, so a live trace needs a latch and a FIFO on the spy's card (a small CPLD or FPGA), or the trace is taken
-  step by step through the Console card's halt. Which, is the spy's board design ([batch 5's open points](#batch-5s-open-points)).
+  step by step through the Console card's halt. Which, is **proposed, for the spy's board design** ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 15).
 - **Over the Console card's SPI header,** it is the panel's remote: it reads the switches and the latched cycle, and
   presses the keys, with no bus cycle of its own ([Front Panel](#front-panel)).
 - **Its cycles** are the Console card's kind: PS0-PS3 `0xE` in the cycle it takes the bus, everything inactive for one
@@ -4260,80 +4277,9 @@ bus's trace with the emulator's. The machine works without it.
 ## The diagnostics ##
 
 **OO-2 (decided 2026-12-02, batch 1's 3 and batch 2's 11):** the diagnostics are in the ROM, in flash pages 6 and 7,
-run from a ROM slot, as the OO-1's plan 2 put them all in its ROM (the owner, 2026-11-13). **OO-2 (proposed, for the
-owner):** the plan per card, rewritten for the OO-2 in [diag.md](diag.md): what each stage checks, from the CPU and
+run from a ROM slot, as the OO-1's plan 2 put them all in its ROM (the owner, 2026-11-13). **OO-2 (decided 2026-12-02, batch 5's
+dispositions):** the plan per card, rewritten for the OO-2 in [diag.md](diag.md): what each stage checks, from the CPU and
 the flash out to every card, at the level of a plan, not code. The code is the ROM work's (roadmap C6).
-
-
-## Batch 5's open points ##
-
-**For the owner's dispositions (2026-12-02, a draft).** Each choice batch 5 made, with a recommendation; until the
-owner decides, the text marks it **OO-2 (proposed, for the owner)**.
-
-1. **The SD card's block:** `$F87000`, the OO-1's registers at their offsets, still a register card, ID `$72`.
-   *Recommended.*
-2. **The SD card's word port:** a WIDE grant moves a word through DATA, DATAW (`$14-$15`) gives the CPU two bytes in
-   one 16-bit access, and IDENTIFY's flags say so (bit 2). At 10.23 MHz a byte port holds the card to half its pace;
-   words match it. *Recommended.*
-3. **The Disk II's native block:** `$F8C000`, its sixteen switches and its ID `$C1` unchanged; in native mode a step
-   is 5 CPU cycles and a byte 320, exactly. *Recommended.*
-4. **The serial card:** `$F86000`, the OO-1's layout and ID `$61` kept; with the bridge's I/O wait state a single
-   access needs no /WAIT, and the CPLD pulls /WAIT only for back-to-back accesses. *Recommended,* the strobe's timing
-   to check on the bench.
-5. **Naming carried parts:** the plan's question 4 names only the W65C816S, the Si5351, the DS3231 and the ES5503,
-   but the serial card's TL16C552A and W65C22S are the design (software depends on their register layouts), as are
-   the Disk II's PROMs and the Floppy Emu. *Recommended:* add the TL16C552A and the W65C22S to the named parts; the
-   Disk II's PROMs and the drive stay named as the IIe's own.
-6. **The USB card:** `$F8B000`, the OO-1's registers kept; any number of mice moving one pointer; up to four
-   gamepads at PAD0-PAD3 (`$40-$47`) and PADS (`$48`), IEN's bit 4, DEVICES's bit 2; ID `$B2`. *Recommended.*
-7. **The gamepads' bit order** is our own (the d-pad, then A, B, X, Y, L, R, Select, Start), not the SNES's serial
-   order; a SNES mode translates. *Recommended.*
-8. **`$C019` counted by the north bridge** in Apple IIe mode's cycles, where the OO-1's text had the video card drive
-   it: the bridge's divider already counts the IIe's lines, and the card isn't locked to the CPU. *Recommended,* batch
-   4 to agree for the video side.
-9. **Entering Apple IIe mode:** the ROM's launcher checks the image, copies it from flash page 4 by DMA, fills banks
-   `$00-$05` with 0, quiets the cards, then writes MODE's APPLE. *Recommended.*
-10. **The emulation-mode differences** (the early check: decimal ADC and SBC, `JMP (abs)`, shifts `abs,X`; a
-    read-modify-write on a soft switch now a read and two writes; the Rockwell and undefined opcodes): document them,
-    and change nothing in the bridge. The Disk II's loops are unaffected, and the IIgs ran IIe software with the same
-    differences. *Recommended:* document only.
-11. **No guard against `XCE`** or another 65C816 instruction in Apple IIe mode: the bridge ignores the bank byte, so a
-    program that leaves emulation mode by accident stays inside the IIe's memory. *Recommended:* none, as the IIgs.
-12. **The IIe images' names:** `IIE_PAGE`, `IIE_IMAGE_SIZE`, `IIE_CHARS_PAGE`, `IIE_CHARS_SIZE`, with `IIE_IMAGES`,
-    `IIE_ID_AT` and `IIE_ID` kept; the OO-1's `IIE_CHARS_BLOCK` goes. *Recommended.*
-13. **The Console card:** `$F8E000`; 24 address switches and lights; BPADDR, LADDR and PADDR 24 bits; CTRL's and
-    BPCTRL's TOPRAM bits and LSTAT's; the data lights stay 8; ID `$E2`. *Recommended.*
-14. **The bus grant:** the Console card and the bus spy ask by RDY, and the CPU card's arbiter grants by a new line,
-    **/XGNT on the spare RSV1,** outside a DMA take and (on a dual-CPU card) a CPU's lock; one external master at a
-    time, the bus spy going through the Console card's SPI header when both are fitted. This uses the backplane's
-    last spare contact. *Recommended;* the other way is the OO-1's (no grant), until a dual-CPU card needs one.
-15. **The bus spy's live trace** at 10.23 MHz needs a latch and a FIFO on its card, or a trace taken step by step;
-    which is its board's design. *Recommended:* the spec asks only for both kinds of trace.
-16. **The OO-AP's identity:** `$F85000`, ID `$51`, DP_CLASS 4, DP_DEVICE `$0005`, its 256 KB of vector memory kept
-    (DP_MEMSIZE 4), not the big cards' 8 MB. *Recommended.*
-17. **The OO-AP's JOB command** (`$20`): the OO-1's descriptor with handles and slot offsets, the operations' numbers
-    kept; FLAGS's bits 0 and 3 gone, the REPLY its end. *Recommended.*
-18. **The OO-AP's microcode:** the resident microcode is the protocol's firmware, in two images in the card's flash;
-    an overlay is loaded by UCLOAD (`$30`); UCODE, UADDR, MAPIDX and MAPDATA go. *Recommended:* the card starts
-    with its microcode and needs no disk.
-19. **The OO-AP's own registers:** the scalar unit's `$01-$0F` and UPC, UBRK kept; a 32-byte TEXT buffer (`$40-$5F`)
-    for the scalar FTOA and ATOF; `$00`'s "A" and "OAP" dropped (the protocol identifies the card). *Recommended.*
-20. **The OO-AP's class numbers:** errors OVF, UNF, DZ, OPERR, BADJOB and NOUCODE (`$40-$45`); features JOBS,
-    OVERLAYS and DOUBLE (reserved) in DP_FEATURES's byte 2. *Recommended.*
-21. **The OO-AP's discrete build** is a slot card with its arithmetic and memory boards on its private ribbon and
-    their own supply, using none of BR0-BR2. *Recommended.*
-22. **DP_DEVICE's numbering:** the OO-2's own cards number their designs by their module IDs (the OO-AP `$0005`), so
-    batch 4 would give video `$0009` and sound `$000A`. *Recommended,* a convention only; batch 4's call.
-23. **Ethernet:** a placeholder (class 3, the kickoff's services); its ID, channel and DP_DEVICE with the card.
-    *Recommended.*
-24. **The diagnostics:** [diag.md](diag.md) rewritten as the OO-2's plan, per stage and card; SYSINFO and the `DIAG`
-    command are OODOS 2.x's; the OO-1's built record left to oo-1 v1.0.1. What is left is listed there.
-    *Recommended.*
-25. **The interrupt names:** `NB_IRQ_SD`, `NB_IRQ_OOAP` and `NB_IRQ_CONSOLE` added beside their cards; Interrupts'
-    priority list (batch 2's) leaves out ID 5, the OO-AP, which comes first. *Recommended:* add it to the list at the
-    merge.
-26. **The Emulator section** is left as it is, for batch 6, though it still describes these cards as the OO-1's.
-    *Recommended.*
 
 
 ## Emulator ##
