@@ -4,9 +4,10 @@ The One Off Two (OO-2)
 The OO-2 is the OO-1's successor, and a fresh start. It is a new machine with its own repository, not a revision of
 the OO-1: the OO-1 is frozen at 1.0, and the OO-2 takes from it only what is chosen and ported here.
 
-**Status: nothing yet.** This repository was made on 2026-12-01, when the 6502 project was split. What the OO-2
-is, and which parts of the OO-1 it starts from, the owner decides in an OO-2 kickoff.
-[PORTS.md](PORTS.md) lists the candidates; nothing has been ported.
+**Status: decided, not yet built.** This repository was made on 2026-12-01, when the 6502 project was split. The
+owner's kickoff (2026-12-02, [hw/kickoff.md](hw/kickoff.md)) decided what the OO-2 is: a W65C816S at 10.23 MHz with
+16 MB of RAM, Apple IIe mode kept, the OO-1's bus and cards carried over. [PORTS.md](PORTS.md) lists the candidates;
+nothing has been ported yet.
 
 ## Where its parts come from
 
