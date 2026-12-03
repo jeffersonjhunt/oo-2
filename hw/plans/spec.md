@@ -1,0 +1,86 @@
+# Plan: the OO-2's design spec
+
+**Status: answered (2026-12-02); batch 1 under way.** The kickoff ([hw/kickoff.md](../kickoff.md)) decided what
+the OO-2 is; the documents it starts from are ported ([PORTS.md](../../PORTS.md)). This plan says how the spec is
+written from them: where it lives, in what order, and how each part is reviewed. The questions are at the end, each
+with a recommendation; the owner's answers are recorded below them before any section is written.
+
+## Where the spec lives
+
+The ported [hw/design.md](../design.md) is rewritten in place, section by section, so its history carries on. A
+section not yet rewritten keeps its OO-1 text under the port note. A rewritten section starts with
+**"OO-2 (decided, date)"**. The register map is [backplane/bios/backplane.inc](../../backplane/bios/backplane.inc),
+rewritten alongside: a section that defines registers changes the include in the same branch, so the two never
+disagree.
+
+What is OO-1 only is deleted when its section is rewritten, not kept beside the new text: the four 16 KB windows and
+their registers, the window shadow, the 62-pin bus's record, DMA revision 1, the references to sound revision 2. The
+history keeps them, and oo-1 v1.0.1 has them.
+
+The spec says **what** a part does, not **which** part, as the owner set for the video and sound cards ("assume the
+hardware can be built to support those specs"). The exceptions are parts that are the design: the W65C816S, the
+Si5351, the DS3231 and the ES5503.
+
+## The sections, in order
+
+Each batch is one branch, written, then reviewed by the owner, then merged before the next starts, because each sets
+what the next builds on. Batches 4 and 5 can be written side by side once batch 3 is merged.
+
+| Batch | Sections | What each decides | Rewrites |
+|---|---|---|---|
+| **1. The frame** | Goals and overview | the kickoff, as the spec's opening: what the OO-2 is, its modes (native, Apple IIe, a SNES mode reserved) | Goals, Overview |
+| | CPU and clocks | the W65C816S; 10.23 MHz from the Si5351, the Apple II domain at 1.02 MHz, the SNES domain reserved; native and emulation mode; the bank-byte latch; VDA and VPA to skip wait states; the machine file's clock lines | CPU and clocks; clock-8mhz.md's "Later" section becomes the design |
+| | The memory map | 16 MB of RAM; the top 1 MB's layout (ROM, I/O, the 512 KB video aperture, what's left); bank 0 (vectors, direct page, stack); the boot shadow; where Apple IIe mode's 128 KB sits; the SNES mode's map reserved; how DMA reaches the RAM under the top megabyte | Memory, Physical memory, Native mode's windows (deleted), Future: a 65C816 |
+| **2. The machine's core** | The bus | the new bus as is; the wait-state budget at 10.23 MHz; the reserved /ML pin and second bus-master slot | Backplane Signals, Module decode |
+| | Interrupts | vectored IRQs, NMI, ABORT; per-CPU routing reserved | Interrupts |
+| | The north bridge | rewritten for the 65C816: the timebase, the random number chip, the RTC; whether the common hole survives a flat map; mode switching; the boot ROM's shadow | North bridge registers, revisions 3 and 4, Real-time clock, Boot |
+| | DMA | the eight-channel controller with 24-bit addresses, over 16 MB | DMA |
+| **3. The device protocol** | One protocol for the smart cards | identification, the memory-size register, the command area, the event queue, DMA in and out, two firmware images; which cards take it (video, sound, Ethernet, the OO-AP; whether SD does) | new section |
+| **4. The big cards** | Video | 8 MB; the 512 KB surface aperture and its contract; the register model; draw commands; Apple II modes; the SNES mode reserved | Video, video-rev2.md, video640.md, sprites640.md, video-card-hw.md |
+| | Sound | 8 MB; revision 3 on the device protocol; MOD playback; the SNES sound reserved | Sound |
+| **5. The other cards and modes** | Storage, serial, USB, console, bus spy | carried over, with what changes | Storage, Input and Ports, Front Panel |
+| | Apple IIe mode | the IIgs-style mode on a 65C816 | Apple II Mode |
+| | The OO-AP | its OO-2 port, as the math coprocessor | ooap-design.md's OO-2 parts |
+| | The diagnostics | per card, from the same plan | diag.md |
+| **6. Into the emulator** | Emulator | `oo-2.machine`; the 65C816 core's requirements; the device models to write; what the test API needs | Emulator |
+
+Open Questions, at the end of design.md, is rewritten as batch 6 closes: the OO-1's become the OO-2's or go.
+
+## How each batch is reviewed
+
+These are documents, so the review is proportionate. I draft a batch; one check pass compares it with the kickoff and
+the batches already merged, and lists any contradiction; the owner reads it and gives a disposition on each open point;
+then merge. No test gates. Every new name in backplane.inc must appear in the batch's text, and every register in the
+text must be in backplane.inc: a short check script, run by hand on each batch.
+
+## The emulator in parallel
+
+The 65C816 core in ooe-6502 depends only on the CPU (batch 1), not on the map or the cards. It can start once batch 1
+is merged, alongside batches 2 to 5. It is ooe-6502's largest single piece of work, so starting it early shortens
+the road to the OO-2 booting. It is tested against public 65C816 test suites, as the 6502 core is against Harte's and
+Dormann's.
+
+## Questions
+
+1. **The spec is design.md, rewritten in place,** section by section, its history carried on. *Recommended* (the
+   other way is a new file beside the ported one, which leaves two documents saying different things).
+2. **OO-1-only material is deleted when its section is rewritten,** not kept beside the new text. *Recommended:* the
+   history and oo-1 v1.0.1 keep it.
+3. **The register map stays `backplane/bios/backplane.inc`,** rewritten section by section with the text. *Recommended:*
+   the OO-2 still has a backplane, and the name keeps its history.
+4. **The spec names what a part does, not the part,** except the W65C816S, the Si5351, the DS3231 and the ES5503.
+   *Recommended.*
+5. **Six batches in the order above,** each merged on the owner's word before the next; batches 4 and 5 side by side
+   after 3. *Recommended.*
+6. **The review:** a draft, one consistency pass against the kickoff and the merged batches, then the owner's read
+   and dispositions; no test gates; the register-name check by hand. *Recommended.*
+7. **The 65C816 core starts in ooe-6502 when batch 1 is merged,** tested against public 65C816 test suites.
+   *Recommended.*
+8. **Batch 1 starts now,** once these are answered. *Recommended.*
+
+## The owner's answers
+
+**2026-12-02, the owner: "as recommended, start batch 1".** Questions 1-8 are answered as recommended: design.md
+rewritten in place; OO-1-only material deleted as its section is rewritten; the register map stays backplane.inc; the
+spec names what a part does except the four named parts; six batches, each merged on the owner's word; the review
+without test gates; the 65C816 core starts in ooe-6502 when batch 1 is merged; batch 1 starts now.
