@@ -231,7 +231,8 @@ The plan above is at the level of what each stage checks. Left for later, each w
 5. **The figures:** each wait and measurement derived from `HZ`, and the run's times measured on the emulator once
    the ROM exists.
 6. **Ethernet's stage,** with its card.
-7. **The emulator's fault injection** for testing the diagnostics (the OO-1 had its own): batch 6's.
+7. **The emulator's fault injection** for testing the diagnostics (the OO-1 had its own): batch 6's, decided 2026-12-02 in
+   [design.md's Emulator](design.md#fault-injection-for-the-diagnostics).
 
 <a id="plan2-card-tests"></a>
 <a id="the-rom-bios-021-sound-card-revision-3"></a>

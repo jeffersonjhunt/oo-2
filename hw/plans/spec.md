@@ -1,7 +1,6 @@
 # Plan: the OO-2's design spec
 
-**Status: answered (2026-12-02); batches 1-5 decided (the owner's dispositions below); batches 1-4 merged, batch 5
-on spec/batch5.**
+**Status: answered (2026-12-02); all six batches decided (the owner's dispositions below): the spec is complete.**
 The kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
 ([PORTS.md](../../PORTS.md)). This plan says how the spec is written from them: where it lives, in what order, and
 how each part is reviewed. The questions are at the end, each with a recommendation; the owner's answers are recorded
@@ -262,3 +261,36 @@ DP_DEVICE rule, so the OO-AP's DP_DEVICE is `$0051`, its ID byte, as video's `$0
 24. diag.md the OO-2's diagnostics plan, per stage and card; its detail the ROM work's.
 25. NB_IRQ_SD, NB_IRQ_OOAP and NB_IRQ_CONSOLE; ID 5 added to Interrupts' priority list.
 26. The Emulator section left for batch 6.
+
+## Batch 6's dispositions (2026-12-02)
+
+**The owner, 2026-12-02,** on batch 6's twenty open points (spec/batch6): every one as recommended. With them the six
+batches are decided and the spec is complete. The random source's chip (its Q1) is decided too: the OO-1's ATECC608B,
+kept in kind by the kickoff's 8.
+
+1. `oo-2.machine`'s master is oo-2's `machine/oo-2.machine`, copied into each kit; ooe-6502 keeps a proof copy with
+   its own test ROM until the first kit.
+2. The kit `oo2/<version>/`, shaped as `oo1/1.0`: the whole 2 MB image, its halves, its labels, a MANIFEST; no card
+   firmware; the IIe images the user's.
+3. `space=io` as 4 KB blocks at `$F80000` under `northbridge oo2`, Apple IIe mode's `$C000` page moved past it; the
+   OO-1 kit unchanged.
+4. The flash in a `rom` space of its own, 21-bit offsets, reached by the bridge's pages and DMA's FLASH; the model
+   sized by its line.
+5. Eight `ram` lines, one a part, and `topram` on the part under the top megabyte.
+6. New types `dpvideo`, `dpsound` and `ooap`; `rev=` for DMA 4, SD 2, USB 2 and the Console card 2.
+7. Built-in wait states given by the bridge with each route, the CPU's and DMA's.
+8. The core's item 4 (bank 0's route, the E pin) built with item 1; ABORT and the Debugger in M2.
+9. ABORT as the chip does it: registers put back, the instruction's own address pushed, its other writes kept.
+10. EXAM and DEP timeless while halted; the external grant and its idle cycle in the trace only.
+11. No aperture misses modelled until the video card's RTL.
+12. The protocol's base from `sound_card3`'s front end, `sound_fw`'s record handling shared; firmware slots kept across
+    a power cycle.
+13. The order of work: M1-M5, then the kit's ROM booting; sound, Apple IIe mode, the fault hooks and the OO-AP after.
+14. "Done": the kit's ROM boots to its banner on the screen and COM1, finds the cards, takes the keyboard at its
+    monitor and reads the SD boot sector.
+15. The test API 0.2.0, additive; the fault overlays moved into it.
+16. The fault hooks by diagnostic stage, built with the ROM's diagnostics.
+17. The SNES domains reserved, with the scheduler's per-access cycle lengths noted.
+18. Out of scope: the web page, the Mac client, the bus spy's model, timing inside a cycle.
+19. Open Questions closed: the OO-1's answered or carried, the OO-2's six listed.
+20. The whole-spec consistency findings fixed on spec/batch6.

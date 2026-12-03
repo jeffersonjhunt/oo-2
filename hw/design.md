@@ -1,7 +1,8 @@
 # System Design #
 
-> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
-> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+> **History:** ported from oo-1 v1.0.1 on 2026-12-02 (the OO-1's draft of 2026-10-21) and rewritten in place as the
+> OO-2's design spec by six batches, all decided by the owner on 2026-12-02 ([the plan](plans/spec.md)); oo-1
+> v1.0.1 keeps the OO-1's text. Where this differs from [the kickoff](kickoff.md), the kickoff stands.
 >
 > **The OO-2's spec, batch 1, "the frame" (2026-12-02, [the plan](plans/spec.md)):** Goals, Overview, CPU and
 > clocks and the memory map are rewritten for the OO-2. A rewritten section starts with **OO-2 (decided
@@ -38,8 +39,8 @@
 > **proposed** mark is left only where a later batch or the ROM work still owns a detail, and names it. The ROM's page
 > table and Boot's step 5 change with it (the splash's samples).
 
-Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
-**decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
+Each section separates what is **decided** from what is **proposed** (a detail a named owner still holds: the ROM
+work, OODOS 2.x, the hardware, or a reserved design); open questions are collected at the end.
 Card pin-outs and the module ID list are in [modules.md](modules.md), the front panel in [console.md](console.md).
 The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
@@ -52,6 +53,14 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > as recommended (the bus grant by a grant cycle on the existing lines, not a new contact); a **proposed** mark is
 > left only where batch 6, the ROM work, OODOS 2.x or a card's own design still owns a detail, and names it. Their registers are in backplane.inc,
 > each card's part at its OO-2 block.
+>
+> **Batch 6, "into the emulator" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-6s-dispositions-2026-12-02)):**
+> [Emulator](#emulator) is rewritten for the OO-2 (`oo-2.machine` and its kit, the 65C816 core's remaining work, the
+> device models, the order of work to the kickoff's "done", the test API, fault injection for the diagnostics, the
+> SNES domains reserved), and [Open Questions](#open-questions) is closed: the OO-1's are answered, carried or
+> dropped, and the OO-2's own few listed. Its choices were its twenty open points, all decided as recommended. **The
+> spec's six batches are complete:** every section of this document is the OO-2's.
 
 
 ## Goals ##
@@ -106,8 +115,8 @@ bridge reserves `$40-$4F` and the backplane needs nothing.
   ==== backplane: A0-A23, D0-D15, PS0-PS3, /MEM, /DMA, /IACK, /WORD, RWB, /WAIT, BE, OSC ... ==============
       |          |          |          |          |          |          |          |        |          |
    RAM card   video      sound     serial       SD        USB, game  Disk II   console  bus spy    OO-AP
-   (16 MB)   (8 MB, the  (8 MB)    COM1/COM2,  storage    port and             (front   (ESP32)    (math,
-             aperture)             LPT, VIA               speaker              panel)              256 KB)
+   (16 MB)   (8 MB, the  (8 MB)    COM1/COM2,  storage    port and             (front   (loads,    (math,
+             aperture)             LPT, VIA               speaker              panel)   traces)    256 KB)
 ```
 
 The CPU card carries the CPU, the clock, the north bridge, the real-time clock, the DMA controller and the ROM, as
@@ -285,8 +294,8 @@ both lose its 9 ns; the wait states it decided cover them still.
 
 - **The video card's aperture** answers from its cache and pulls /WAIT on a miss
   ([clock-8mhz.md](clock-8mhz.md#the-video-card-the-aperture-cache-and-wait); the card is batch 4's). Batch 1 had a
-  hit answered with no wait states; batch 2 proposes one wait state on every aperture read, since a miss can't be
-  signalled in time on a zero-wait cycle ([wait states and the read budget](#wait-states-and-the-read-budget)).
+  hit answered with no wait states; batch 2 decided one wait state on every aperture read (its 13, kept by batch 4's
+  13), since a miss can't be signalled in time on a zero-wait cycle ([wait states and the read budget](#wait-states-and-the-read-budget)).
 - **Slow cards** (the RP2350 cards, the serial card) ask for more by **/WAIT**, as on the OO-1; its timing, and the
   per-module wait registers dropped, are [the bus's](#wait-states-and-the-read-budget) (batch 2).
 
@@ -370,7 +379,7 @@ Why each piece is where it is:
   ([the device protocol](#the-device-protocol), batch 3, uses 3 KB of it). With the data bank register at `$F8`, code reaches every card's registers by 16-bit
   addresses, `$n000` and up for module *n*. Where each card's registers and its ID byte sit inside its 4 KB is
   [the module decode's](#module-decode) (batch 2: the OO-1's 128 bytes first, the ID byte at `+$7F`) and the device
-  protocol's (batch 3: `+$080-$FFF`); until each card's batch, its equates in backplane.inc are the OO-1's.
+  protocol's (batch 3: `+$080-$FFF`); each card's equates in backplane.inc are at its OO-2 block (batches 4 and 5).
 - **192 KB reserved,** in which nothing answers: room for a later card's memory.
   The OO-1's ROM B, the game cartridge at `$F80000`, is dropped (the owner, 2026-12-02): it isn't among the
   kickoff's cards (decision 7). A SNES or other cartridge card, later, takes this range.
@@ -403,8 +412,8 @@ flash as revision 3 decided: [the splash's sound](#the-splashs-sound).)*
   - an interrupt handler never lives in a slot: after the boot, handlers run from bank 0's RAM;
   - the flash update and the emulator's flash model learn pages.
 
-How the content is laid out page by page is not decided here: batch 2 proposes a starting point for the ROM work
-([the ROM's page registers](#the-roms-page-registers)).
+How the content is laid out page by page: batch 2 decided a starting point (its 11), which the ROM work may move
+inside the BIOS's pages ([the ROM's page registers](#the-roms-page-registers)).
 
 ### The RAM under the top megabyte ###
 
@@ -413,10 +422,10 @@ cycles to those addresses go to the aperture, the I/O and the ROM, so the CPU ha
 16. A DMA transfer may name that RAM as its source or destination: it suits buffers, a RAM disk's tail, or a copy
 kept out of the CPU's way.
 
-**For batch 2 (the bus and DMA):** how a DMA cycle tells the RAM card that a top-megabyte address is its, and the
-aperture and the ROM that it isn't theirs. The bus carries over as it is (the kickoff's 5), so it is either an
+**How a DMA cycle tells the RAM card that a top-megabyte address is its, and the
+aperture and the ROM that it isn't theirs** (batch 2's). The bus carries over as it is (the kickoff's 5), so it is either an
 existing line's use in a memory cycle, or one of the reserved pins. **Decided (the owner, 2026-12-02):** a bit in the
-DMA channel's registers sends its top-megabyte addresses to the RAM. **Proposed by batch 2:** a line of its own,
+DMA channel's registers sends its top-megabyte addresses to the RAM. **Decided (batch 2's 4):** a line of its own,
 /TOPRAM ([the bus](#the-ram-under-the-top-megabyte-topram)), driven by the channel's space bytes ([DMA](#dma)).
 
 ### Bank 0 ###
@@ -441,8 +450,8 @@ any other address.
 never writes, so a 1.x program in bank 0 leaves it alone without being told anything new. The vectors must be
 there anyway, and the 2 KB beside them hold what OODOS 2.x needs in bank 0 while a 1.x program owns the rest: its
 own stack and direct page, and the first instructions of each handler. The kickoff keeps the north bridge's common
-hole "in kind" (its 8); batch 2 proposes that it goes as a remap and its read-only bit stays, as a
-guard on this area ([the common hole's fate](#the-common-holes-fate)).
+hole "in kind" (its 8); batch 2 decided that it goes as a remap and its read-only bit stays, as a
+guard on this area (its 8) ([the common hole's fate](#the-common-holes-fate)).
 
 ### The boot shadow ###
 
@@ -491,7 +500,7 @@ is [Boot](#boot).
   snoop watches banks 0 and 1 as now; and the emulator's IIe mapping carries over unchanged. The cost: entering
   Apple IIe mode overwrites native bank 0. As on the OO-1, the mode is entered by a /RESET and left only by a hard
   reset, so nothing native would survive anyway.
-- **Apple IIe mode as a whole** (its switches, the Disk II, the video modes) is batch 5's.
+- **Apple IIe mode as a whole** (its switches, the Disk II, the video modes) is [Apple IIe Mode](#apple-iie-mode).
 
 ### OODOS 1.x programs: bank 0 ###
 
@@ -507,7 +516,7 @@ entry in bank 0's system area, which 1.x programs already leave alone.
   bridge's and OODOS's phase E1.
 - **A 1.x program that polls the VIA's timer 1** reads it at its OO-1 address in bank 0, which on the OO-2 is RAM.
   Whether OODOS 2.x offers such programs a view of the OO-1's I/O at `$00C000-$00C7FF`, through the bridge, is left
-  to OODOS's phase E1 with batch 2 (the owner, 2026-12-02); batch 2 proposes the hardware side, EMUCTL's IOVIEW
+  to OODOS's phase E1 with batch 2 (the owner, 2026-12-02); batch 2 decided the hardware side, EMUCTL's IOVIEW (its 7)
   ([the north bridge](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)).
 
 ### The SNES mode's map, reserved ###
@@ -558,7 +567,7 @@ What the windows also gave, and where it goes:
 - **The I/O hole in every mapping** becomes the I/O region in the top megabyte, reached by long addresses or by the
   data bank.
 - **The common hole** (north bridge revision 3's `$F800-$FFFF` whatever W3 held): the kickoff keeps it in kind (its
-  8); batch 2 proposes it goes as a remap, its RO kept as SYSRO
+  8); batch 2 decided it goes as a remap, its RO kept as SYSRO (its 8)
   ([the common hole's fate](#the-common-holes-fate)). Bank 0's system area ([above](#bank-0)) is where it acts.
 
 <a id="north-bridge-registers"></a>
@@ -636,7 +645,8 @@ Every other offset in the first 128 bytes is free: it reads `$FF` and drops writ
 `NB_MODE_APPLE`, `NB_STATUS_BOOTSEL`, `NB_STATUS_POWERON`, `NB_ROM_FLWE`, `NB_RTC_TICK`, `NB_RTC_ALARM`,
 `NB_RTC_LOST`, `NB_RTC_SET`, `NB_RTC_BUSY`, `NB_RNG_READY`, `NB_RNG_CHIP`, `NB_RNG_LOCKED`, `NB_RNG_FAULT`,
 `NB_RNG_BUSY`, `NB_RNG_DRAW`, `NB_TB_MSF`, `NB_TB_OVR`, `NB_TB_MSIE`, `NB_TB_SYNC`, `NB_MIR_MIRE`, `NB_MIR_MLATE`,
-`NB_IRQ_VIA`, `NB_IRQ_DMA`, `NB_IRQ_VIDEO`, `NB_IRQ_SOUND`, `NB_IRQ_USB`, `NB_IRQ_NB`. The interrupt poll's bits are
+`NB_IRQ_OOAP`, `NB_IRQ_VIA`, `NB_IRQ_SD`, `NB_IRQ_DMA`, `NB_IRQ_VIDEO`, `NB_IRQ_SOUND`, `NB_IRQ_USB`, `NB_IRQ_NB`,
+`NB_IRQ_CONSOLE`. The interrupt poll's bits are
 [Interrupts'](#a-cards-interrupt-on-the-bus).
 
 **Read side effects,** as on the OO-1: SEC and MS0 latch, RNGDATA gives up its byte, and IRQWHO, IRQL and IRQH each
@@ -972,13 +982,13 @@ OODOS 2.x offers it to programs is oodos's.
 | The source | one: an ATECC608B. No LFSR in the bridge | **Decided** |
 | Where | on every CPU card, beside the DS3231, on the north bridge's I²C bus | **Decided** |
 | The part | a factory-locked Trust Platform variant. **ATECC608B-TNGTLSS** (Trust&GO TLS), 7-bit address `$35` | **Decided** (the owner, 2026-11-21: [Q1](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#the-random-sources-questions)) |
-| Not the 608A | the 608A can disturb a shared bus at low clock rates, and its timing differs; the bill of materials says 608B | Proposed |
-| Who drives it | the north bridge: wake, the fixed Random command, polling, the read, the CRC check, sleep | **Decided** (the bridge); the sequence Proposed |
-| Software's view | a 32-byte pool behind three registers, RNGST, RNGCNT and RNGDATA at `$19-$1B` | Proposed |
-| The lock | the bridge reads the configuration zone's lock byte at power-on and never draws from an unlocked chip | Proposed |
+| Not the 608A | the 608A can disturb a shared bus at low clock rates, and its timing differs; the bill of materials says 608B | **Decided** (with the part) |
+| Who drives it | the north bridge: wake, the fixed Random command, polling, the read, the CRC check, sleep | **Decided** (the bridge); the sequence the OO-1's, **carried** (its timing the bench's) |
+| Software's view | a 32-byte pool behind three registers, RNGST, RNGCNT and RNGDATA at `$19-$1B` | **Decided** (batch 2's 1) |
+| The lock | the bridge reads the configuration zone's lock byte at power-on and never draws from an unlocked chip | **Decided** (carried) |
 | Writes to the chip | none, ever: the bridge sends only Random, one Read and the wake/sleep sequences | **Decided** |
 | Software | the registers are the system's; OODOS 1.0's function 78 offered them to programs, and OODOS 2.x's offer is oodos's | carried |
-| Throughput | about 26 ms a draw of 32 bytes at the planning figure, so about 1,200 bytes a second | Proposed |
+| Throughput | about 26 ms a draw of 32 bytes at the planning figure, so about 1,200 bytes a second | an estimate, **the bench's** to measure |
 
 #### Why a random source ####
 
@@ -1001,7 +1011,7 @@ zone locked (**Decided**). Its pins: 4 ground, 5 SDA, 6 SCL, 8 VCC; 1-3 and 7 no
 2.0-5.5 V, so it runs from the CPU card's logic supply. A 0.1 µF ceramic capacitor at pin 8 is the board's usual
 practice (the documents read don't give a value).
 
-**Which variant (Proposed, [Q1](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#the-random-sources-questions)).** Microchip sells three provisioned flows; each fixes the address:
+**Which variant (decided, [Q1](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#the-random-sources-questions)).** Microchip sells three provisioned flows; each fixes the address:
 
 | Variant | Ordering (SOIC) | 7-bit address | What it takes to buy |
 |---|---|---|---|
@@ -1094,7 +1104,7 @@ parts). The first instruction finds RNGST valid and, on a good board, 32 bytes w
 The bridge, not the DS3231's RST, sets the order. The DS3231's data sheet says its RST doesn't affect its I²C
 interface, and that RST's 250 ms hold is skipped when its oscillator isn't running. So the bus isn't free because
 the clock is in reset; it is ordered because the bridge does one thing at a time
-([Q2](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#the-random-sources-questions): the wording in "Real-time clock" needs the same correction).
+([Q2](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#the-random-sources-questions); "Real-time clock" says the same).
 
 A hard reset that isn't a power-on doesn't set the chip up again and keeps the pool, as it keeps the clock's state.
 
@@ -1123,7 +1133,7 @@ same "random" bytes. Three things stop that:
    to the board.
 2. **The bridge checks LockConfig at power-on** and won't draw from an unlocked chip. A wrongly built board fails
    visibly (in the ROM's diagnostics and to software) instead of quietly.
-3. **The diagnostics look at the bytes** (the OO-1's NB9): a draw whose 32 bytes are one value, or a 4-byte group repeated,
+3. **The diagnostics look at the bytes** ([diag.md's NB8](diag.md#the-north-bridge-and-the-clock)): a draw whose 32 bytes are one value, or a 4-byte group repeated,
    fails. The pattern a third-party driver reports for an unlocked part (`$FF $FF $00 $00` repeated) is such a
    group.
 
@@ -1182,7 +1192,7 @@ says whether this spec differs from the plan.
 | Random execution time | ≈ 23 ms, waited out | **not published for the 608B; poll.** The library's fixed-wait figure: 23 ms | [S5](#sources) `calib_execution.c` (608B "polling only"); [S1](#sources) 4.2 (fixed waits to be re-checked) | **yes:** the bridge polls, 100 ms give-up |
 | Busy behaviour | — | NAKs its address on a read while busy, idle or asleep | [S2](#sources) 7.5 | added (polling) |
 | Packet layout | word address, count, opcode, params, CRC | word address `$03`, then count (counting itself and the CRC), opcode, param1, param2 (low byte first), data, CRC; group 4-155 bytes | [S2](#sources) 4.1, 4.2, 7.2; [S5](#sources) | no |
-| CRC-16 | polynomial, bit order unknown | polynomial `$8005`, register starts at 0, over the count and packet; each byte fed least significant bit first; no final reflection; sent low byte first | [S2](#sources) 4.1; [S5](#sources) `atCRC` | settled; check values in "The emulator" |
+| CRC-16 | polynomial, bit order unknown | polynomial `$8005`, register starts at 0, over the count and packet; each byte fed least significant bit first; no final reflection; sent low byte first | [S2](#sources) 4.1; [S5](#sources) `atCRC` | settled; check values in "The random source in the emulator" |
 | Word addresses | idle | `$00` reset, `$01` sleep, `$02` idle, `$03` command | [S2](#sources) table 7-2; [S5](#sources) `calib_basic.c` | **yes:** sleep after a draw, not idle |
 | Status codes | — | `$00` ok, `$03` parse, `$07` self test, `$08` health test, `$0F` execution, `$11` woken, `$EE` watchdog, `$FF` CRC or I/O | [S2](#sources) table 4-3 | added |
 | Lost sync | — | the I²C software-reset sequence, then a wake | [S2](#sources) 7.2.2 | **yes:** before each retry |
@@ -1226,7 +1236,7 @@ says whether this spec differs from the plan.
 
 #### The random source in the emulator ####
 
-**Carried, for batch 6 (the emulator):** ooe-6502's model of the chip (`atecc608`, asleep or awake, the watchdog, the
+**Carried (decided 2026-12-02, batch 6's dispositions: [the emulator](#the-device-models)):** ooe-6502's model of the chip (`atecc608`, asleep or awake, the watchdog, the
 word addresses, Random and the configuration Read, locked or not) and of the bridge's engine, with an injected source
 of bytes (the host's in the app and the browser, a fixed seeded stream in tests), the machine options
 `rng_chip=locked|unlocked|none` and the fault injector, and the CRC oracle with its check values (the wake answer's
@@ -1258,9 +1268,8 @@ aperture and the flash by address and space, never through the boot shadow or Ap
 
 - **`+$000-$07F`: the OO-1's 128-byte register block,** each card's registers where the OO-1 had them at
   `$C000 + n × $80`, and **its ID byte at `+$07F`,** card type and revision, so the ROM probes the 16 blocks for
-  fitted cards as before. A card's equates move by `IO_BASE + n × $1000 - $C000 - n × $80` and nothing else, until
-  the card's batch rewrites them (4 for video and sound, 5 for the rest; batch 3 wrote the device protocol, which
-  every protocol card shares).
+  fitted cards as before. A card's OO-1 registers kept their offsets, moved by `IO_BASE + n × $1000 - $C000 - n ×
+  $80`; batches 4 and 5 set each card's equates, and batch 3 the device protocol's, which every protocol card shares.
 - **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
   [the device protocol](#the-protocols-registers) lays it out): its registers at `+$080-$0BF`, the command ring
   at `+$400-$7FF` and the event ring at `+$800-$FFF`, the rest reserved. A card that doesn't take the protocol
@@ -1313,8 +1322,9 @@ still runs, so its diagnostics can name a bad RAM card, as on the OO-1.
 
 **From the bus spy (override)**
 
-1. The bus spy holds /RESET low and takes the bus with BE, as on the OO-1, driving its own cycles with /MEM and /OE
-   high, RWB a read and PS0-PS3 `0xE` in the cycle it takes it.
+1. The bus spy holds /RESET low and asks for the bus by RDY; the CPU card's arbiter grants it by the external grant
+   cycle ([taking the bus](#taking-the-bus-the-cpu-cards-grant)), and the spy pulls BE, driving its own cycles with
+   /MEM and /OE high, RWB a read and PS0-PS3 `0xE` in the cycle it takes it.
 2. It writes an image into RAM over the backplane, bank 0's vectors included. The image can come from its flash, an
    SD card, Wi-Fi or USB.
 3. It holds **/BOOTSEL** low, so the boot shadow starts off.
@@ -1442,8 +1452,7 @@ driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b
 aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB. **OO-2 (decided
 2026-12-02, batch 3's dispositions):** everything else in this section: the layout in a card's block, the records, the
 rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it (its open
-points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the emulator's
-base (batch 6). The OO-AP's port was batch 5's, decided 2026-12-02 (batch 5's dispositions: [The OO-AP](#the-oo-ap)). The video card's registers and surfaces' formats, the sound card's
+points 1-22, all as recommended). The emulator's base is batch 6's ([Emulator](#the-device-models)), decided 2026-12-02 (batch 6's dispositions). The OO-AP's port was batch 5's, decided 2026-12-02 (batch 5's dispositions: [The OO-AP](#the-oo-ap)). The video card's registers and surfaces' formats, the sound card's
 objects and the class feature bits were batch 4's, decided 2026-12-02 (batch 4's dispositions).
 
 The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
@@ -1718,7 +1727,7 @@ answering its own data line in the poll, fly-by grants on DP_DATA.
   ends a transfer early: XFERDONE with `E_ABORTED` and the bytes moved; what a class keeps of a part-written object
   is its own rule (sound revision 3's was "the slot is left empty").
 - **The channels** are OODOS's to give: the controller's reset CARD values keep channel 1 for the video card and 2
-  for the sound card ([DMA registers](#dma-registers)); the OO-AP's is 4 under OODOS 1.x's plan; the Ethernet card's
+  for the sound card ([DMA registers](#dma-registers)); the OO-AP's is 4 under OODOS; the Ethernet card's
   is chosen with it.
 
 #### Handles, not addresses ####
@@ -1924,8 +1933,8 @@ ooe-6502 implements the protocol once, as a base for the card models: the regist
 the REPLY and event rules (room kept for replies, LOST), DP_DATA's transfers and /DREQ, the interrupt, the handles
 and their allocator, the firmware's two slots and the update's path, and RESET, FWRESTART and READY. A card model
 adds its class's commands and events and its own 128 bytes. Sound revision 3's model (`sound_card3`, the front end,
-and `sound_fw`, the firmware) is most of it already, split along that line. **Proposed, for batch 6,** which
-details it (batch 3's 22).
+and `sound_fw`, the firmware) is most of it already, split along that line. Batch 6 details it
+([the device models](#the-device-models), decided 2026-12-02, batch 6's dispositions).
 
 
 
@@ -1951,8 +1960,6 @@ is 512 KB and flat, its four slots gone; the port (PADDR, PDATA, PSTEP, PCTL) gi
 and a rectangle transfer of the card's own; the card draws for itself, by commands; MEMSIZE moves to the protocol's
 DP_MEMSIZE; the splash's image comes from the system flash. Revision 1 (the snooped banks 8-B) and revision 2's 2 MB,
 slots, port and frozen memory layout are the OO-1's, and oo-1 v1.0.1 keeps them.
-
-<a id="video-card-revision-2"></a>
 
 ### The card at a glance ###
 
@@ -2444,7 +2451,7 @@ it with the OO-1's BIOS 0.21, and batch 2's pages 9-11 are free again ([the ROM'
   Power-on and FWRESTART empty card memory: the ROM allocates the console's surfaces afresh.
 - **The firmware** is the card's logic, in two images in its flash ([the protocol's firmware](#firmware)); on an FPGA
   card that is its configuration and the program of any processor inside it ([video-card-hw.md](video-card-hw.md#the-firmware-on-an-fpga)).
-- **The emulator** (batch 6) builds the card on the protocol's base: the OO-1's `VideoCard` drawing code carries over,
+- **The emulator** ([batch 6](#the-device-models), decided 2026-12-02) builds the card on the protocol's base: the OO-1's `VideoCard` drawing code carries over,
   with handles where it read card addresses, the draw commands added, and the aperture answered with its one wait
   state and no misses until the card's RTL gives their pattern ([clock-8mhz.md's question
   3](clock-8mhz.md#open-questions)).
@@ -2459,8 +2466,6 @@ revision 3, on [the device protocol](#the-device-protocol); it stays commands an
 event numbers are kept in the class's ranges, the 6510's JAM moves into the class's own errors; DMA channel 2 is the
 card's. **OO-2 (decided 2026-12-02, batch 4's
 dispositions):** everything else in this section. Batch 4's open points were those choices, all decided as recommended.
-
-<a id="sound-card-revision-3"></a>
 
 **What carries, unchanged in what it does:** the card is one device with features, and a caller never knows what is
 inside it (the owner, 2026-11-21); the 6510 runs `.sid` tune code, PSID and RSID, at a C64's speed, with the
@@ -2624,7 +2629,7 @@ first), so revision 3's "+3" is "+0" here.
 | `$72` | EQ | +0 a band (0 the preamp, 1-10); +1 a gain in signed half-dB (±24) | none |
 | `$73` | EQ_ALL | +0-10 the preamp's gain and the ten bands' | none; each checked before any is set |
 | `$74` | EQ_ON | +0: 0 off, 1 on | none |
-| `$75` | VIS | none | the vis page, 98 bytes, revision 2's layout, taken at this moment |
+| `$75` | VIS | none | the vis page, 98 bytes, the OO-1's layout as revision 3 kept it, taken at this moment |
 | `$76` | SIDREGS | none | both SIDs' 25 registers as last written, 50 bytes |
 | `$77` | LEVELS | none | ten bytes: eight bands and the VU pair, for every source |
 | `$80` | MOD_LOAD | +0-1 a handle; +2-5 the file's length | none; a transfer opens for the `.mod` file, whole ([MOD playback](#mod-playback)) |
@@ -2650,7 +2655,7 @@ the class's later commands; `$90-$9F` for [the SNES sound](#the-snes-sound-reser
   µs, 32 bits; instrument and volume changes; markers), one transfer however many notes. Its layout is [below](#the-note-block).
 - **The beep** is the firmware's tone generator on the digital path, a band-limited square wave, so it takes no SID
   voice or oscillator and plays over whatever else is playing. A second BEEP replaces the first.
-- **The EQ's bands, the vis page's layout and the volumes' meaning** are revision 2's, as revision 3 kept them; with
+- **The EQ's bands, the vis page's layout and the volumes' meaning** are the OO-1's, as revision 3 kept them; with
   the SIDs in the digital path they cover the SIDs too.
 
 **backplane.inc:** the commands, each `SOUND_` and its name: `SOUND_TUNE_LOAD`, `SOUND_TUNE_PLAY`,
@@ -2798,7 +2803,7 @@ Carried from revision 3, with MOD beside it:
   where a mode needs two), and the digital path (streams, MOD's mixer, the tone generator). A chip's filter and volume
   are shared by its voices, so **a tune takes whole chips:** a one-SID tune takes SID A, a two-SID tune both. The 6510
   is the tune's alone.
-- **The 6510's map** is revision 2's decode for now: a second SID at `$D420`, or `$D500` when the header names it, and
+- **The 6510's map** is the OO-1's firmware's decode for now: a second SID at `$D420`, or `$D500` when the header names it, and
   every other `$D400-$D7FF` address SID A. The spec's map (SID A mirrored over `$D400-$D7FF` for a one-SID tune, the
   second SID where the header says) comes as a later firmware step with its own corpus baseline. The ES5503 isn't in
   the 6510's map.
@@ -3022,8 +3027,6 @@ looped), +9-10 the release in ms. PLAY's pitch offset in cents applies to both k
 **EFFECT_LOAD's table** is a run of definitions, each +0 its length (the bytes after it), +1 the kind, +2 on the
 definition, numbered from the command's first effect on.
 
-<a id="the-drafts-questions-decided"></a>
-
 ### What carries from revision 3's decisions ###
 
 Revision 3's decisions of 2026-11-21 and 2026-11-23 (oo-1 v1.0.1 has them, with their numbers) that still bind the card,
@@ -3038,7 +3041,7 @@ fuller C64 support for RSIDs, a load from an open file through OODOS's buffer) s
 
 ### Sound card revision 3: in the emulator ###
 
-Batch 6 details it. The OO-1's model is most of the protocol already, split along the protocol's line (batch 3's 22):
+[Batch 6 details it](#the-device-models) (decided 2026-12-02, batch 6's dispositions). The OO-1's model is most of the protocol already, split along the protocol's line (batch 3's 22):
 the front end (`sound_card3`) becomes the protocol's base with the card's ID; the firmware model (`sound_fw`) keeps
 the command parser, the store's allocator (now by handle), the voice manager, the players, the sequencers, the stream
 rings and decoders, the tone generator and the digital path, and gains MOD's player and mixer; the chips (the 6510, the
@@ -3214,7 +3217,7 @@ controller with a Floppy Emu for its drive (the OO-1's decisions of 2026-10-24 a
   Its SmartPort mode isn't usable (a stock IIe's controller doesn't speak it). Any drive that behaves like a Disk II
   works; a GoTek, which needs other firmware, an adapter and converted images, stays a fallback.
 - **/RESET** clears the card's latch: the phases, Q6 and Q7 off, drive 1, the motor off (running on its second).
-- **The emulator's model** (the OO-1's `disk2_card.h`, carried for batch 6): the PROM read as the 341-0028 is wired;
+- **The emulator's model** (the OO-1's `disk2_card.h`, carried: [batch 6](#the-device-models)): the PROM read as the 341-0028 is wired;
   the drive's bit cells and read pulses, with the read amplifier's noise past three 0 bits; the stepper by quarter
   tracks; the motor's 1 s run-on; `.woz` 1 and 2 bit for bit, and 140 KB `.dsk`/`.do` and `.po` written out as DOS
   3.3 formats them.
@@ -3378,13 +3381,14 @@ it asks.
   and the north bridge, on the CPU card, are sources too, as IDs `0x8` and `0xD`.
 - **The poll** is one cycle with /IACK low, /DMA and /MEM high and PS0-PS3 `0xD`. In it each card with an interrupt
   pending pulls **its own data line, D(ID),** on D0-D15, and leaves the rest alone; the weak pull-ups hold every
-  other line high. So one cycle reads all 16 IDs, 0 meaning interrupting. **Proposed change from the OO-1,** whose
+  other line high. So one cycle reads all 16 IDs, 0 meaning interrupting. **Changed from the OO-1 (decided, batch 2's 3),** whose
   cards answered on D(ID mod 8), A0 choosing the half: on a 16-bit bus the interrupt poll answers as the DMA request
   poll already does, which is one rule for both polls and one cycle for both halves.
 - **IRQL and IRQH** read the poll's low and high bytes; each read makes a poll cycle. The poll is a card's register
   read, so it takes the I/O wait state.
 - **The bits** are the OO-1's: IRQL bit n is ID n, IRQH bit n is ID 8 + n. backplane.inc keeps `NB_IRQ_VIA`,
-  `NB_IRQ_VIDEO`, `NB_IRQ_USB`, `NB_IRQ_DMA`, `NB_IRQ_SOUND` and `NB_IRQ_NB` at their values.
+  `NB_IRQ_VIDEO`, `NB_IRQ_USB`, `NB_IRQ_DMA`, `NB_IRQ_SOUND` and `NB_IRQ_NB` at their values, and adds `NB_IRQ_OOAP`,
+  `NB_IRQ_SD` and `NB_IRQ_CONSOLE` (batch 5's 25).
 - **In Apple IIe mode** /IACK is never used: Apple software polls its own cards, and native-only cards keep quiet
   while AMODE is high.
 
@@ -4064,7 +4068,8 @@ grades, else eight 1M × 16** (batch 1's 14). **OO-2 (decided 2026-12-02, batch 
 
 **OO-2 (decided 2026-12-02):** /WAIT, open drain, pulled up on the backplane, is how any card asks for wait states;
 the north bridge turns it into RDY for the CPU and the DMA controller stretches its grant by it; RDY stays the DMA
-controller's and the Console card's; 8 ns SRAM with no wait states, one wait state on every I/O cycle and on the ROM
+controller's, and the Console card's and the bus spy's as a request the CPU card's arbiter passes on and grants
+([taking the bus](#taking-the-bus-the-cpu-cards-grant)); 8 ns SRAM with no wait states, one wait state on every I/O cycle and on the ROM
 (the kickoff's 2, batch 1's 13). **OO-2 (decided 2026-12-02, batch 2's dispositions):** the per-module wait registers dropped, the
 aperture's read wait state, and /WAIT's timing below.
 
@@ -4284,60 +4289,326 @@ the flash out to every card, at the level of a plan, not code. The code is the R
 
 ## Emulator ##
 
-The emulator ([emulator/](https://github.com/jeffersonjhunt/ooe-6502/tree/v1.0)) can run this design before any hardware exists. Its device model
-(machine files, decoder, timed devices, bus trace) carries over. The additions, roughly in order:
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 9 and its "What comes next"):** the OO-2 boots its own ROM in
+[ooe-6502](https://github.com/jeffersonjhunt/ooe-6502) before any board is made, as a machine file of its own on the
+emulator's 65C816 core (merged on ooe-6502's main), with new device models; **done when the OO-2 boots its own ROM in
+the emulator** (the kickoff's step 4, roadmap C5 and C6). **OO-2 (decided 2026-12-02, batch 3's 22):** the emulator
+implements the device protocol once, as a base the protocol cards' models share. **OO-2 (decided 2026-12-02, batch
+1's 11):** the SNES clock lines stay comments in `oo-2.machine` until ooe-6502 has the domains. **OO-2 (decided 2026-12-02, batch 6's dispositions):**
+everything else in this section, batch 6's twenty open points, all as recommended; ooe-6502 is its own repository, so what is
+written here is the OO-2's ask of it, and each piece is built there under its own plan.
 
-1. **The north bridge:** the registers at `$C680`, the native windows with ROM space and read-only bits, VEC, and
-   module decode.
-   This is `backplane.machine`, unblocked by this document.
-2. **RDY:** wait states per module, and stopping the CPU for DMA. The core is bus-cycle accurate already; this
-   adds the stall cycle.
-3. **The DMA controller,** as a timed device with DRQ inputs from other devices. *(Revision 2 since B2: the wired
-   cards' requests ORed into /DREQ, the poll, and the grant by MODULE.)*
-4. **Video:** a snooping video device, starting with the text layer, drawn in a window or the terminal.
-5. **Apple II mode:** the IIe switch logic, the mode register and the clock switch. Check it by running real IIe
-   software.
-6. **The Disk II controller,** with `.woz`, `.dsk`/`.do` and `.po` images (decided 2026-10-24; `.nib`, `.d13` and
-   `.2mg` are in the emulator's backlog, [EMULATOR_PLAN.md](https://github.com/jeffersonjhunt/ooe-6502/blob/v1.0/docs/EMULATOR_PLAN.md#backlog)).
-7. **The sound card:** the registers and mailbox first, then the card's own 6510 (with the NMOS undocumented
-   opcodes) and the SID, with sound later. *(Emulated 2026-10-25: the SIDs' oscillators and envelopes, which
-   OSC3 and ENV3 read back, then the output stage (waveform DACs, the filter, the mixer) and sound in the WebUI,
-   which also plays `.sid` files on the card. Combined waveforms' real values are in the emulator's backlog.)*
-8. **The mass storage card:** the registers, the raw card through DATA by CPU or DMA, then FAT mounting, the BIOS
-   and the WebUI. *(Emulated 2026-10-25: the card, raw sectors and IDENTIFY; FAT, MOUNT, UNMOUNT and LIST; the
-   BIOS's listing and boot; the card in the WebUI.)*
-9. **The serial card's VIA and joysticks** ([above](#the-via-and-the-joystick-ports)). *(Emulated 2026-10-30: the
-   W65C22S at `$C340–$C34F`, its IRQ on IRQL bit 6, and the two joysticks on PA0–PA4 and PB0–PB4, 0 when
-   pressed, the rest pulled up. Since phase 2, step 5 (2026-11-28) the TL16C552A is modelled
-   (`serial_card.h`): COM1 is the terminal, and INTSTAT says which part interrupts, the VIA's bit 3 among them;
-   the 6551 that stood in for it is gone from the backplane. In the WebUI gamepads drive the sticks, each keeping its stick until it goes, and keys too once Settings turns them on; the
-   terminal app's debugger has `joy`.)*
-10. **Video card revision 2** ([above](#video-card-revision-2); proposed, 2026-11-10). *(Built: `VideoCard` owns
-    2 MB when it is revision 2 and draws from it with 24-bit bases; the `aperture` line, `E00000-E0FFFF` since B1
-    ([as built](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b1-as-built)), is a bare 64 KB memory device that forwards each access to the card (`$FF` and
-    writes lost with no card), whose slot registers are the card's own (`$C4B0–$C4B7`); since B7
-    ([as built](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b7-as-built)) the north bridge sends bank 8 to it while MAP's AP8 is set, from the CPU's windows and
-    DMA alike, and bank 8 is RAM with AP8 clear (a `revision=1` bridge keeps B1's rule: with a revision 2 card only);
-    the line is inert with a revision 1 card or none; the port (PADDR, PDATA, PSTEP, PCTL) has
-    its DRQ on channel 1 (`drq=1`), as the sound card's RAMDATA is on channel 2 (since B2, a bare `drq` on each line
-    and channel 1's CARD `$09`: [B2: as built](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b2-as-built)). The `video` line's `rev=` (1 or 2,
-    1 if left out; `backplane.machine` has 2), or `MachineOptions::video_revision` over it, picks the revision,
-    fixed once the machine is built. Apple mode still reads banks 0–1 of the RAM, keeping no copy of them, and takes
-    the character ROM from card memory; /RESET leaves card memory alone. BIOS 0.13, OODOS (interface 8) and OOLIB
-    drive revision 2 alone. The plan's `vram` debugger command, to peek and poke card memory, is its own step.)*
+This replaces the OO-1's list of emulator steps, all of which were built for the OO-1 (oo-1 v1.0.1 keeps the list).
 
-Each step can be checked against real software, the same way the Ben Eater programs checked the 6522 and 6551.
+### What the emulator has now ###
+
+What the OO-2 builds on, in ooe-6502's main as of 2026-12-02 (its README and `docs/testing.md`):
+
+- **The master tick and its clock domains** (`components/timebase`): one master tick, 20 × OSC, and domains that are
+  locked (a whole number of ticks a cycle), patterned (a long cycle every so many) or rational (a crystal of their
+  own), with no drift. The OO-2's native clock is `clock cpu ticks=28`, proven by `machines/clock-proof`; the 4:3
+  shape of PHI2 is below the emulator's resolution, which is whole cycles, so it stays the bench's
+  ([the clock](#the-clock-1023-mhz)).
+- **The bus** (`components/bus`): the `Decoder`, a pluggable `NorthBridge` that routes each CPU access, the
+  scheduler that puts the CPU's cycles on the master tick and catches devices up, /WAIT as whole cycles, the DMA
+  controller as a `BusMaster` with its takeover, poll and fly-by cycles, and word cycles.
+- **Machines as config** (`components/machine`): a machine file of one line a chip, each device type a registration
+  (`device_registry.h`) with its keyword, options, clocks and wiring, found by type with `find<T>()`; a kit's images
+  resolve beside its file.
+- **The W65C816S core** (`components/cpu65816`), native and emulation modes, every cycle classed by VDA and VPA, an
+  internal cycle an `idle()` with no device selected, verified cycle by cycle against Harte's 65816 tests. Its known
+  gaps are below.
+- **The OO-1's devices,** most of which the OO-2 carries in kind: the north bridge revision 4 with its DS3231 and
+  ATECC608B, the DMA controller revision 3, the flash, the video card revision 2, the sound card revision 3 (its
+  front end `sound_card3` and its firmware `sound_fw`), the SD card, the USB card, the serial card with its VIA and
+  the joystick ports, the Console card, Apple II mode's I/O and the Disk II.
+- **The Session** (one running machine, a budget of cycles at a time: the web app's core), **the test API**
+  (`ooe::test_api`, a `Rig`, version 0.1.0, reported, never checked) on the libraries' testhooks variant, and the
+  OO-1 1.0 kit (`oo1/1.0/`: `backplane.machine`, the ROM, a MANIFEST of sums).
+
+### `oo-2.machine` ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions),** in ooe-6502's machine-file syntax as it stands (`machine.h`: `<type>
+<first>-<last> [space=S] [name=ID] [module=0-F] [wait=N] [drq] [irq] [options] [image]`), with the clock lines
+[CPU and clocks](#the-machine-files-clock-lines) decided. A sketch: the comments say what each line is, and the
+table after it says which words are new.
+
+```
+# The OO-2 (hw/design.md): a W65C816S at 10.23 MHz, its north bridge revision 5 with the 2 MB banked flash,
+# 16 MB of RAM, the DMA controller revision 4, and the cards. Addresses in space=io are offsets into the
+# I/O region at $F80000: module n's 4 KB block is n000-nFFF.
+
+cpu          w65c816s
+northbridge  oo2  rng_chip=locked              # ID $D5 at $F8D000; add `bootsel` to start from RAM
+
+clock  master  hz=6300000000/22         # the emulator's master tick: 20 x OSC
+clock  osc     ticks=20                 # 14.31818 MHz: the north bridge's timebase counts it
+clock  cpu     ticks=28                 # native mode's PHI2: 10,227,272 Hz (7 OSC clocks in 5 cycles)
+clock  apple   ticks=280  long=320/65   # Apple IIe mode: 64 cycles of 280 and the 65th of 320, 18,240 ticks
+clock  disk2   ticks=140                # the Disk II's sequencer: OSC / 7
+# clock  snes  ticks=13  long=14/3      # reserved: the SNES's 21.477 MHz master, 13, 13 and 14 ticks
+# clock  spc   hz=24576000              # reserved: the SNES sound chip's own crystal
+
+# The RAM card: eight 1M x 16 parts, 2 MB each. `topram`: the part answers /TOPRAM, so DMA reaches the top
+# megabyte's RAM under the aperture, the I/O and the ROM.
+ram    000000-1FFFFF  name=ram0
+ram    200000-3FFFFF  name=ram1
+ram    400000-5FFFFF  name=ram2
+ram    600000-7FFFFF  name=ram3
+ram    800000-9FFFFF  name=ram4
+ram    A00000-BFFFFF  name=ram5
+ram    C00000-DFFFFF  name=ram6
+ram    E00000-FFFFFF  name=ram7  topram
+
+# The CPU card's flash: 32 pages of 64 KB in a space of its own; the bridge shows page 0 at $FF0000 and
+# ROMPG0-ROMPG2's pages at $FC0000-$FEFFFF, and DMA reads it by ASPACE's FLASH.
+flash  000000-1FFFFF  space=rom  name=flash  bios.rom
+
+dma       8000-807F  space=io  name=dma  irq  rev=4            # ID $84; ASPACE, DSPACE, /TOPRAM
+dpvideo   9000-9FFF  space=io  name=video  irq  drq            # ID $93: the device protocol, 8 MB
+aperture  F00000-F7FFFF  name=aperture  video=video            # 512 KB, one wait state on a read
+dpsound   A000-AFFF  space=io  name=sound  irq  drq            # ID $A3: the device protocol, 8 MB
+sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW and word grants
+serial    6000-607F  space=io  name=serial  irq  drq  wait=0   # ID $61: COM1 (the terminal), COM2, the LPT
+via6522   6040-604F  space=io  name=via  irq                   # the serial card's VIA, in its block
+joyports  name=joysticks  via=via                              # on PA0-4 and PB0-4
+usb       B000-B07F  space=io  name=usb  irq  rev=2            # ID $B2: four gamepads
+disk2     C000-C07F  space=io  name=disk2                      # slot 6 in Apple IIe mode
+console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
+# ooap    5000-5FFF  space=io  name=ooap  irq  drq             # ID $51, when its model is built
+```
+
+A register card's line maps its first 128 bytes, the OO-1's block, so the rest of its 4 KB reads `$FF` as the
+spec says ([module decode](#module-decode)); a protocol card's line maps the whole 4 KB. The north bridge maps its
+own block, as now; the DMA controller has a line of its own, as now.
+
+| Word | Today | The OO-2 needs |
+|---|---|---|
+| `cpu w65c816s` | a machine file may name it; the Session and the app refuse it | the 65816 run loop ([below](#the-65c816-cores-remaining-work)) |
+| the `clock` lines | all five domains exist | nothing; `snes` and `spc` later ([below](#the-snes-lines-and-domains-reserved)) |
+| `northbridge oo2` | `northbridge backplane` (revision 4) only | **a new device type** ([the north bridge](#the-device-models)) |
+| `ram`, `name=` | as written | nothing |
+| `topram` on a `ram` line | none | **a new option:** the mapping answers a DMA or bus-master cycle with /TOPRAM low, whatever is mapped over it |
+| `space=io` | the OO-1's I/O hole: `000-7FF`, 128-byte blocks, module = offset ÷ `$80` | **a changed space:** with `northbridge oo2`, `0000-FFFF`, 4 KB blocks, module = offset ÷ `$1000`; the decoder takes the geometry from the bridge, and the OO-1 kit's file keeps today's |
+| `flash`, `space=rom` | `space=flash` is a name for memory `$F00000-$FFFFFF` (ROM A then ROM B); a chip is 256 KB | **a new space:** `rom`, the CPU card's flash, 21-bit offsets, reached only through the bridge's pages and DMA's FLASH; the flash model's size from its line (two 1 MB halves, even and odd bytes) |
+| `dma ... rev=4` | revision 3, ID `$83` | **a changed model** (an option, so the OO-1 kit keeps revision 3) |
+| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit |
+| `aperture ... video=` | 64 KB, forwarding to the card's four slots | **changed:** 512 KB flat, on `APBASE`'s run of card memory, a read one wait state |
+| `sd`, `usb`, `console` with `rev=2` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs |
+| `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
+| `disk2`, `via6522`, `joyports` | as written | nothing but the addresses |
+| `ooap` | none | **a new device type** ([the OO-AP's emulator spec](expansion/ooap-emulator-spec.md)), later |
+
+### The kit ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions):** as the OO-1's 1.0 kit is shaped (`oo1/1.0/`), a folder in ooe-6502 per OO-2
+release, `oo2/<version>/`, committed built and frozen, held to a MANIFEST of sha256 sums by `tools/check_kit.py`:
+
+| File | What | Built in |
+|---|---|---|
+| `oo-2.machine` | the machine file above, with its clock lines | oo-2's `machine/oo-2.machine`, at the release's tag |
+| `bios.rom` | the whole 2 MB flash as a programmer writes it: page 0 the BIOS core, pages 1-3 the rest, 6-7 the diagnostics, 8 the splash's image; pages 4-5 (the Apple IIe images) and 9-31 erased | oo-2's `backplane/bios` (ca65), the ROM work |
+| `bios.rom.lbl` | its labels (ld65 `-Ln`, 24-bit addresses) | the same build |
+| `bios-even.rom`, `bios-odd.rom` | the 16-bit flash's two halves, for a programmer | the same build |
+| the font's licence | the font inside `bios.rom` | oo-2's `backplane/bios/font/` |
+| `MANIFEST` | each file's sum and where it was built (oo-2's tag and commit) | |
+
+No card firmware is in the kit: the video and sound cards' firmware is the emulator's own C++ models, and the IIe
+images are the user's, written into pages 4 and 5 by the emulator's options as the OO-1's ROM A's blocks 0-5 are.
+The emulator stays compatible with every kit it has, the OO-1's included.
+
+**Before the ROM exists,** ooe-6502 carries a proof machine of its own, as it does `machines/w65c816-proof`: a copy of
+`oo-2.machine` with a small test ROM of ooe-6502's (`test/host/roms/`, committed built with its sums), so the device
+models are built and tested before the OO-2's ROM is. The machine file's master copy is oo-2's, as the OO-1's was
+oo-1's.
+
+### The 65C816 core's remaining work ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions),** in this order:
+
+1. **The run loop in the Session and the emu app.** Both build a `Cpu6502` and refuse a `w65c816s` machine. The
+   loop (the Console card's halt before each instruction, IRQ after each, /NMI and START, the console serviced about
+   every 64 cycles) is the same for both cores, so it is written once over either; the Session's inspection (its
+   registers, `peek()` through the CPU's map, the trace) learns the 65816's registers and 24-bit addresses. The Mac
+   client and the web page run the OO-2 once the Session can ([out of scope](#out-of-scope)).
+2. **ABORT as the chip does it.** The core models ABORT at an instruction boundary: the next instruction isn't run.
+   The W65C816S finishes the instruction under way, cycles and all, leaves its registers as they were before it,
+   and pushes that instruction's own address, so RTI runs it again. The system area's guard needs that
+   ([ABORT](#abort)): the bridge pulls ABORTB in the cycle of the write it drops, and the instruction's other bus
+   cycles still happen (a 16-bit store across `$00F7FF`-`$00F800` writes its low byte). So the core samples the pin
+   in every cycle, keeps the registers as they were at the instruction's start, and at its end puts them back and
+   takes the vector. Tested against the datasheet's description with a test bus, since Harte's tests have no ABORT.
+3. **The Debugger stepping a 65816:** its step, its register view and its disassembler (both already written,
+   `disasm65816.h`), breakpoints at 24-bit addresses, and memory shown through the CPU's map or physical.
+4. **The bank byte and the CPU's pins reaching the decoder.** The core already gives the decoder A16-A23 and makes an
+   internal cycle an `idle()`. What the OO-2's flat map adds: bank 0 routed by the bridge as any bank, not through
+   the OO-1's 16-bit `route()` (today `route_long()` sends bank 0 there); **the E pin** with every access, as VPB is
+   given now, for EMUCTL's IOVIEW and SYSRO, which act in emulation mode only
+   ([EMUCTL](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)); VDA and VPA with each access, so the
+   bridge's built-in wait states fall only on the cycles that have them; and the bridge's ABORTB back to the core.
+
+The milestones below need item 1 and item 4's bank 0 and E pin first; items 2 and 3 come with interrupts
+([the order of work](#the-order-of-work)).
+
+### The device models ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** New: written for the OO-2. Change: the OO-1's model changed, the OO-1 kit's
+behaviour kept by an option or a type of its own. Carry: as it is, at its new address.
+
+| Model | | What | Needs first |
+|---|---|---|---|
+| **The decoder** (`decoder.h`) | change | the I/O space's geometry from the bridge (64 KB, 4 KB blocks), with Apple IIe mode's `$C000` page moved past it; the `rom` space; **built-in wait states** given by the bridge with each route, the CPU's and DMA's (one on an I/O cycle, a ROM read, an aperture read and a flash read by DMA; none on an aperture write or a DMA fly-by), where today /WAIT is the only source; /TOPRAM on a bus master's cycle; the interrupt poll over 16 IDs on D(ID) in one cycle; the external grant as a cycle of its own | the core's item 4 |
+| **The north bridge** (`northbridge oo2`) | new | its register map at `$F8D000` ([its registers](#its-registers)); the decode ([module decode](#module-decode)); the boot shadow (bank 0's reads from flash page 0, BOOTCTL's SHADOW written only to 0); ROMPG0-ROMPG2 and ROMCTL's FLWE; MODE's APPLE with the ÷70/÷80 clock (the `apple` domain) and a /RESET pulse; Apple IIe mode's map in banks `$00-$05` and `$0E`, A16-A23 from the switches; **vectored IRQs** (the poll in the native IRQ fetch's first cycle, IVBASE + 4 × ID, entry 15 spurious) and IRQWHO; EMUCTL (IOVIEW, SYSRO, ABORT); the timebase as revision 4's with TBSUB in native cycles (0-10,227), MIRCTL and TBDIV; `$40-$4F` reserved. Carried from revision 4's model: the DS3231, the ATECC608B and its engine, the RTC's registers, the timebase's arithmetic, Apple II mode's I/O (`apple_io`). Not carried: the windows, VEC, MAP, HOLE, the window shadow, WAIT0-WAIT3, TURBO | the decoder; the core's items 1 and 4 (2 for EMUCTL's ABORT) |
+| **The flash** (`flash.h`) | change | its size from its line: two 1 MB halves, even and odd bytes, 16 bits wide; the command set's addresses for the larger part; pages of 64 KB in the `rom` space; the IIe images' options write pages 4 and 5; the Session keeps those pages across a power cycle, as it keeps ROM A's blocks 0-5 | the decoder's `rom` space |
+| **The RAM** | carry | `ram` lines; the `topram` option on the part under the top megabyte | the decoder's /TOPRAM |
+| **DMA** (`dma_controller.h`, `rev=4`) | change | ID `$84`, its block at `$F88000`; ASPACE and DSPACE (`$n3`, `$nB`): the RAM bit pulls /TOPRAM in that side's top-megabyte cycles, FLASH makes ADDR a 21-bit offset into the flash, read with one wait state, a fly-by from it to a card included (the splash's image, the IIe images); starts no take from the external grant until RDY is released. Carried: the eight channels, the poll, fly-by, WIDE, BURST, AUTO, the mirror on channel 7 | the decoder; the flash |
+| **The device protocol's base** | new | once, for every protocol card ([the device protocol](#the-device-protocol)): the ID byte and the protocol's registers at `+$080-$0BF`; the command ring and its doorbell (DP_CMDHEAD's high byte), the event ring and DP_EVTTAIL, the 16-bit registers' latches; one REPLY a command in order, room kept for it, QUIET and FENCE, LOST; one transfer open at a time through DP_DATA, by the CPU or a DMA grant (bytes, words with WIDE), its /DREQ; DP_ISR and DP_IEN and the card's line; handles chosen by the host and the allocator over the card's memory (DP_MEMSIZE); MEM_HOST and the aperture's surfaces; the common commands (`$00-$1F`) and errors (`$01-$3F`); two firmware slots, FW_BEGIN and FW_COMMIT, the on-trial boot and FELLBACK, the slots kept across a session's power cycle; RESET, FWRESTART and READY (within 250 ms), the front end answering through a restart. A class adds its commands (`$20-$EF`), events, errors (`$40-$7F`), features and its own 128 bytes. Built from `sound_card3`'s front end, which is most of it, with `sound_fw`'s record handling split into a portable part the classes share | the decoder |
+| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
+| **Sound** (`dpsound`) | change | revision 3 moved onto the base: `sound_card3`'s front end becomes the base with ID `$A3`; `sound_fw` keeps the parser, the store's allocator (by handle now), the voice manager, the players, the sequencers, the streams and their decoders, the tone generator and the digital path, and gains **MOD**'s player and mixer (MOD_PLAY, MOD_POSITION, MOD_ENDED); its numbers into the class's ranges, INFO and BOOTSOUND among them; the 6510, the SIDs and the ES5503 unchanged; `memsize=` goes (8 MB) | the base |
+| **The OO-AP** (`ooap`) | new | as [its emulator spec](expansion/ooap-emulator-spec.md) has it, on the base: the scalar registers, JOB, UCLOAD, vector memory as handles; its milestones are its own | the base; DMA |
+| **SD** (`sd`, `rev=2`) | change | ID `$72`; DATAW at `$14-$15`; a WIDE grant moves a word through DATA; IDENTIFY's flag bit 2. Carried: the commands, the buffers, FAT mounting, the timing | DMA |
+| **USB** (`usb`, `rev=2`) | change | ID `$B2`; four gamepads (PAD0-PAD3, PADS, IEN's bit 4), the host's pads given to them in our own bit order. Carried: the keyboard, the mouse, the game port and the speaker for Apple IIe mode | the decoder |
+| **The Console card** (`console`, `rev=2`) | change | ID `$E2`; SWR, BPADDR, LADDR and PADDR at 24 bits; CTRL's TOPRAM; EXAM and DEP reaching I/O at `$F8xxxx`; **the external grant** before it drives ([taking the bus](#taking-the-bus-the-cpu-cards-grant)); AMODE hiding its registers in Apple IIe mode. EXAM and DEP stay timeless while halted, as now: the grant and the idle cycle go into the trace, not the time | the decoder's grant cycle |
+| **The serial card, its VIA, the joystick ports** | carry | at `$F86000`; the line's `wait=0` | |
+| **Apple IIe mode** | change | the bridge's map on a 65816 in emulation mode at the `apple` domain; the ROM's launcher copies the images from flash pages 4 and 5 by DMA; `$C019` counted by the bridge in the mode's cycles (`apple_io` counts it so already); the bank byte ignored; the controller and the protocol cards quiet | the bridge; DMA's FLASH; the core's item 1 |
+| **The Disk II** (`disk2`) | carry | at `$F8C000`; 5 native cycles a step and 320 a byte fall out of the `disk2` and `cpu` domains | |
+| **Ethernet** | later | with its card ([Ethernet](#ethernet)): the host's sockets natively, a WebSocket proxy in a browser | the base |
+
+The bus spy has no model now, and needs none to boot: its override is the bridge's `bootsel` option.
+
+### The order of work ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** The smallest milestone first, then each step adding what the ROM work needs next.
+The ROM work (roadmap C6) runs beside it, on the kit's ROM.
+
+1. **M1, the banner:** the CPU, the RAM, the bridge, the banked flash and the serial card. The core's run loop
+   (item 1) and its bank 0 route (item 4); the decoder's I/O geometry, `rom` space and built-in wait states;
+   `northbridge oo2` with its decode, the boot shadow, BOOTCTL, ROMPG0-ROMPG2, ROMCTL, MODE (native only), STATUS and
+   ID; the 2 MB flash; the eight `ram` lines; the serial card at `$F86000`. **Done when** the proof machine's test ROM
+   comes out of reset in emulation mode through the shadow, goes native, jumps long into `ROM_FIXED`, copies the
+   vectors into bank 0, turns the shadow off, shows a slot's page, and prints its banner on COM1, which a Rig's
+   `wait_for` sees.
+2. **M2, interrupts and time:** vectored IRQs, IRQWHO and IVBASE; the timebase at 10.23 MHz, the RTC and the random
+   source carried; EMUCTL with the E pin; real ABORT (item 2); the Debugger (item 3). A test ROM takes a tick's
+   vectored IRQ and an ABORT from a guarded write.
+3. **M3, DMA and storage:** the controller's revision 4 with ASPACE, DSPACE and /TOPRAM; the SD card's word port. A
+   test copies a flash page by DMA, fills and reads back the top megabyte's RAM, and reads a sector WIDE.
+4. **M4, the protocol and the screen:** the base, then video on it (handles, surfaces, the aperture, the text layer,
+   the draw commands, the splash's image from page 8). The Rig's `screen_text` reads the console's text surface.
+5. **M5, input and the panel:** the USB card's revision 2, the Console card's revision 2 with the external grant.
+6. **The kickoff's "done":** the kit's first ROM (`oo2/0.1`) boots in the Session: its banner on the screen and COM1,
+   the cards found by their ID bytes and DP_MAGIC, the keyboard at its monitor, and the boot sector read from the SD
+   card. Everything after is the OO-2's growth, not the boot:
+7. **Sound** on the base with MOD (the splash's sound and BOOTSOUND come with it); **Apple IIe mode** on the 65816
+   with the Disk II (the kickoff's early check already ran: [the early
+   check](#the-cpu-in-emulation-mode-the-early-check)); **the fault hooks** the diagnostics' tests need
+   ([below](#fault-injection-for-the-diagnostics)), when the ROM's diagnostics are written; **the OO-AP**, by its own
+   milestones.
+
+Each model brings its suites and its labels in ooe-6502's test map (`tools/test-map.txt`), as a new device does
+there.
+
+### The test API ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** The OO-2's ROM suites live in oo-2 and drive the emulator through
+`ooe::test_api`, as OODOS's do. What the Rig needs, every piece **additive** (no call changes or goes; the version,
+0.1.0 now, rises to 0.2.0, reported, never checked):
+
+- **Loading:** `load_kit("oo2/0.1")` finds a kit's machine file by its MANIFEST (or the one `.machine` in the
+  folder), so `oo-2.machine` loads as `backplane.machine` does; `load()` of a `w65c816s` machine works once the
+  Session runs it.
+- **The 65816's registers:** `regs816()` (C, X, Y, S, D, DBR, PBR, PC, P and E), with `regs()` kept for a 6502
+  machine; `cpu()` saying which.
+- **24-bit addresses:** labels of 24 bits from an ld65 `-Ln` file (`label_long()`), `break_at_long()` at a 24-bit
+  address or a label, and `peek_cpu()` through the bridge's map as the CPU sees it now (the boot shadow, Apple IIe
+  mode's banks), beside today's `peek_physical()`.
+- **The RAM under the top megabyte:** `peek_physical()` and `write_physical()` with a /TOPRAM flag.
+- **The flash:** a page read and written, as a programmer would (the IIe images into pages 4 and 5).
+- **The protocol cards:** a card by module ID; a command record written and its doorbell rung; the events read; a
+  handle's memory read and written with no bus cycle (a test's setup); a card's firmware slots and FELLBACK set.
+- **The screen:** `screen_text()` from the OO-2's console text surface (the first text layer on, found by its
+  handle).
+- **Input:** a gamepad's state on the USB card (`pad(n, buttons)`), beside `type_usb()`.
+
+### Fault injection for the diagnostics ###
+
+**OO-2 (decided 2026-12-02, batch 6's dispositions):** what [diag.md](diag.md#what-is-left)'s item 7 asks. As on the OO-1, a fault is
+either a hook inside a model, compiled only into the testhooks variant (`EMU_FAULT_HOOKS`), or an overlay mapped over
+the machine's own devices after it is built (the OO-1's `fault_devices.h`). The overlays move into the test API
+(additive), so oo-2's ROM suites reach them; each fault is one a real board could have, for a stage that should name
+it ([the plan](diag.md#stages-and-order)):
+
+| Stage | Fault | Kind |
+|---|---|---|
+| 1 | a flash page's byte wrong (its sum fails); a ROMPG bit stuck, so a slot shows the wrong page | overlay on the `rom` space; a bridge hook |
+| 2 | BOOTCTL's SHADOW stuck at 1; a bad cell in bank 0's stack or system area | bridge hook; overlay |
+| 3 | a bank-byte latch bit stuck (A16-A23); a data line stuck on one RAM part; D8-D15 wrong on a word cycle only | bridge hook; overlay; overlay on word cycles |
+| 4-6 | an address line stuck or shorted (24 bits, any size of block, not the OO-1's 16 KB); a part not answering (one `ram` line floated); a stuck bit for the march | overlay (the OO-1's FaultyMemory and FloatingMemory widened) |
+| 7 | the interrupt poll: an ID's line stuck low, or IRQWHO wrong; EMUCTL's SYSRO not dropping, ABORT not pulled; the RTC's BUSY stuck; the timebase's faults (MSF never set, MSF not cleared by a 1, MSS not restarted), carried; the clock wrong (a machine file with another `clock cpu`) | bridge hooks; the machine file |
+| 8 | a channel's register bit stuck; ASPACE's RAM bit ignored (/TOPRAM never pulled); a transfer that never reaches its count | DMA hooks |
+| 9-11 | the protocol's: READY never set, FELLBACK set, DP_MAGIC or DP_CLASS wrong, IDENTIFY disagreeing, SELFTEST's parts failing (sound's `set_faults` moved to the base), a card memory cell bad (CHECKSUM fails), the card's line dead (sound's `set_irq_dead` moved to the base) | base hooks |
+| 12-13 | an SD read error, DATAW's bytes swapped; COM2's loopback broken, the VIA's timer wrong (the OO-1's SerialFault); a DISPLAY bit stuck; an ID byte read twice disagreeing (a floating bus, which needs the 65816's last fetched byte) | card hooks; overlays |
+
+A card that isn't fitted (a stage's `SKIP`) needs no hook: its line is left out of the machine file.
+
+### The SNES lines and domains, reserved ###
+
+**OO-2 (decided 2026-12-02, batch 1's 10 and 11): reserved only.** When a SNES mode is designed, ooe-6502 adds:
+
+- **The domains** `snes` (patterned: 13, 13 and 14 ticks) and `spc` (rational: 24.576 MHz) to the loader's list, so
+  the two comment lines in `oo-2.machine` become lines ([the SNES domain](#the-snes-domain-reserved)).
+- **CPU cycles of more than one length in one domain:** the SNES CPU takes 6, 8 or 12 of its master's cycles an
+  access, chosen by the address, so the scheduler would put each CPU cycle on the `snes` domain by the bridge's
+  answer for that access. Today the CPU's domain has one cycle length (or one pattern), so this is new scheduler
+  work, for the SNES mode's design.
+- **The models:** the bridge's SNES map (MODE's bit 2), the video card's SNES mode, the SPC700 and its DSP as a core
+  of the sound card's firmware on the `spc` domain ([the SNES sound](#the-snes-sound-reserved)), the 5A22's DMA, and
+  controllers through the USB card's pads.
+
+Nothing of it is built now.
+
+### Out of scope ###
+
+- **The web page and the Mac client** (the Swift client on ooe-6502's branch `feat/mac-client`, which loads machine
+  files through a C API over the Session) run the OO-2 once the Session can. Their own changes (the OO-2's panels,
+  the protocol cards' views) are their plans, not this spec's.
+- **The bus spy's model,** the OO-AP's microcode engine, Ethernet and the SNES mode: each with its own design.
+- **Cycle timing inside a cycle** (PHI2's 4:3 shape, /WAIT's sample point, the bank byte's setup): below the
+  emulator's resolution; the bench checks them.
 
 
 ## Open Questions ##
 
-1. **Bus masters and I/O.** The I/O hole is decoded from the CPU's address, before the windows, so a bus master
-   driving physical addresses (the ESP32) has no way to reach card registers. The DMA controller doesn't need to
-   (cards answer /DACK, or on the new bus their PS match with /DMA low) and the ESP32 reaches the Console card over SPI. If a master ever needs I/O, the simplest
-   rule is a physical range the north bridge treats as the I/O hole while BE is low.
-2. **The sound card's later steps** (none scheduled; [Sound card revision 3](#sound-card-revision-3)): the spec's
-   6510 map (SID A mirrored over `$D400-$D7FF` for a one-SID tune, the second SID where the header says) and fuller
-   C64 support for RSIDs (the VIC-II's raster interrupt, CIA 2, NMI samples), each a firmware step with its own corpus
-   baseline; a load from an open file through OODOS's own buffer ([Q14](#the-drafts-questions-decided)); WIDE on the
-   DATA port, which nothing sets; a `fwslots=` machine option so the firmware's slots outlast a session's power
-   cycle.
+**OO-2 (decided 2026-12-02, batch 6's dispositions):** the OO-1's questions are each answered by a batch, carried as the OO-2's,
+or dropped as the OO-1's only; the OO-2's own follow, the few things the six batches left open, each with its owner.
+
+### The OO-1's questions ###
+
+| The OO-1's | Now |
+|---|---|
+| 1. **Bus masters and I/O** (a master driving physical addresses couldn't reach a card's registers) | **Answered by batch 2:** I/O has physical addresses, so the Console card and the bus spy make I/O cycles at `$F8xxxx` ([module decode](#module-decode), [the Console card's EXAM](#front-panel)) |
+| 2a. **The sound card's later steps:** the spec's 6510 map, fuller C64 support for RSIDs | **Carried** as the OO-2's 2 below |
+| 2b. A load from an open file through OODOS's own buffer | **Carried,** OODOS 2.x's: its driver's, on the protocol's handles (OO-2's 3 below) |
+| 2c. WIDE on the sound card's DATA port, which nothing set | **Answered by batch 4:** DP_DATA takes words, and sound's DP_FEATURES has WIDE set ([Sound](#sound)) |
+| 2d. A `fwslots=` machine option so the firmware's slots outlast a power cycle | **Answered by batch 6:** the protocol's base keeps every card's firmware slots across a session's power cycle, as the flash keeps its pages ([the device models](#the-device-models)) |
+
+### The OO-2's ###
+
+1. **The ROM's layout in detail** (the ROM work, roadmap C6): the pages' content past batch 2's starting point
+   ([the ROM's page registers](#the-roms-page-registers)), the jump table, the diagnostics' entry and the sums' table,
+   the breakpoint test's address ([diag.md's What is left](diag.md#what-is-left)).
+2. **The sound firmware's later steps:** the spec's 6510 map and fuller C64 support for RSIDs, each a firmware step
+   with its own corpus baseline (none scheduled).
+3. **OODOS 2.x's, its phase E1:** whether and when it sets EMUCTL's IOVIEW, SYSRO and ABORT; its interface policy;
+   `DIAG` and SYSINFO; the sound card's load from an open file.
+4. **The bench's checks,** before a board is trusted: the bank byte's setup in PHI2's 41.9 ns low phase (batch 1's
+   12); the read budget's assumed delays (batch 1's 13); the divider at 71.59 MHz in the bridge's part, and which part
+   (an FPGA likelier); /WAIT's sample point and the level rule (batch 2's 14); the serial card's strobe timing (batch
+   5's 4); the Si5351A's NVM holding PLL B with output 2 off, and its I²C address against the ATECC608B's
+   ([clock-8mhz.md's 1 and 7](clock-8mhz.md#open-questions)); how polling SEC meets the bridge's own I²C reads.
+5. **The video card's RTL:** the aperture's miss pattern, and whether a zero-wait read can be won back (clock-8mhz.md's
+   3, batch 4's 13); the emulator models no misses until then.
+6. **Designs reserved, each its own:** the SNES mode (its way back, batch 2's 20; its domains above); the dual-CPU
+   card ([two CPUs](#two-cpus-reserved)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
+   trace (batch 5's 15); the OO-AP's own open decisions ([its emulator spec's
+   section 13](expansion/ooap-emulator-spec.md#13-decisions-to-bring-to-the-owner-not-make-alone)).
