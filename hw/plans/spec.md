@@ -1,7 +1,7 @@
 # Plan: the OO-2's design spec
 
-**Status: answered (2026-12-02); batches 1-5 decided (the owner's dispositions below); batches 1-4 merged, batch 5
-on spec/batch5.**
+**Status: answered (2026-12-02); batches 1-5 decided (the owner's dispositions below) and merged; batch 6, the last,
+drafted on spec/batch6 for the owner's dispositions.**
 The kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
 ([PORTS.md](../../PORTS.md)). This plan says how the spec is written from them: where it lives, in what order, and
 how each part is reviewed. The questions are at the end, each with a recommendation; the owner's answers are recorded
