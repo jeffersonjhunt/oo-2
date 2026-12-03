@@ -41,7 +41,7 @@ both outputs, so they stay locked to each other:
 | Native PHI2 | **÷7: 10.2273 MHz,** 97.8 ns (exactly 112,500,000 / 11 Hz; `HZ` = 10,227,272) |
 | PHI2's shape | **4:3:** 55.9 ns high (4 ticks), 41.9 ns low (3 ticks) |
 | Apple IIe mode | **÷70, every 65th cycle ÷80:** 977.8 ns and 1,117.5 ns, the same cycles to the nanosecond as the OO-1's ÷56 and ÷64 of 57.27 MHz |
-| *Reserved: the SNES's master (proposed)* | *PLL B at 859.0909 MHz, 25 MHz × (34 + 4/11), exact; output 2 ÷40: 21.47727 MHz* |
+| *Reserved: the SNES's master* | *PLL B at 859.0909 MHz, 25 MHz × (34 + 4/11), exact; output 2 ÷40: 21.47727 MHz* |
 
 - **Nothing writes the Si5351A at power-on.** It is ordered NVM-programmed with the settings above, as the OO-1
   decided ([question 1](#open-questions)), and comes up with its outputs running. The OO-1's "Later" section had
@@ -55,7 +55,7 @@ both outputs, so they stay locked to each other:
 - **Why 4:3 still:** the low phase carries the address and the bank byte, the high phase the data. 41.9 ns low is
   enough for tADS (30 ns) and the bank byte's latch only just; *to check* against the W65C816S's sheet and on the
   bench ([below](#the-65c816s-bus-timing)). Both phases are above the part's 5 V minimum pulse widths.
-- **The SNES's clock, reserved (proposed):** the Si5351A's second PLL and third output make it, exact, from the same
+- **The SNES's clock, reserved (decided 2026-12-02):** the Si5351A's second PLL and third output make it, exact, from the same
   crystal. *To check:* that the part ordered has three outputs (the 10-pin Si5351A does) and that its NVM can hold
   output 2 off until a SNES mode turns it on. Nothing uses it until there is a SNES mode.
 - **The bridge's timebase counts OSC,** which doesn't change: the tick and its millisecond count as on the OO-1. In
@@ -228,7 +228,7 @@ The OO-1's questions, decided by the owner on 2026-11-27, with what each is on t
 which other documents cite.
 
 1. **Who programs the Si5351A at power-on?** *Carried:* **nothing.** It is ordered NVM-programmed, now with the
-   10.23 MHz settings (and, proposed, the SNES's PLL B with output 2 off).
+   10.23 MHz settings (and the SNES's PLL B with output 2 off, if the NVM can hold it so: to check).
 2. **The RAM card's part.** *Carried:* **1M × 16, 8 ns grade.** How many, for 16 MB, is question 10.
 3. **Does the emulator model the aperture cache's misses?** *Carried:* **not until the video card's RTL exists.**
 4. **The decode CPLD on the RAM card (and the cards with registers).** *Carried:* **an XC9500XL-class part**, 3.3 V
@@ -245,5 +245,5 @@ which other documents cite.
    interface is oodos's.
 10. **The RAM card for 16 MB (reopened by the OO-2).** The OO-1's question was which 1 MB part was fitted first. On
     the OO-2 it is how 16 MB of 8 ns SRAM is made: eight 2 MB parts, or four 4 MB parts if an 8 ns grade exists.
-    *Recommended:* check the 2M × 16 parts' speed grades and packages; take eight 1M × 16 if no 8 ns 2M × 16 is
-    plentiful. It is batch 2's, with the bus and the RAM card, and one of batch 1's open points.
+    **Decided (the owner, 2026-12-02):** check the 2M × 16 parts' speed grades and packages; take eight 1M × 16 if
+    no 8 ns 2M × 16 is plentiful. The check and the card are batch 2's, with the bus.

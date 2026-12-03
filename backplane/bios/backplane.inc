@@ -12,7 +12,7 @@
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
-; one in native mode. Sizes and bases proposed for the owner where hw/design.md says so.
+; one in native mode. Decided by the owner, 2026-12-02 (hw/plans/spec.md, batch 1's dispositions).
 RAM_SIZE        = $1000000             ; 16 MB of RAM, the standard; the CPU sees $000000-$EFFFFF of it
 TOPMB           = $F00000              ; the top megabyte: ROM, I/O and the aperture; the RAM under it is DMA's only
 TOPMB_SIZE      = $100000
@@ -22,8 +22,16 @@ IO_BASE         = $F80000              ; the I/O region: 16 module IDs, 4 KB eac
 IO_SIZE         = $10000
 TOPMB_FREE      = $F90000              ; reserved: nothing answers (reads $FF, writes lost)
 TOPMB_FREE_SIZE = $30000
-ROM_BASE        = $FC0000              ; the ROM, flash on the CPU card, 256 KB; read with one wait state
+ROM_BASE        = $FC0000              ; the ROM's region, 256 KB: three slots and the fixed page; one wait state
 ROM_SIZE        = $40000
+ROM_SLOT0       = $FC0000              ; three 64 KB slots, each any flash page; their page registers: batch 2
+ROM_SLOT1       = $FD0000
+ROM_SLOT2       = $FE0000
+ROM_SLOT_SIZE   = $10000
+ROM_FIXED       = $FF0000              ; always flash page 0: the BIOS core (vectors for the boot shadow, the jump
+                                       ;   table, interrupt entry, the page switch)
+FLASH_SIZE      = $200000              ; the CPU card's flash: 2 MB, 32 pages; DMA reads any page directly
+FLASH_PAGE_SIZE = $10000
 BANK0_SYS       = $F800                ; bank 0's $F800-$FFFF: the system's (vectors at $FFE0-$FFFF, native stack,
                                        ;   interrupt entry); a 1.x program in bank 0 never touches it
 APPLE_ROM       = $0EC000              ; Apple IIe mode: the IIe ROM image, $C000-$FFFF of bank $0E, write-protected

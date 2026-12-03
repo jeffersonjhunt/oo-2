@@ -5,8 +5,9 @@
 >
 > **The OO-2's spec, batch 1, "the frame" (2026-12-02, [the plan](plans/spec.md)):** Goals, Overview, CPU and
 > clocks and the memory map are rewritten for the OO-2. A rewritten section starts with **OO-2 (decided
-> 2026-12-02)** where [the kickoff](kickoff.md) decided it, or **OO-2 (proposed, for the owner)** where the spec
-> chose something the kickoff didn't, for the owner's ruling. Every other section is still the OO-1's text until its
+> 2026-12-02)** where [the kickoff](kickoff.md) or the owner's dispositions on batch 1
+> ([the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)) decided it. A **proposed** mark is left only where a
+> detail is still a later batch's, and names the batch. Every other section is still the OO-1's text until its
 > batch rewrites it. The register map that goes with the text is
 > [backplane.inc](../backplane/bios/backplane.inc), whose head says which of its parts are the OO-2's.
 
@@ -62,7 +63,7 @@ OpenSTEP's look and feel; and two 65816s, for which the bus reserves a pin for /
   |                        |         |  the memory map  |  byte  | VDA, VPA, |          |
   |  DS3231 RTC --- I2C ------------>|  and the modes   |        | VPB, E    |          |
   |                        |         +------------------+        +-----------+          |
-  |   ROM (flash, 256 KB)  |   DMA controller (8 channels, 24-bit addresses)            |
+  |   ROM (flash, 2 MB)    |   DMA controller (8 channels, 24-bit addresses)            |
   +------------------------|----------------|-------------------------------------------+
                            | OSC            |
   ==== backplane: A0-A23, D0-D15, PS0-PS3, /MEM, /DMA, /IACK, /WORD, RWB, /WAIT, BE, OSC ... ====
@@ -79,8 +80,8 @@ changes is the CPU and what follows from it:
 | Mode | The CPU | Its clock | Its memory | Status |
 |---|---|---|---|---|
 | Native | native mode | 10.23 MHz | the flat 24-bit map ([the memory map](#memory)) | decided |
-| OODOS 1.x programs, under OODOS 2.x | emulation mode | 10.23 MHz | a 64 KB bank: bank 0, proposed ([below](#oodos-1x-programs-bank-0)) | decided (the kickoff's 12); OODOS's to build |
-| Apple IIe | emulation mode | 1.02 MHz, with the long cycle | the IIe's, in banks `$00`-`$05` and `$0E`, proposed ([below](#apple-iie-modes-memory)) | decided (kept) |
+| OODOS 1.x programs, under OODOS 2.x | emulation mode | 10.23 MHz | a 64 KB bank: bank 0 ([below](#oodos-1x-programs-bank-0)) | decided (the kickoff's 12); OODOS's to build |
+| Apple IIe | emulation mode | 1.02 MHz, with the long cycle | the IIe's, in banks `$00`-`$05` and `$0E` ([below](#apple-iie-modes-memory)) | decided (kept) |
 | SNES | native mode | the SNES's own | a cartridge's map ([below](#the-snes-modes-map-reserved)) | reserved |
 
 The rest of the spec comes in batches ([the plan](plans/spec.md)): the bus, the interrupts, the north bridge and
@@ -90,8 +91,8 @@ and the diagnostics (5); and the emulator (6).
 
 ## CPU and clocks ##
 
-**OO-2 (decided 2026-12-02, the kickoff's 1, 2 and 4),** with the SNES domain's hardware and the machine file's
-reserved lines proposed. The clock's record, the Si5351A's settings and the read budget's working, is
+**OO-2 (decided 2026-12-02, the kickoff's 1, 2 and 4, and the owner's dispositions on batch 1),** the SNES
+domain's hardware and the machine file's SNES lines included, as reserved. The clock's record, the Si5351A's settings and the read budget's working, is
 [clock-8mhz.md](clock-8mhz.md).
 
 ### The CPU: the W65C816S ###
@@ -121,7 +122,7 @@ code in emulation mode that can be interrupted runs in bank 0, which is why OODO
 
 ### The bank-byte latch ###
 
-**Decided** (the OO-1's records; the timing proposed in [clock-8mhz.md](clock-8mhz.md#the-65c816s-bus-timing)). The
+**Decided** (the OO-1's records; the timing, to check on the bench, in [clock-8mhz.md](clock-8mhz.md#the-65c816s-bus-timing)). The
 W65C816S puts its bank byte, A16-A23, on D0-D7 while PHI2 is low. A latch on the CPU card holds it, open while
 PHI2 is low and closed at its rise, and the north bridge takes A16-A23 from the latch with A0-A15 from the CPU. The
 backplane carries what the north bridge drives, never the CPU's own pins, so the cards see a plain 24-bit address
@@ -184,7 +185,7 @@ short pulse and no clock multiplexer:
 
 ### The SNES domain, reserved ###
 
-**Reserved (the kickoff's 15); its hardware proposed, for the owner.** The SNES's master clock is 21.477 MHz,
+**Reserved (the kickoff's 15); its hardware decided 2026-12-02, as reserved.** The SNES's master clock is 21.477 MHz,
 exactly 3/2 of OSC. In the emulator's master tick (20 × OSC, 286.36 MHz) that is 13⅓ ticks: a patterned domain of
 13, 13 and 14 ticks. Its CPU takes 6, 8 or 12 of its master cycles for an access, so:
 
@@ -200,7 +201,7 @@ address, so the emulator would count it in the SNES master domain (6, 8 or 12 of
 domain; 106⅔ is the average of those 8-cycle spans. The sound chip's own crystal (24.576 MHz) is a rational
 domain, as the kickoff says.
 
-**Proposed: the hardware's SNES clock** comes from the same Si5351A: PLL B at 859.0909 MHz (25 MHz × (34 + 4/11),
+**Decided, reserved: the hardware's SNES clock** comes from the same Si5351A: PLL B at 859.0909 MHz (25 MHz × (34 + 4/11),
 exact) and output 2 ÷40 give 21.47727 MHz. Nothing uses it until there is a SNES mode.
 
 ### The machine file's clock lines ###
@@ -219,7 +220,7 @@ clock  disk2   ticks=140                # the Disk II's sequencer: OSC / 7
 `cpu ticks=28` is already proven, by ooe-6502's `machines/clock-proof`. The other four lines are the OO-1 1.0 kit's
 own, unchanged: OSC, Apple IIe mode and the Disk II keep their rates.
 
-**Proposed: the SNES lines, reserved.** The syntax already takes both forms: `clock snes ticks=13 long=14/3` (two
+**Decided, reserved: the SNES lines.** The syntax already takes both forms: `clock snes ticks=13 long=14/3` (two
 cycles of 13 ticks and a third of 14) and `clock spc hz=24576000` (a crystal of its own). The loader knows only the
 domains master, cpu, osc, apple and disk2, though, and refuses another name, so the two lines stay comments in
 `oo-2.machine` until ooe-6502 adds the domains with a SNES mode:
@@ -263,9 +264,10 @@ north bridge's ID `0xD`.
 
 **OO-2 (decided 2026-12-02, the kickoff's 3 and 14):** 16 MB of RAM in one flat 24-bit map, the top megabyte set
 aside for ROM, I/O and the aperture, the RAM under it reached by DMA only, and the vectors in bank 0 from ROM
-shadowed into RAM at boot. **OO-2 (proposed, for the owner):** the top megabyte's layout, bank 0's system area, the
-boot shadow's form, where Apple IIe mode and OODOS 1.x's programs sit. Each proposal says so where it is made, and
-the list of them is batch 1's open points ([the plan](plans/spec.md)).
+shadowed into RAM at boot. **OO-2 (decided 2026-12-02, the owner's dispositions on batch 1,
+[the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)):** the top megabyte's layout, the banked ROM, bank 0's
+system area, the boot shadow's form, and where Apple IIe mode and OODOS 1.x's programs sit. The registers and
+lines these need are batch 2's, and each place says so.
 
 This replaces the OO-1's 1 MB in 16 banks, its four 16 KB windows and the note "Future: a 65C816 and 16 MB", which
 this map makes the design. What went is listed [at the end](#what-the-oo-2-drops-the-windows).
@@ -292,7 +294,8 @@ is built and tested with; a machine with less is possible, and nothing here is d
           | the video aperture   512 KB  |  VIDEO_APERTURE
   $F80000 | I/O                   64 KB  |  IO_BASE: 16 module IDs, 4 KB each
   $F90000 | reserved             192 KB  |  TOPMB_FREE: nothing answers
-  $FC0000 | ROM                  256 KB  |  ROM_BASE: the flash, on the CPU card
+  $FC0000 | ROM slots 0-2   3 x 64 KB    |  ROM_SLOT0-ROM_SLOT2: any flash page each
+  $FF0000 | ROM, fixed: page 0    64 KB  |  ROM_FIXED: the BIOS core
   $FFFFFF +------------------------------+
             (under the top megabyte: 1 MB of the RAM card, reached by DMA only)
 ```
@@ -304,43 +307,62 @@ is built and tested with; a machine with less is possible, and nothing here is d
 | `$F00000-$F7FFFF` | 512 KB | 512 KB | the video card's aperture | `VIDEO_APERTURE`, `VIDEO_APERTURE_SIZE` |
 | `$F80000-$F8FFFF` | 64 KB | 64 KB | I/O: the cards' registers, by module ID | `IO_BASE`, `IO_SIZE` |
 | `$F90000-$FBFFFF` | 192 KB | 64 KB | nothing: a read gives `$FF`, a write is lost | `TOPMB_FREE`, `TOPMB_FREE_SIZE` |
-| `$FC0000-$FFFFFF` | 256 KB | 256 KB | the ROM, flash on the CPU card | `ROM_BASE`, `ROM_SIZE` |
+| `$FC0000-$FEFFFF` | 192 KB | 64 KB | the ROM's three slots, each any 64 KB page of the flash | `ROM_BASE`, `ROM_SLOT0`-`ROM_SLOT2`, `ROM_SLOT_SIZE` |
+| `$FF0000-$FFFFFF` | 64 KB | 64 KB | the ROM's fixed page: flash page 0 | `ROM_FIXED` |
 
 The CPU's RAM ends at `TOPMB` (`$F00000`), whose size is `TOPMB_SIZE`; the RAM card holds `RAM_SIZE` bytes.
 
 ### The top megabyte ###
 
 **Decided** (the kickoff's 14 and 13b): `$F00000-$FFFFFF` holds the ROM, the I/O and the video card's 512 KB
-aperture, and nothing of the RAM card is seen there by the CPU. **Proposed, for the owner:** the layout above.
+aperture, and nothing of the RAM card is seen there by the CPU. **Decided (the owner, 2026-12-02):** the layout above.
 Why each piece is where it is:
 
 - **The aperture first, on a 512 KB boundary.** It is half the megabyte, so it decodes on A19-A23 alone
   (`%11110`), and an address's low 19 bits are its offset into the aperture. What the aperture shows of the card's
   8 MB, its base register and the surface contract are the video card's (batch 4).
-- **The ROM last, on a 256 KB boundary,** where the OO-1's flash was, and decoded on A18-A23 (all ones). The
-  vectors are in bank 0, not here, so nothing ties the ROM to the top; there it stays out of the way of anything
-  that grows below it.
-- **256 KB of ROM, half the OO-1's ROM A.** A 512 KB aperture beside a 512 KB ROM would fill the megabyte with no
-  room for I/O. The ROM runs only at boot (below), so its wait state costs nothing after. What the OO-1's ROM A
-  held doesn't all fit with a larger native BIOS: what leaves the ROM is open ([below](#what-the-rom-holds)).
+- **The ROM last, a 256 KB region on a 256 KB boundary** (`ROM_BASE`, `ROM_SIZE`), where the OO-1's flash was,
+  and decoded on A18-A23 (all ones). The vectors are in bank 0, not here, so nothing ties the ROM to the top; there
+  it stays out of the way of anything that grows below it. A 512 KB aperture beside a 512 KB ROM would fill the
+  megabyte with no room for I/O, so the region is 256 KB, and the flash behind it is larger and paged
+  ([below](#the-banked-rom)). The ROM runs only at boot and in the modes that call it, so its wait state costs little.
 - **64 KB of I/O, 4 KB for each of the 16 module IDs.** The OO-1 gave a card 128 bytes, at `$C000 + ID × $80` in
   bank 0. The device protocol's command area and event queue (batch 3) may want more, and 4 KB a card leaves room
   without deciding it. With the data bank register at `$F8`, code reaches every card's registers by 16-bit
   addresses, `$n000` and up for module *n*. Where each card's registers and its ID byte sit inside its 4 KB is the
   module decode's (batch 2) and the device protocol's (batch 3); until then the cards' equates in backplane.inc are
   the OO-1's.
-- **192 KB reserved,** in which nothing answers: room for a later card's memory or a larger ROM.
-  The OO-1's ROM B, the game cartridge at `$F80000`, has no place here: it isn't among the kickoff's cards
-  (decision 7), and SNES cartridges are a later card. Whether it comes back is open.
+- **192 KB reserved,** in which nothing answers: room for a later card's memory.
+  The OO-1's ROM B, the game cartridge at `$F80000`, is dropped (the owner, 2026-12-02): it isn't among the
+  kickoff's cards (decision 7). A SNES or other cartridge card, later, takes this range.
 
-#### What the ROM holds ####
+<a id="what-the-rom-holds"></a>
 
-**Open, for the owner.** The OO-1's ROM A used about 272 KB of its 512: the four Apple IIe ROM images and
-their character sets (96 KB), the diagnostics (48 KB), the boot splash's samples (80 KB), the video demo, the font
-and the BIOS (16 KB each). The OO-2's ROM is a new native BIOS (the kickoff's 11), larger than the OO-1's 16 KB, and the
-demo is the OO-1's only ([PORTS.md](../PORTS.md)). *Recommended:* the IIe images, their character sets, the
-diagnostics, the font and the BIOS stay, which leaves the BIOS up to 96 KB; the splash's samples and the demo
-leave the ROM (the samples to the SD card, or a shorter sound). The ROM's layout is the boot's (batch 2).
+#### The banked ROM ####
+
+**Decided (the owner, 2026-12-02).** The OO-1's ROM A held about 272 KB, and the OO-2's native BIOS is larger than
+the OO-1's 16 KB, so 256 KB of fixed ROM wouldn't hold it all. But each of the large pieces is used in one mode
+only: the Apple IIe ROM images and their character sets when Apple IIe mode starts (copied into bank `$0E`), the
+diagnostics in diagnostics mode, and the boot splash's samples at boot. So the ROM is paged, and nothing is cut.
+
+- **The flash** on the CPU card is **2 MB** (`FLASH_SIZE`): **32 pages of 64 KB** (`FLASH_PAGE_SIZE`).
+- **The fixed page:** `$FF0000-$FFFFFF` (`ROM_FIXED`) is always flash page 0, the BIOS's core: the vectors the boot
+  shadow shows in bank 0 ([below](#the-boot-shadow)), the jump table, the interrupts' entry while the ROM runs, and
+  the routine that switches pages.
+- **Three slots:** `$FC0000-$FEFFFF` is three 64 KB slots, `ROM_SLOT0`, `ROM_SLOT1` and `ROM_SLOT2` (`ROM_SLOT_SIZE`
+  each), and each
+  shows whichever flash page its own page register names. The three page registers are **batch 2's**, in the north
+  bridge.
+- **DMA reads any flash page directly,** by its page, without a slot: loading the IIe images into bank `$0E`, or the
+  splash's samples into the sound card, takes no slot and no CPU time. How a DMA cycle names a page is batch 2's
+  (DMA).
+- **The rules:**
+  - code running in a slot never switches its own slot out: a call from one page to another goes through the fixed
+    page;
+  - an interrupt handler never lives in a slot: after the boot, handlers run from bank 0's RAM;
+  - the flash update and the emulator's flash model learn pages.
+
+How the content is laid out page by page is not decided here: it is batch 2's (the boot) or the ROM work's.
 
 ### The RAM under the top megabyte ###
 
@@ -351,8 +373,9 @@ kept out of the CPU's way.
 
 **For batch 2 (the bus and DMA):** how a DMA cycle tells the RAM card that a top-megabyte address is its, and the
 aperture and the ROM that it isn't theirs. The bus carries over as it is (the kickoff's 5), so it is either an
-existing line's use in a memory cycle, or one of the reserved pins. *Recommended:* a bit in the DMA channel's
-registers that sends its top-megabyte addresses to the RAM, with batch 2 choosing the line.
+existing line's use in a memory cycle, or one of the reserved pins. **Decided (the owner, 2026-12-02):** a bit in the
+DMA channel's registers sends its top-megabyte addresses to the RAM. **Proposed, for batch 2:** the line that
+carries it.
 
 ### Bank 0 ###
 
@@ -361,7 +384,7 @@ emulation-mode stack are in bank 0, and so is a native-mode stack. **In native m
 is in the top megabyte, so the OO-1's I/O hole at `$C000-$C7FF` is gone from native mode, and `$00C000` is RAM like
 any other address.
 
-**Proposed, for the owner: bank 0's top 2 KB, `$00F800-$00FFFF` (`BANK0_SYS`), are the system's.**
+**Decided (the owner, 2026-12-02): bank 0's top 2 KB, `$00F800-$00FFFF` (`BANK0_SYS`), are the system's.**
 
 | Address | Size | What |
 |---|---|---|
@@ -384,8 +407,8 @@ bridge), not decided here.
 **Decided** (the kickoff's 14): the vectors come from ROM shadowed into RAM at boot, as the OO-1's did. At power-on
 bank 0's RAM holds nothing, and the 65C816 fetches its reset vector from `$00FFFC`.
 
-**Proposed, for the owner: at every reset the north bridge's boot shadow is on.** While it is on, the CPU's reads of
-bank 0 come from the ROM's last 64 KB (`$FF0000-$FFFFFF`), and its writes go to bank 0's RAM. So the reset vector
+**Decided (the owner, 2026-12-02): at every reset the north bridge's boot shadow is on.** While it is on, the CPU's
+reads of bank 0 come from the ROM's fixed page (`ROM_FIXED`, flash page 0), and its writes go to bank 0's RAM. So the reset vector
 and the first instructions are the ROM's, and the ROM:
 
 1. jumps to its own address in the top megabyte (a long jump), and runs from the ROM;
@@ -402,7 +425,7 @@ The register that turns the shadow off, and the rest of the boot, are **batch 2'
 ### Apple IIe mode's memory ###
 
 **Decided** (the kickoff's 4): the IIe's 64 KB, and 128 KB with auxiliary memory, mapped as the IIe's, and its
-`$C000` I/O page. **Proposed, for the owner: in the same banks as on the OO-1,** with A20-A23 0:
+`$C000` I/O page. **Decided (the owner, 2026-12-02): in the same banks as on the OO-1,** with A20-A23 0:
 
 | Bank | Physical | Apple IIe mode |
 |---|---|---|
@@ -430,17 +453,18 @@ The register that turns the shadow off, and the rest of the boot, are **batch 2'
 ### OODOS 1.x programs: bank 0 ###
 
 **Decided** (the kickoff's 12): OODOS 2.x runs 1.x's `.COM` programs in emulation mode, in a 64 KB bank.
-**Proposed, for the owner: that bank is bank 0.** Emulation mode keeps the stack and direct page in bank 0, and an
+**Decided (the owner, 2026-12-02): that bank is bank 0.** Emulation mode keeps the stack and direct page in bank 0, and an
 interrupt in emulation mode sets the program bank to 0 and RTI never restores it ([the CPU](#the-cpu-the-w65c816s)).
 So a 1.x program that takes interrupts runs in bank 0 itself, with OODOS 2.x's native code in other banks and its
 entry in bank 0's system area, which 1.x programs already leave alone.
 
 - **One 1.x program at a time,** then. Several at once, each in a bank of its own, would need the north bridge to
   relocate bank 0 for each (as Apple IIe mode's switches already move a cycle's upper bits), with the vectors and
-  the system area kept in the true bank 0. That is open, for batch 2 and OODOS's phase E1; *recommended:* not in the first OO-2.
+  the system area kept in the true bank 0. **Not in the first OO-2** (the owner, 2026-12-02); later, batch 2's and
+  OODOS's phase E1.
 - **A 1.x program that polls the VIA's timer 1** reads it at its OO-1 address in bank 0, which on the OO-2 is RAM.
-  Whether OODOS 2.x offers such programs a view of the OO-1's I/O at `$00C000-$00C7FF`, through the bridge, is
-  OODOS's phase E1 with batch 2.
+  Whether OODOS 2.x offers such programs a view of the OO-1's I/O at `$00C000-$00C7FF`, through the bridge, is left
+  to OODOS's phase E1 with batch 2 (the owner, 2026-12-02).
 
 ### The SNES mode's map, reserved ###
 
@@ -483,7 +507,7 @@ oo-1 v1.0.1 keep them:
 
 What the windows also gave, and where it goes:
 
-- **The ROM in the CPU's view** is at `ROM_BASE`, by its address.
+- **The ROM in the CPU's view** is at `ROM_BASE`, by its address: the fixed page and three slots.
 - **Read-only RAM** (a window's RO bit): the Apple IIe ROM image stays write-protected in Apple IIe mode; any other
   write protection is batch 2's (the north bridge).
 - **The I/O hole in every mapping** becomes the I/O region in the top megabyte, reached by long addresses or by the
@@ -3595,8 +3619,9 @@ display switches' I/O cycles, as it watches banks 0–1 and the switches now.
 
 #### The flash: ROM A and ROM B ####
 
-> **OO-2 (batch 1, 2026-12-02):** the OO-2's ROM is 256 KB at `ROM_BASE` ([the top
-> megabyte](#the-top-megabyte)); ROM B has no place in the map. The ROM's layout is batch 2's (the boot).
+> **OO-2 (batch 1, 2026-12-02):** the OO-2's ROM is a 2 MB flash seen through a 256 KB region at `ROM_BASE`, a
+> fixed page and three slots ([the banked ROM](#the-banked-rom)); ROM B is dropped. The ROM's layout is batch 2's
+> (the boot).
 
 **Decided (the owner, 2026-11-14): ROM A is 512 KB, two 256 KB chips side by side,** one holding the even bytes
 and one the odd. The SST39SF020A, a 256 KB part, is the same family as today's SST39SF040 and is programmed the
