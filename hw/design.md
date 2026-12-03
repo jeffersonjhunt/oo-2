@@ -1,7 +1,8 @@
 # System Design #
 
-> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
-> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+> **History:** ported from oo-1 v1.0.1 on 2026-12-02 (the OO-1's draft of 2026-10-21) and rewritten in place as the
+> OO-2's design spec by six batches, all decided by the owner on 2026-12-02 ([the plan](plans/spec.md)); oo-1
+> v1.0.1 keeps the OO-1's text. Where this differs from [the kickoff](kickoff.md), the kickoff stands.
 >
 > **The OO-2's spec, batch 1, "the frame" (2026-12-02, [the plan](plans/spec.md)):** Goals, Overview, CPU and
 > clocks and the memory map are rewritten for the OO-2. A rewritten section starts with **OO-2 (decided
@@ -38,8 +39,8 @@
 > **proposed** mark is left only where a later batch or the ROM work still owns a detail, and names it. The ROM's page
 > table and Boot's step 5 change with it (the splash's samples).
 
-Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
-**decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
+Each section separates what is **decided** from what is **proposed** (a detail a named owner still holds: the ROM
+work, OODOS 2.x, the hardware, or a reserved design); open questions are collected at the end.
 Card pin-outs and the module ID list are in [modules.md](modules.md), the front panel in [console.md](console.md).
 The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
@@ -53,12 +54,13 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > left only where batch 6, the ROM work, OODOS 2.x or a card's own design still owns a detail, and names it. Their registers are in backplane.inc,
 > each card's part at its OO-2 block.
 >
-> **Batch 6, "into the emulator" (2026-12-02, a draft for the owner's dispositions, [the plan](plans/spec.md)):**
+> **Batch 6, "into the emulator" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-6s-dispositions-2026-12-02)):**
 > [Emulator](#emulator) is rewritten for the OO-2 (`oo-2.machine` and its kit, the 65C816 core's remaining work, the
 > device models, the order of work to the kickoff's "done", the test API, fault injection for the diagnostics, the
 > SNES domains reserved), and [Open Questions](#open-questions) is closed: the OO-1's are answered, carried or
-> dropped, and the OO-2's own few listed. **Once batch 6 is decided, the spec's six batches are complete:** every
-> section of this document is the OO-2's, and the port note at its head is history.
+> dropped, and the OO-2's own few listed. Its choices were its twenty open points, all decided as recommended. **The
+> spec's six batches are complete:** every section of this document is the OO-2's.
 
 
 ## Goals ##
@@ -1233,7 +1235,7 @@ says whether this spec differs from the plan.
 
 #### The random source in the emulator ####
 
-**Carried ([the emulator](#the-device-models), batch 6):** ooe-6502's model of the chip (`atecc608`, asleep or awake, the watchdog, the
+**Carried (decided 2026-12-02, batch 6's dispositions: [the emulator](#the-device-models)):** ooe-6502's model of the chip (`atecc608`, asleep or awake, the watchdog, the
 word addresses, Random and the configuration Read, locked or not) and of the bridge's engine, with an injected source
 of bytes (the host's in the app and the browser, a fixed seeded stream in tests), the machine options
 `rng_chip=locked|unlocked|none` and the fault injector, and the CRC oracle with its check values (the wake answer's
@@ -1449,7 +1451,7 @@ driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b
 aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB. **OO-2 (decided
 2026-12-02, batch 3's dispositions):** everything else in this section: the layout in a card's block, the records, the
 rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it (its open
-points 1-22, all as recommended). The emulator's base is batch 6's ([Emulator](#the-device-models)), proposed there. The OO-AP's port was batch 5's, decided 2026-12-02 (batch 5's dispositions: [The OO-AP](#the-oo-ap)). The video card's registers and surfaces' formats, the sound card's
+points 1-22, all as recommended). The emulator's base is batch 6's ([Emulator](#the-device-models)), decided 2026-12-02 (batch 6's dispositions). The OO-AP's port was batch 5's, decided 2026-12-02 (batch 5's dispositions: [The OO-AP](#the-oo-ap)). The video card's registers and surfaces' formats, the sound card's
 objects and the class feature bits were batch 4's, decided 2026-12-02 (batch 4's dispositions).
 
 The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
@@ -1931,7 +1933,7 @@ the REPLY and event rules (room kept for replies, LOST), DP_DATA's transfers and
 and their allocator, the firmware's two slots and the update's path, and RESET, FWRESTART and READY. A card model
 adds its class's commands and events and its own 128 bytes. Sound revision 3's model (`sound_card3`, the front end,
 and `sound_fw`, the firmware) is most of it already, split along that line. Batch 6 details it
-([the device models](#the-device-models), proposed, for the owner).
+([the device models](#the-device-models), decided 2026-12-02, batch 6's dispositions).
 
 
 
@@ -2450,7 +2452,7 @@ it with the OO-1's BIOS 0.21, and batch 2's pages 9-11 are free again ([the ROM'
   Power-on and FWRESTART empty card memory: the ROM allocates the console's surfaces afresh.
 - **The firmware** is the card's logic, in two images in its flash ([the protocol's firmware](#firmware)); on an FPGA
   card that is its configuration and the program of any processor inside it ([video-card-hw.md](video-card-hw.md#the-firmware-on-an-fpga)).
-- **The emulator** ([batch 6](#the-device-models), proposed) builds the card on the protocol's base: the OO-1's `VideoCard` drawing code carries over,
+- **The emulator** ([batch 6](#the-device-models), decided 2026-12-02) builds the card on the protocol's base: the OO-1's `VideoCard` drawing code carries over,
   with handles where it read card addresses, the draw commands added, and the aperture answered with its one wait
   state and no misses until the card's RTL gives their pattern ([clock-8mhz.md's question
   3](clock-8mhz.md#open-questions)).
@@ -3044,7 +3046,7 @@ fuller C64 support for RSIDs, a load from an open file through OODOS's buffer) s
 
 ### Sound card revision 3: in the emulator ###
 
-[Batch 6 details it](#the-device-models) (proposed, for the owner). The OO-1's model is most of the protocol already, split along the protocol's line (batch 3's 22):
+[Batch 6 details it](#the-device-models) (decided 2026-12-02, batch 6's dispositions). The OO-1's model is most of the protocol already, split along the protocol's line (batch 3's 22):
 the front end (`sound_card3`) becomes the protocol's base with the card's ID; the firmware model (`sound_fw`) keeps
 the command parser, the store's allocator (now by handle), the voice manager, the players, the sequencers, the stream
 rings and decoders, the tone generator and the digital path, and gains MOD's player and mixer; the chips (the 6510, the
@@ -4295,8 +4297,8 @@ the flash out to every card, at the level of a plan, not code. The code is the R
 emulator's 65C816 core (merged on ooe-6502's main), with new device models; **done when the OO-2 boots its own ROM in
 the emulator** (the kickoff's step 4, roadmap C5 and C6). **OO-2 (decided 2026-12-02, batch 3's 22):** the emulator
 implements the device protocol once, as a base the protocol cards' models share. **OO-2 (decided 2026-12-02, batch
-1's 11):** the SNES clock lines stay comments in `oo-2.machine` until ooe-6502 has the domains. **OO-2 (proposed, for
-the owner):** everything else in this section, batch 6's open points; ooe-6502 is its own repository, so what is
+1's 11):** the SNES clock lines stay comments in `oo-2.machine` until ooe-6502 has the domains. **OO-2 (decided 2026-12-02, batch 6's dispositions):**
+everything else in this section, batch 6's twenty open points, all as recommended; ooe-6502 is its own repository, so what is
 written here is the OO-2's ask of it, and each piece is built there under its own plan.
 
 This replaces the OO-1's list of emulator steps, all of which were built for the OO-1 (oo-1 v1.0.1 keeps the list).
@@ -4329,7 +4331,7 @@ What the OO-2 builds on, in ooe-6502's main as of 2026-12-02 (its README and `do
 
 ### `oo-2.machine` ###
 
-**OO-2 (proposed, for the owner),** in ooe-6502's machine-file syntax as it stands (`machine.h`: `<type>
+**OO-2 (decided 2026-12-02, batch 6's dispositions),** in ooe-6502's machine-file syntax as it stands (`machine.h`: `<type>
 <first>-<last> [space=S] [name=ID] [module=0-F] [wait=N] [drq] [irq] [options] [image]`), with the clock lines
 [CPU and clocks](#the-machine-files-clock-lines) decided. A sketch: the comments say what each line is, and the
 table after it says which words are new.
@@ -4402,7 +4404,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 
 ### The kit ###
 
-**OO-2 (proposed, for the owner):** as the OO-1's 1.0 kit is shaped (`oo1/1.0/`), a folder in ooe-6502 per OO-2
+**OO-2 (decided 2026-12-02, batch 6's dispositions):** as the OO-1's 1.0 kit is shaped (`oo1/1.0/`), a folder in ooe-6502 per OO-2
 release, `oo2/<version>/`, committed built and frozen, held to a MANIFEST of sha256 sums by `tools/check_kit.py`:
 
 | File | What | Built in |
@@ -4425,7 +4427,7 @@ oo-1's.
 
 ### The 65C816 core's remaining work ###
 
-**OO-2 (proposed, for the owner),** in this order:
+**OO-2 (decided 2026-12-02, batch 6's dispositions),** in this order:
 
 1. **The run loop in the Session and the emu app.** Both build a `Cpu6502` and refuse a `w65c816s` machine. The
    loop (the Console card's halt before each instruction, IRQ after each, /NMI and START, the console serviced about
@@ -4453,7 +4455,7 @@ The milestones below need item 1 and item 4's bank 0 and E pin first; items 2 an
 
 ### The device models ###
 
-**OO-2 (proposed, for the owner).** New: written for the OO-2. Change: the OO-1's model changed, the OO-1 kit's
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** New: written for the OO-2. Change: the OO-1's model changed, the OO-1 kit's
 behaviour kept by an option or a type of its own. Carry: as it is, at its new address.
 
 | Model | | What | Needs first |
@@ -4479,7 +4481,7 @@ The bus spy has no model now, and needs none to boot: its override is the bridge
 
 ### The order of work ###
 
-**OO-2 (proposed, for the owner).** The smallest milestone first, then each step adding what the ROM work needs next.
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** The smallest milestone first, then each step adding what the ROM work needs next.
 The ROM work (roadmap C6) runs beside it, on the kit's ROM.
 
 1. **M1, the banner:** the CPU, the RAM, the bridge, the banked flash and the serial card. The core's run loop
@@ -4511,7 +4513,7 @@ there.
 
 ### The test API ###
 
-**OO-2 (proposed, for the owner).** The OO-2's ROM suites live in oo-2 and drive the emulator through
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** The OO-2's ROM suites live in oo-2 and drive the emulator through
 `ooe::test_api`, as OODOS's do. What the Rig needs, every piece **additive** (no call changes or goes; the version,
 0.1.0 now, rises to 0.2.0, reported, never checked):
 
@@ -4533,7 +4535,7 @@ there.
 
 ### Fault injection for the diagnostics ###
 
-**OO-2 (proposed, for the owner):** what [diag.md](diag.md#what-is-left)'s item 7 asks. As on the OO-1, a fault is
+**OO-2 (decided 2026-12-02, batch 6's dispositions):** what [diag.md](diag.md#what-is-left)'s item 7 asks. As on the OO-1, a fault is
 either a hook inside a model, compiled only into the testhooks variant (`EMU_FAULT_HOOKS`), or an overlay mapped over
 the machine's own devices after it is built (the OO-1's `fault_devices.h`). The overlays move into the test API
 (additive), so oo-2's ROM suites reach them; each fault is one a real board could have, for a stage that should name
@@ -4580,7 +4582,7 @@ Nothing of it is built now.
 
 ## Open Questions ##
 
-**OO-2 (proposed, for the owner; batch 6):** the OO-1's questions are each answered by a batch, carried as the OO-2's,
+**OO-2 (decided 2026-12-02, batch 6's dispositions):** the OO-1's questions are each answered by a batch, carried as the OO-2's,
 or dropped as the OO-1's only; the OO-2's own follow, the few things the six batches left open, each with its owner.
 
 ### The OO-1's questions ###
