@@ -1367,7 +1367,7 @@ registers take two of revision 3's reserved bytes.
 | Offset | Name | Access | Purpose |
 |---|---|---|---|
 | `$n0`-`$n2` | ADDR | read/write | channel n's address, 24 bits, low byte first: the memory side of a fly-by, the source of a copy. Reading gives the current address. It counts within its space: 24 bits, or 21 in the flash |
-| `$n3` | **ASPACE** | read/write | **new:** ADDR's space. **Bit 0 RAM:** ADDR's addresses in the top megabyte are the RAM card's, by /TOPRAM ([the bus](#the-ram-under-the-top-megabyte-topram)). **Bit 1 FLASH:** ADDR is an offset into the CPU card's 2 MB flash, the page in bits 20-16; reads only. Both set: reserved, as 0. Bits 7-2 read 0. 0 at reset: the CPU's view, the aperture at `$F00000` and the ROM's region as the flash's fixed page and slots |
+| `$n3` | **ASPACE** | read/write | **new:** ADDR's space. **Bit 0 RAM:** ADDR's addresses in the top megabyte are the RAM card's, by /TOPRAM ([the bus](#the-ram-under-the-top-megabyte-topram)). **Bit 1 FLASH:** ADDR is an offset into the CPU card's 2 MB flash, the page in bits 20-16; reads only. Both set: reserved, as 0; a reserved value reads back as written (decided 2026-12-03, the emulator's M3, point 1). Bits 7-2 read 0. 0 at reset: the CPU's view, the aperture at `$F00000` and the ROM's region as the flash's fixed page and slots |
 | `$n4`-`$n5` | COUNT | read/write | bytes to move, low byte first; 0 means 65,536. Reading gives what is left |
 | `$n6` | MODE | read/write | bits 1-0 XFER (single, demand, block), 3-2 DIR (card to memory, memory to card, memory to memory), 4 DEC, 5 HOLD, 6 AUTO, as revision 3's; bit 7 reads 0 |
 | `$n7` | CTRL | read/write | bit 0 ENABLE (cleared at terminal count unless AUTO), bit 1 REQ (a software request: starts memory to memory, or a block with no card's request) |
@@ -3654,11 +3654,11 @@ needs only its base addresses changed.
   RTS/CTS by software) is OODOS's.
 
 **backplane.inc** names the card `SER` and its parts: `COM1`, `COM2` and `LPT`, each a base for the chip's own
-registers, `SER_DMASEL1`, `SER_DMASEL3`, `SER_INTSTAT`, `SER_LPTCTL`, `SER_DMASTREAM`, `SER_ID` with `SER_ID_V1`, and
+registers, `SER_DMASEL1`, `SER_DMASEL3`, `SER_INTSTAT`, `SER_LPTCTL`, `SER_DMASTREAM`, DMASEL's sources `SER_DMASEL_NONE`, `SER_DMASEL_COM1IN`, `SER_DMASEL_COM1OUT`, `SER_DMASEL_COM2IN`, `SER_DMASEL_COM2OUT` and `SER_DMASEL_LPT`, `SER_ID` with `SER_ID_V1`, and
 INTSTAT's `SER_INT_COM1`, `SER_INT_COM2`, `SER_INT_LPT`, `SER_INT_VIA`. The UARTs' registers, as offsets from `COM1`
 or `COM2` in the PC's order: `UART_RBR`, `UART_THR`, `UART_DLL`, `UART_IER`, `UART_DLM`, `UART_IIR`, `UART_FCR`,
 `UART_LCR`, `UART_MCR`, `UART_LSR`, `UART_MSR`, `UART_SCR`, and their bits `UART_IER_DATA`, `UART_IER_THRE`,
-`UART_FCR_ON`, `UART_FCR_RXRST`, `UART_FCR_TXRST`, `UART_FCR_T8`, `UART_LCR_8N1`, `UART_LCR_DLAB`, `UART_LCR_FMT`,
+`UART_FCR_ON`, `UART_FCR_RXRST`, `UART_FCR_TXRST`, `UART_FCR_DMA`, `UART_FCR_T8`, `UART_LCR_8N1`, `UART_LCR_DLAB`, `UART_LCR_FMT`,
 `UART_MCR_DTR`, `UART_MCR_RTS`, `UART_MCR_OUT2`, `UART_MCR_LOOP`, `UART_LSR_DR`, `UART_LSR_OE`, `UART_LSR_PE`,
 `UART_LSR_FE`, `UART_LSR_BI`, `UART_LSR_ERR`, `UART_LSR_THRE`, `UART_MSR_CTS`, `UART_MSR_DSR`, with `UART_FIFO` (16)
 and `UART_DIV19200`; the LPT's, as offsets from `LPT`: `LPT_DATA`, `LPT_STATUS`, `LPT_CTRL`, `LPT_ST_NBUSY`,
