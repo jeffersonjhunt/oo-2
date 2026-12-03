@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """The built BIOS image's own checks (make check; hw/bios.md, "The build").
 
-    python3 romcheck.py bios.rom bios.rom.lbl bios-even.rom bios-odd.rom font/vga8x16.bin
+    python3 romcheck.py bios.rom bios.rom.lbl bios-even.rom bios-odd.rom font/vga8x16.bin splash/splash.bin
 
 - bios.rom is the whole flash, exactly 2 MB: 32 pages of 64 KB;
-- the pages the BIOS doesn't use (4-31) are erased, all $FF, and pages 0-3 each hold something;
+- the pages the BIOS doesn't use (4-7 and 9-31) are erased, all $FF, and pages 0-3 and 8 each hold something;
+- page 8 is the splash's image, splash/splash.bin byte for byte at its start (a version 3 image: OOES, 3), and
+  erased after it, so what DMA moves past the image is $FF;
+- the flash update's writer (the FLRAM segment, copied to SECBUF to run) fits in SECBUF's 512 bytes;
 - page 0 starts with the jump table (a JML at each of its entries), its reset vector ($FFFC, read through the boot
   shadow) is the label `reset`, in page 0, and its IRQ vector table at $FF80 is 16 JMLs;
 - the font in page 3 is font/vga8x16.bin, byte for byte, at the label `font`;
@@ -19,7 +22,9 @@ import sys
 
 PAGE = 0x10000
 PAGES = 32
-USED = (0, 1, 2, 3)
+USED = (0, 1, 2, 3, 8)
+SPLASH_PAGE = 8
+SECBUF, SECBUF_SIZE = 0x00FC00, 512
 JUMPS = 8                     # the jump table's entries (core.s)
 JML = 0x5C
 
@@ -38,7 +43,7 @@ def labels(path):
     return out
 
 
-def main(rom_path, lbl_path, even_path, odd_path, font_path):
+def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path):
     rom = open(rom_path, "rb").read()
     if len(rom) != PAGES * PAGE:
         fail(f"{rom_path} is {len(rom)} bytes, not {PAGES * PAGE} (2 MB)")
@@ -53,7 +58,8 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path):
     lbl = labels(lbl_path)
     if not lbl:
         fail(f"{lbl_path} has no labels")
-    for name in ("BIOS_COLD", "reset", "font", "monitor", "video_init", "sd_boot"):
+    for name in ("BIOS_COLD", "reset", "font", "monitor", "video_init", "sd_boot", "splash_poll", "flash_update",
+                 "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__"):
         if name not in lbl:
             fail(f"no label {name}")
     if lbl["BIOS_COLD"] != 0xFF0000:
@@ -74,16 +80,25 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path):
     if rom[at:at + len(font)] != font:
         fail("the font isn't in page 3 at the label font")
 
+    splash = open(splash_path, "rb").read()
+    if splash[:5] != b"OOES\x03":
+        fail(f"{splash_path} isn't a version 3 splash image")
+    p8 = pages[SPLASH_PAGE]
+    if p8[:len(splash)] != splash or p8[len(splash):].count(0xFF) != PAGE - len(splash):
+        fail("page 8 isn't the splash's image, then erased")
+    if lbl["__FLRAM_RUN__"] != SECBUF or lbl["fl_write"] != SECBUF or lbl["__FLRAM_SIZE__"] > SECBUF_SIZE:
+        fail("the flash update's writer doesn't run at SECBUF, or is larger than it")
+
     even, odd = open(even_path, "rb").read(), open(odd_path, "rb").read()
     if even != rom[0::2] or odd != rom[1::2]:
         fail("the halves don't interleave to the image")
 
     for n in USED:
         print(f"romcheck: page {n}: {PAGE - pages[n].count(0xFF):6} bytes not $FF")
-    print(f"romcheck: {rom_path}: 2 MB, pages 4-31 erased, sha256 {hashlib.sha256(rom).hexdigest()}")
+    print(f"romcheck: {rom_path}: 2 MB, pages 4-7 and 9-31 erased, sha256 {hashlib.sha256(rom).hexdigest()}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 6:
+    if len(sys.argv) != 7:
         sys.exit(__doc__)
     main(*sys.argv[1:])

@@ -16,8 +16,8 @@
 ;   4. the bridge (IVBASE, the ROM's pages, the flash's write enable off), DMA (every channel stopped, the master
 ;      enable on), COM1 (19,200 8-N-1, its receive interrupt), the USB keyboard's interrupt and Pause/Break; then
 ;      interrupts on;
-;   5. the rest, in the drivers' pages by far calls: the video card's console (page 2), the banner, the card table
-;      (page 2), then the monitor (page 1).
+;   5. the rest, in the drivers' pages by far calls: the video card's console and the boot splash (page 2), the
+;      banner, the card table (page 2), then the monitor (page 1).
 
         .include "bios.inc"
 
@@ -55,7 +55,8 @@ scr_col:        .res    1              ;   and column, 0-79
 scr_top:        .res    1              ; the cells' row at the screen's top: VSCROLL / 16
 scr_cur:        .res    3              ; a cell's aperture address (scr_at)
 scr_curch:      .res    1              ; what `cursor` puts in the cursor's cell
-vblk:           .res    3              ; the video card's block, for VSCROLL
+vblk:           .res    3              ; the video card's block, for VSCROLL and SPLASH
+spl_on:         .res    1              ; bit 7: the splash is playing, its handle to free once SPLASH reads 0
 
 ; --- the jump table, at $FF0000 -----------------------------------------------------------------------------------
 ; PROVISIONAL (the owner, 2026-12-03: the plan's decision 3). The BIOS's own entries for programs the monitor runs,

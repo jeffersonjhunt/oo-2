@@ -88,9 +88,13 @@ Each line has one of three notes:
   card.
 - `wozmon.s`, `apple.s`, `flash.s`: **OO-1 only** unless the owner wants them (the monitor could be **as-is**).
   The OO-2's monitor is its own (`monitor.s`, 2026-12-03): the OO-1 monitor's commands at 24 bits, no code taken.
+  The OO-2's flash update is its own too (`flash.s`, R2a, 2026-12-03): the OO-1's safety rules in kind (checks
+  before any erase, read back after), no code taken.
 - `backplane/bios/romsum.py` and `romsplit.py`: **as-is**. **`romsplit.py` ported 2026-12-03.**
 - `backplane/bios/font/` (the VGA 8x16 font, CC BY-SA 4.0) and `splash/` (the splash generators): **as-is**.
-  **`font/` ported 2026-12-03,** with its licence.
+  **`font/` ported 2026-12-03,** with its licence. **`splash/` ported 2026-12-03 (R2a):** `splashgen.py`,
+  `stamp.py`, `render.py`, the logo and `splash.bin`, the image unchanged; the sound's generators stay behind (the
+  sound card's firmware's).
 - `backplane/bios/demo/` and `demo.s`: **OO-1 only**, the video demo.
 - The diagnostics (`diag*.s`, `diag*.inc`, `hw/diag.md`) and `backplane/oohw/`: **redesign**, per card, from the
   same plan. **`hw/diag.md` ported 2026-12-02;** the sources stay behind for the ROM work.
