@@ -1,6 +1,6 @@
 # Plan: the OO-2's design spec
 
-**Status: a plan, for the owner's answers (2026-12-02).** The kickoff ([hw/kickoff.md](../kickoff.md)) decided what
+**Status: answered (2026-12-02); batch 1 under way.** The kickoff ([hw/kickoff.md](../kickoff.md)) decided what
 the OO-2 is; the documents it starts from are ported ([PORTS.md](../../PORTS.md)). This plan says how the spec is
 written from them: where it lives, in what order, and how each part is reviewed. The questions are at the end, each
 with a recommendation; the owner's answers are recorded below them before any section is written.
@@ -80,4 +80,7 @@ Dormann's.
 
 ## The owner's answers
 
-*(recorded here when given)*
+**2026-12-02, the owner: "as recommended, start batch 1".** Questions 1-8 are answered as recommended: design.md
+rewritten in place; OO-1-only material deleted as its section is rewritten; the register map stays backplane.inc; the
+spec names what a part does except the four named parts; six batches, each merged on the owner's word; the review
+without test gates; the 65C816 core starts in ooe-6502 when batch 1 is merged; batch 1 starts now.
