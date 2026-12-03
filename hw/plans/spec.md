@@ -84,3 +84,32 @@ Dormann's.
 rewritten in place; OO-1-only material deleted as its section is rewritten; the register map stays backplane.inc; the
 spec names what a part does except the four named parts; six batches, each merged on the owner's word; the review
 without test gates; the 65C816 core starts in ooe-6502 when batch 1 is merged; batch 1 starts now.
+
+## Batch 1's dispositions (2026-12-02)
+
+**The owner, 2026-12-02,** on batch 1's sixteen open points (spec/batch1): every one as recommended, except point 3,
+which is replaced.
+
+1. The top megabyte: the aperture at `$F00000` (512 KB), I/O at `$F80000` (64 KB, 4 KB a module ID), 192 KB
+   reserved, the ROM's region at `$FC0000` (256 KB). As recommended.
+2. ROM B, the game cartridge, dropped; a later cartridge card takes the reserved range. As recommended.
+3. **Replaced: the banked ROM.** Nothing leaves the ROM. The CPU card's flash is 2 MB, 32 pages of 64 KB;
+   `$FF0000-$FFFFFF` is always page 0, the BIOS core (the vectors the boot shadow reads, the jump table, interrupt
+   entry, the page switch); `$FC0000-$FEFFFF` is three 64 KB slots, each with a page register in the north bridge
+   (batch 2). DMA reads any page directly. Code in a slot never switches its own slot out, cross-page calls go
+   through the fixed page, and interrupt handlers never live in a slot; the flash tool and the emulator's flash
+   model learn pages. The page-by-page layout is batch 2's or the ROM work's.
+4. Bank 0's top 2 KB (`$00F800-$00FFFF`) the system's. As recommended.
+5. The boot shadow: reads of bank 0 from the ROM at reset, writes to RAM, turned off by the ROM. As recommended.
+6. OODOS 1.x programs in bank 0, one at a time. As recommended.
+7. An OO-1 I/O view for 1.x programs left to OODOS E1 with batch 2. As recommended.
+8. Apple IIe mode in the OO-1's banks (`$00-$05`, `$0E`), the bank byte ignored. As recommended.
+9. DMA reaches the RAM under the top megabyte by a channel bit; batch 2 chooses the line. As recommended.
+10. The SNES clock reserved on the Si5351A's PLL B and output 2. As recommended.
+11. The SNES clock lines as comments in `oo-2.machine` until ooe-6502 has the domains. As recommended.
+12. The 4:3 PHI2 shape kept at 10.23 MHz, the bank byte's setup to check. As recommended.
+13. The corrected read budget (I/O about −6 ns, ROM about 39 ns; one wait state each). As recommended.
+14. 16 MB of 8 ns SRAM: check the 2M × 16 grades, else eight 1M × 16 (batch 2). As recommended.
+15. clock-8mhz.md cut to the OO-2's clock record. As recommended.
+16. MOD playback stays in the sound card's first OO-2 firmware (the kickoff's 16); the kickoff's "None of these is in
+    the first OO-2" now names it as the exception.

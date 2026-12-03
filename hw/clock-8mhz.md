@@ -1,131 +1,133 @@
-# 8 MHz, the Video Card's Aperture, and 3.3 V RAM #
+# The Clock: 10.23 MHz, the 65C816's Bus, and 3.3 V RAM #
 
-> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
-> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point.
+>
+> **Rewritten for the OO-2 (batch 1 of the spec, 2026-12-02).** This was the OO-1's record of its 8.18 MHz clock
+> (decided 2026-11-27, built 2026-11-28), with a closing section, "Later: 10.23 MHz and the 65816". That section is
+> now the design, and the 8.18 MHz parts are the OO-1's history, kept by the history of this file and by oo-1
+> v1.0.1, not here. What is left is the OO-2's clock record: the Si5351A's settings, the 65C816's bus timing and
+> the read budget, which [design.md, "CPU and clocks"](design.md#cpu-and-clocks) states as decisions; and the three
+> parts of the OO-1's design that carry over (the 3.3 V RAM card, the video card's aperture cache, the backplane at
+> speed), for the batches that rewrite them.
 
-**The clock: decided (the owner, 2026-11-27): 8.18 MHz is the design. Built (2026-11-28, [the roadmap](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/roadmap.md),
-phase 2, step 6, `feat/clock-818`):** the emulator, the ROM (BIOS 0.26) and OODOS (0.24, OOLIB interface 23) run at
-8,181,818 Hz, with the cycle budgets re-pinned once, as records. The hardware's record of the clocks is
-[`machine/oo1_clock.h`](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/machine/oo1_clock.h) (seven OSC clocks in four native cycles; the emulator's header until
-ooe-6502 reads the machine file's `clock` lines, which `tools/check_clock.py` holds to it and to `HZ`), the ROM's and OODOS's
-`HZ` in `backplane/bios/backplane.inc`, the page's `NATIVE_HZ` in `machine-port.ts`; `FT_INFO` reports the clock at
-+5-8. [What changes where](#what-changes-where) lists the documents' edits, made with it.
-
-**The video aperture's cache with /WAIT, and the 3.3 V RAM card: decided (the owner, 2026-11-27), as the way to
-8.18 MHz.** 8.18 MHz needs both: the video card's interleave doesn't fit its cycle, and the 55 ns SRAM of the
-earlier plan doesn't either ([the read budget](#the-read-budget-at-818-mhz)). Without them, 8.18 MHz would mean
-wait states on memory and on the aperture.
-
-**The open questions are answered** (the owner, 2026-11-27, "recommendations as listed"; [open
-questions](#open-questions)); one of them, the I²C address, is still to verify against the datasheets.
-
-*First drafted 2026-11-22 on `docs/backplane-8-slots`, before north bridge revision 3 merged; revised 2026-11-27 for
-the owner's decision and for revision 3's timebase.*
-
-Three changes that go together:
-
-1. **Native mode at 8.1818 MHz** (14.31818 MHz × 4/7), exactly 8× the Apple II clock, from a 57.27 MHz master on
-   the CPU card. Apple II mode stays cycle-exact. *Decided.*
-2. **The video card's aperture** answers reads from a small block-RAM cache and pulls /WAIT on a miss, instead of
-   keeping a window of every CPU cycle free in the SDRAM. The card stops depending on the CPU's clock. *Decided.*
-3. **The RAM card uses 3.3 V SRAM** (8 ns) behind translators, on the 5 V bus. *Decided.*
-
-The timing figures are estimates. They use design.md's assumed delays ([wait states and the read
+The timing figures are estimates, made with design.md's assumed delays ([wait states and the read
 budget](design.md#wait-states-and-the-read-budget)): tADS 30 ns, tDSR 10 ns, the north bridge 10 ns, 5 ns a
-transceiver, a card's decode 10 ns, lane steering 5 ns. Each part's datasheet and the bench are to check them.
+transceiver, a card's decode 10 ns (5 ns with the RAM card's CPLD), lane steering 5 ns, and the bank byte's latch
+about 9 ns. Each part's datasheet and the bench are to check them.
 
 ## Goals ##
 
-- More native speed for the cost of one part on the RAM card, and none on the bus's timing rules.
-- Apple II mode unchanged: 65 cycles a line, 17,030 a frame, the long cycle kept.
-- No wait states on memory or I/O at the new speed.
-- Room for later: a W65C816S at about 10 MHz on the same backplane and cards
-  ([later: 10.23 MHz and the 65816](#later-1023-mhz-and-the-65816)).
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 2).**
+
+- A W65C816S at **10.23 MHz** (10,227,272 Hz) in native mode, from the same Si5351A the OO-1 chose.
+- **Apple IIe mode cycle-exact,** as on the OO-1 and the IIe: 65 cycles a line, 17,030 a frame, the long cycle
+  kept.
+- **No wait states on memory;** one on an I/O register's cycle and one on the ROM's, which the north bridge inserts.
+- **The parts the OO-1 chose carry over:** the Si5351A, the 4:3 PHI2 shape and the early write strobe, the 3.3 V RAM
+  card at 8 ns, the 5 ns decode, and the video card's aperture cache with /WAIT.
+
+<a id="later-1023-mhz-and-the-65816"></a>
 
 ## The clock ##
 
-**Decided (the owner, 2026-11-27): 8.18 MHz is the design.** The parts below (the Si5351, the 4:3 shape, the early
-write strobe) are how it is made; each is to check on the bench.
+**OO-2 (decided 2026-12-02).** One Si5351A on the CPU card (25 MHz crystal), one PLL with integer dividers for
+both outputs, so they stay locked to each other:
 
-| | Today | 8.18 MHz |
-|---|---|---|
-| Source | a 14.31818 MHz crystal | an **Si5351A** on the CPU card (25 MHz crystal), one PLL for both outputs |
-| Master (to the north bridge's divider) | 14.31818 MHz | **57.2727 MHz** (4 × 14.31818) |
-| Native PHI2 | ÷2: 7.15909 MHz, 139.7 ns | **÷7: 8.18182 MHz, 122.2 ns** |
-| PHI2 shape | 50%: 69.8 ns high, 69.8 low | **4:3: 69.8 ns high (4 ticks), 52.4 ns low (3 ticks)** |
-| Apple II mode | ÷14, every 65th cycle ÷16 | **÷56, every 65th cycle ÷64**: the same cycles to the nanosecond |
-| OSC line (B30) | 14.31818 MHz | 14.31818 MHz, the Si5351's second output |
+| | The OO-2 |
+|---|---|
+| PLL A | **715.909 MHz,** 25 MHz × (28 + 7/11), exact |
+| Output 0, the master, to the north bridge's divider | **÷10: 71.5909 MHz** (5 × 14.31818 MHz) |
+| Output 1, OSC (the backplane's B30) | **÷50: 14.31818 MHz** |
+| Native PHI2 | **÷7: 10.2273 MHz,** 97.8 ns (exactly 112,500,000 / 11 Hz; `HZ` = 10,227,272) |
+| PHI2's shape | **4:3:** 55.9 ns high (4 ticks), 41.9 ns low (3 ticks) |
+| Apple IIe mode | **÷70, every 65th cycle ÷80:** 977.8 ns and 1,117.5 ns, the same cycles to the nanosecond as the OO-1's ÷56 and ÷64 of 57.27 MHz |
+| *Reserved: the SNES's master* | *PLL B at 859.0909 MHz, 25 MHz × (34 + 4/11), exact; output 2 ÷40: 21.47727 MHz* |
 
-- **The Si5351's settings:** the PLL at 801.818 MHz (25 MHz × (32 + 4/55), exact); output 0 ÷14 = 57.2727 MHz
-  to the north bridge; output 1 ÷56 = 14.31818 MHz to OSC. Both come from one PLL with integer dividers, so they
-  stay locked to each other, and the Disk II's ÷7 of OSC stays locked to PHI2 as on the Apple.
-- **The divider stays synchronous** in the north bridge, on the master. Switching between native and Apple mode
-  is still a change of divider at a cycle boundary, with no short pulse and no clock mux. The CPLD counts at
-  57.27 MHz (the ATF1508AS-7's counter limit is about twice that: to check).
-- **Why 4:3:** the long high phase keeps write timing as it is today (below), and 52.4 ns low is ample for
-  tADS (30 ns) and, later, the 65816's bank byte.
-- **Write strobes end one master tick early.** The north bridge ends /WE (and any card's write strobe it
-  qualifies) 17.5 ns before PHI2 falls, from the master clock. The W65C02S holds write data and address only about
-  10 ns after the fall, and a strobe gated by PHI2 reaches the memory later than that through the north bridge
-  and the transceivers. Ending it early removes that race, and still leaves about 15 ns of data setup.
-- **The W65C02S at 8.18 MHz** is well inside its 5 V rating: 122.2 ns against the 70 ns minimum cycle, 69.8 and
-  52.4 ns against the 35 ns minimum high and low.
-- **Other parts on PHI2:** the W65C22 VIA and the W65C51 are 14 MHz parts at 5 V; the 4:3 shape is inside their
-  pulse-width limits (to check against their sheets).
-- **The bridge's timebase doesn't change** (north bridge revision 3, [design.md](design.md#the-timebase)). Its
-  1 kHz tick, MS0-MS3 and MSS count OSC, which stays 14.31818 MHz, not PHI2: the tick's 2-in-11 pattern and its
-  157,500 OSC clocks in 11 ms hold as they are. What changes is the tick in CPU cycles: about 8,181.8 a millisecond
-  (exactly 90,000 in 11 ms), not 7,159.09. **TBSUB** is "OSC clocks since the tick, halved", which equals native
-  cycles only at ÷2; at 8.18 MHz it either counts native cycles from the master (0–8,181) or keeps OSC ÷ 2 and stops
-  being cycles. **Decided ([open question 6](#open-questions)): TBSUB counts native cycles from the master,
-  0–8,181**, so it stays cycles at either clock.
-- **Who programs the Si5351 at power-on: nothing (decided, [open question 1](#open-questions)).** Its outputs are
-  off until its registers are written, so the part is ordered NVM-programmed (a custom-programmed Si5351A) with the
-  settings above, and comes up with both outputs running. The north bridge writes nothing to it and needs no clock
-  of its own before the master runs.
+- **Nothing writes the Si5351A at power-on.** It is ordered NVM-programmed with the settings above, as the OO-1
+  decided ([question 1](#open-questions)), and comes up with its outputs running. The OO-1's "Later" section had
+  the bridge write a 10.23 MHz setting at reset beside the 8.18 MHz one; with one setting there is nothing to write.
+- **The divider stays synchronous** in the north bridge, on the master, which it counts at 71.59 MHz. Changing mode
+  is a change of divider at a cycle boundary, with no short pulse and no clock multiplexer. *To check* against the
+  bridge's part, which is batch 2's: the OO-1's ATF1508AS-7 was rated at about twice the OO-1's 57.27 MHz.
+- **Write strobes end one master tick early.** The north bridge ends /WE (and any card's write strobe it qualifies)
+  14.0 ns before PHI2 falls, from the master clock: the CPU holds its write data only a few nanoseconds after the
+  fall, and a strobe gated by PHI2 would reach the memory later than that.
+- **Why 4:3 still:** the low phase carries the address and the bank byte, the high phase the data. 41.9 ns low is
+  enough for tADS (30 ns) and the bank byte's latch only just; *to check* against the W65C816S's sheet and on the
+  bench ([below](#the-65c816s-bus-timing)). Both phases are above the part's 5 V minimum pulse widths.
+- **The SNES's clock, reserved (decided 2026-12-02):** the Si5351A's second PLL and third output make it, exact, from the same
+  crystal. *To check:* that the part ordered has three outputs (the 10-pin Si5351A does) and that its NVM can hold
+  output 2 off until a SNES mode turns it on. Nothing uses it until there is a SNES mode.
+- **The bridge's timebase counts OSC,** which doesn't change: the tick and its millisecond count as on the OO-1. In
+  CPU cycles a millisecond is now about 10,227.3 (112,500 in 11 ms). The timebase is batch 2's.
 
-## The read budget at 8.18 MHz ##
+## The 65C816's bus timing ##
 
-| Path | 7.16 MHz (today) | **8.18 MHz** |
-|---|---|---|
-| Memory over the backplane: the slowest access time that fits | 64.7 ns | **47.2 ns** |
-| A card's CPLD register read: time to spare | 45 ns | **27.5 ns** |
-| ROM A on the CPU card: the slowest access time that fits | 89.7 ns | **72.2 ns** |
-| Write data: slack before PHI2 falls | 33 ns | **33 ns** (4:3) |
+**OO-2 (decided 2026-12-02,** the OO-1's "Later" section's figures; each *to check* against the W65C816S's
+sheet).
 
-- **Memory:** no wait states with the 3.3 V RAM card ([below](#the-ram-card-33-v-sram)). The 55 ns parts of
-  today's plan don't fit: with them, every memory cycle takes a wait state, which costs more than the clock gains.
-- **I/O:** no wait states. 27.5 ns to spare covers the 3.3 V cards' translators (about 5 ns each way).
-- **ROM A:** 55 ns flash (SST39SF040-55), still 5 V, no wait states.
-- **WAIT0–WAIT3** stay 0 at 8.18 MHz. Slow cards (the RP2350 cards, the serial card) keep pulling /WAIT as now.
+- **The bank byte** (A16-A23 on D0-D7 while PHI2 is low) reaches the north bridge through the CPU card's latch
+  about 9 ns after the low address. It is the last address bit to settle, so every path below that decodes by the
+  bank byte loses those 9 ns.
+- **The read transceiver turns on one master tick (14 ns) after PHI2 rises,** never at the rise: the CPU drives the
+  bank byte about 10 ns into the high phase, and the transceiver turning on earlier would fight it.
+- **VDA and VPA** let the north bridge make no bus cycle, and so insert no wait state, on a cycle that touches
+  nothing (VDA and VPA both 0): [design.md](design.md#vda-and-vpa-no-waits-on-idle-cycles).
+
+<a id="the-read-budget-at-818-mhz"></a>
+
+## The read budget at 10.23 MHz ##
+
+**OO-2 (decided 2026-12-02,** the kickoff's 2: 8 ns SRAM, the 5 ns decode, one I/O wait state).
+
+| Path | The OO-1, 8.18 MHz, 6502 | **The OO-2, 10.23 MHz, 65C816** | So |
+|---|---|---|---|
+| Memory over the backplane: the slowest access time that fits | 47.2 ns | **about 14 ns** | 8 ns SRAM: about 6 ns to spare, no wait states |
+| A card's register read (its CPLD): time to spare | 27.5 ns | **about −6 ns** | one I/O wait state: about 92 ns to spare |
+| The ROM: the slowest access time that fits | 72.2 ns | **about 39 ns** | 55 ns flash, one wait state: about 137 ns |
+
+- **Correction to the OO-1's "Later" table.** It gave 3 ns for a register read and 47.8 ns for the ROM: each is the
+  8.18 MHz figure less the 24.4 ns shorter cycle, without the bank byte's 9 ns, which it took for memory only. On
+  the OO-2 the I/O and the ROM are in the top megabyte and are found by the bank byte too, so each loses the 9 ns
+  as well. The conclusion holds: one wait state each.
+- **Memory:** no wait states with the 3.3 V RAM card at 8 ns ([below](#the-ram-card-33-v-sram)). 6 ns is a thin
+  margin; the bench decides it. Missing it would mean a wait state on every memory cycle, which costs more than
+  the clock gains.
+- **I/O:** the north bridge inserts one wait state on every cycle to the I/O region, as its default. Slow cards
+  (the RP2350 cards, the serial card) keep pulling /WAIT for more. Whether per-module wait registers stay (the
+  OO-1's WAIT0-WAIT3) is batch 2's.
+- **The ROM:** one wait state, on a 55 ns flash. The ROM runs only during the boot; the system runs from RAM.
+- **Only real cycles wait:** an internal cycle (VDA and VPA 0) never does.
 
 ## The RAM card: 3.3 V SRAM ##
 
-**Decided (the owner, 2026-11-27): needed for 8.18 MHz, since the 55 ns SRAM doesn't fit.** 5 V SRAM fast enough
-for this (10–12 ns, the AS7C4098A kind) is legacy, with few suppliers. 3.3 V SRAM at 8–10 ns (ISSI's
-IS61WV family) is plentiful and cheaper. The bus stays 5 V; the card translates.
+**Decided for the OO-1 (2026-11-27); carried to the OO-2,** whose 10.23 MHz needs the 8 ns grade it was laid out
+for. Batch 2 (the bus) rewrites it with the RAM card. 5 V SRAM fast enough for this is legacy, with few suppliers;
+3.3 V SRAM at 8-10 ns (ISSI's IS61WV family) is plentiful and cheaper. The bus stays 5 V; the card translates.
 
-- **The part (decided, [open question 2](#open-questions)): the card is laid out for the 1M × 16 part**
-  (IS61WV102416, 2 MB), **8 ns grade**, so a 65816's larger memory and 10.23 MHz later need no new card. The
-  machine's map uses 1 MB of it until then. A 512K × 16 (IS61WV51216) is the whole 1 MB in one chip; whether it
-  shares the footprint, and so which part is fitted first, is [open question 10](#open-questions).
-- **Address and control in:** A0–A23, /MEM, RWB, /WORD and the byte lane into 3.3 V parts with 5 V-tolerant
-  inputs: the card's decode CPLD (an XC9500XL-class part, decided: [open question 4](#open-questions); about 5 ns
-  pin to pin, for the decode and the lane steering) and 74LVC245s for the SRAM's address lines. The buffers run in parallel with the decode, so they
-  aren't on the critical path.
-- **Data:** D0–D15 through a 74LVC16T245 (dual supply: true 5 V levels out to the bus), direction from RWB,
-  enabled only on the card's own cycles. As on the video card.
+- **The part:** 1M × 16 (IS61WV102416, 2 MB), **8 ns grade** ([question 2](#open-questions)). **16 MB** is eight of
+  them, or four of a 2M × 16 part if one comes in an 8 ns grade (*to check*); which, and how they are laid out, is
+  open ([question 10](#open-questions)).
+- **Address and control in:** A0-A23, /MEM, RWB, /WORD and the byte lane into 3.3 V parts with 5 V-tolerant
+  inputs: the card's decode CPLD (an XC9500XL-class part, [question 4](#open-questions); about 5 ns pin to pin, for
+  the decode and the lane steering) and 74LVC245s for the SRAM's address lines. The buffers run in parallel with the
+  decode, so they aren't on the critical path.
+- **Data:** D0-D15 through a 74LVC16T245 (dual supply: true 5 V levels out to the bus), direction from RWB,
+  enabled only on the card's own cycles.
 - **The card's read path:** about 4.5 ns more than a 5 V chip driving the bus itself (the data translator), and
-  about 5 ns less in the decode with a 5 ns CPLD instead of design.md's assumed 10 ns. The net is about even:
-  the 47.2 ns above holds, and the 8 ns part leaves about 37 ns of margin at 8.18 MHz.
-- **Unchanged:** the card is plain 16-bit SRAM selected by address, as decided; ROM A stays on the CPU card at
-  5 V; byte and word cycles and the lane steering are as B4 has them.
+  about 5 ns less in the decode with a 5 ns CPLD instead of design.md's assumed 10 ns. The read budget above counts
+  both.
+- **Unchanged:** the card is plain 16-bit SRAM selected by address; the ROM stays on the CPU card at 5 V; byte and
+  word cycles and the lane steering are as the OO-1's bus has them.
 - **Check on the bench:** the 74LVC16T245's turn-on from its enable at 5 V on the B side, and the SRAM's tACE
   through the CPLD's chip select.
 
 ## The video card: the aperture cache and /WAIT ##
 
-**Decided (the owner, 2026-11-27): needed for 8.18 MHz, since the interleave doesn't fit.** It replaces
+**Decided for the OO-1 (the owner, 2026-11-27): needed for 8.18 MHz, since the interleave doesn't fit; carried to
+the OO-2,** whose kickoff keeps it (its 13b: "writes buffered, reads with wait states"). The figures below are the
+OO-1's; at 10.23 MHz the interleave fits still less, and a cache hit is still answered with no wait states. Batch 4
+(the video card) rewrites this with the card's 512 KB flat aperture, which has no slots. It replaces
 [the interleave](video-card-hw.md#the-interleave-zero-wait-aperture-reads).
 
 **Why the interleave doesn't hold.** video-card-hw.md issues ACTIVE about 30 ns into the cycle, when the address
@@ -190,130 +192,58 @@ cycles) would move tests with cycle budgets that read the aperture at random. **
 3](#open-questions)): the emulator doesn't model the misses until the video card's RTL exists**, and keeps the
 aperture at no wait states till then; the RTL gives the real miss pattern to model.
 
-## The backplane at 8.18 MHz ##
+<a id="the-backplane-at-818-mhz"></a>
 
-With 8 slots (about 16 cm at 20 mm pitch, about 80 pF a line):
+## The backplane at 10.23 MHz ##
 
-- **/WAIT's pull-up: about 470 Ω.** With 1 kΩ the line takes about 55 ns to come back up after a card lets go,
-  most of a cycle; 470 Ω makes it about 26 ns. The north bridge samples /WAIT on the master clock, never through
-  logic straight to RDY.
-- **Series resistors (22–33 Ω) at the drivers** of PHI2, the write strobes and /DMA, with the CPU card at one end
+**Decided for the OO-1 at 8.18 MHz (2026-11-27); carried, for batch 2 (the bus) to recompute at 10.23 MHz.** With
+8 slots (about 16 cm at 20 mm pitch, about 80 pF a line):
+
+- **/WAIT's pull-up: about 470 Ω,** which brings the line back up in about 26 ns after a card lets go, about a
+  quarter of a 97.8 ns cycle. The north bridge samples /WAIT on the master clock, never through logic straight to
+  RDY.
+- **Series resistors (22-33 Ω) at the drivers** of PHI2, the write strobes and /DMA, with the CPU card at one end
   of the backplane. Full termination isn't needed at this length; the scope says if it is.
 - **Grounds:** the draft pin-out's rule (at most four lines between grounds, a ground beside PHI2 and OSC) stands.
-- **The expansion bus** (BR0–BR2, possible, not designed) is behind a bridge, and its cards take wait states
-  anyway; it doesn't add to the backplane's 8 slots of loading.
 
 ## Software ##
 
-Everything that counts PHI2 cycles as time moves from 7,159,090 to **8,181,818 Hz**: delay loops, the cycle
-counts in OODOS that stand for a millisecond, the ROM's clock checks, the splash's timing, and in the emulator every
-card that turns CPU cycles into real time. **The plan: one `HZ` symbol** in `backplane/bios/backplane.inc` (it
-defines none today), the include the ROM and OODOS share (`oodos/sys/sys.inc` includes it) and that `oohw.inc`'s
-users reach too, with `sys.inc`'s `TICK_CYCLES` derived from it; and **one constant in the emulator**.
+**OO-2 (decided 2026-12-02).** The rule the OO-1 ended with stays: **the clock is one constant.**
 
-**OODOS reports the native clock (decided, [open question 9](#open-questions)).** Before 1.0, `FT_INFO` gains the
-native clock in Hz, as an addition with OOLIB's interface version raised and named, so a program that times itself
-by the VIA's timer 1 reads the clock rather than assume it. It goes in with the switch (the roadmap's phase 2, step
-6), and the Programmer's Guide's function 80 entry follows.
+- **`HZ`** in [backplane.inc](../backplane/bios/backplane.inc) is 10,227,272, native mode's PHI2 in whole Hz. The ROM
+  and OODOS 2.x count time from it alone: a delay loop's count, the cycles that stand for a millisecond or a frame.
+- **The emulator's clock is the machine file's `clock` lines** ([design.md](design.md#the-machine-files-clock-lines)),
+  not a constant in the code.
+- **No clock figure is written as a number elsewhere.** The OO-1's `tools/clock_literals.py` enforced that; it is to
+  port with the ROM ([PORTS.md](../PORTS.md)).
+- **Unchanged:** Apple IIe mode's 1.0205 MHz, the IIe's 17,030 cycles a frame, and the ES5503's own clock, which is
+  the chip's, as on the IIgs, not the CPU's.
 
-**What doesn't move.** The bridge's tick, MS0-MS3 and MSS count OSC (above), so OODOS's millisecond counter, its
-tick and `FT_CLOCK` keep their rate: the tick no longer reloads a VIA timer. Timer 1 is the program's since revision
-3 (AGENTS.md), so a program that paces itself by it counts PHI2 cycles, and its own reloads change. Apple II mode
-runs at 1.0205 MHz in both, and the ES5503 keeps its own clock.
-
-**The code that said 7.16 MHz** (found 2026-11-27 by a search for 7159090, 7,159,090, 119318, 7.16 MHz and
-7,159; all changed at the switch, 2026-11-28, and `tools/clock_literals.py`, the suite test_clock_literals, now fails
-on a clock figure written as a number outside the constants):
-
-| Where | Today | Change at the switch |
-|---|---|---|
-| `backplane/bios/diag21.s`, `diag22.s` | `HZ = 7159090` in each; diag21's KB-a-second sum by it; diag22's "NOT WITHIN 0.1% OF 7159090" | the shared `HZ` |
-| `backplane/oohw/oohw.inc`, `hwclock.s` | 7,159,090 in comments (HW_DEC's example, the measured clocks) | the comments; `HZ` from `backplane.inc` |
-| `oodos/utils/sysinfo.s` | " at 7.159 MHz" in a comment; the clock it prints is measured | the comment; the golden outputs move with the measured clock |
-| `oodos/sys/sys.inc` | `TICK_CYCLES = 7159`, a tick in whole CPU cycles (the debug build's whole-tick constant, DMAGO's piece's bound) | 8,181, from `HZ` |
-| `oodos/sys/disk2.s`, `input.s`, `bios.s` | a millisecond as 7,159 cycles (disk2.s's delay; input.s's and bios.s's comments on a tick's length) | from `HZ` |
-| `backplane/bios/sd.s`, `diag23.s`, `flash.s`, `bios.s`, `wozmon.s` | waits and delays timed "at 7.16 MHz" (NOSPLASH's 2 s, the launcher's 0.5 s, the flash poll's 180 ms, SWAIT's millisecond of 256 passes of 28 cycles, WOZMON's 19,200-baud wait of 3,730 cycles) | each recounted at 8.18 MHz: 14% shorter if left as cycles |
-| `backplane/bios/backplane.inc` | `NB_TBSUBL`: "native cycles into the millisecond (0-7,159)"; no `HZ` | `HZ`, defined here (7,159,090 until the switch, then 8,181,818); `NB_TBSUBL`'s range 0-8,181, native cycles ([open question 6](#open-questions)) |
-| The emulator's cards: ten `NATIVE_HZ = 7'159'090` (`video_card.h`, `usb_card.h`, `sd_card.h`, `flash.h`, `ds3231.h`, `atecc608.h`, `sound_card.h`, `sound_card3.h`, `backplane_bridge.h`, and `disk2_card.cpp`), `tl16c552a.h`'s `UartChannel::CPU_HZ` (the serial card's line timing; it replaced `acia6551.h`'s in phase 2, step 5) and `disk2_card.h`'s `cpu_hz_` member | 7,159,090: **twelve copies, not one constant** | one constant, 8,181,818, that each card reads |
-| The emulator's bridge, `backplane_bridge.cpp` | "OSC is 2 × NATIVE_HZ by definition": two OSC clocks a native cycle | seven OSC clocks in four native cycles |
-| The emulator's machine and session (`machine.h`, `machine.cpp`, `session.h`), `apps/emu/pacing.h` | "0: 7.16 MHz" in comments | the comments |
-| The WebUI (`apps/web/ui/src`: `machine-port.ts`'s `CLOCKS_HZ`, `toolbar.ts`'s `CLOCK_TEXT`, `main.ts`'s and `status-strip.ts`'s label, `wasm-port.ts`), `apps/web/bindings.cpp`'s example | 7,159,090 and "7.16 MHz" | 8,181,818 and "8.18 MHz" |
-| Host tests (`emulator/test/host`: `oodos_rig.h` and about thirty suites, `FRAME = 119'318` and others; the SYSINFO goldens), the web tests (`apps/web/test/boot.mjs`, `ui/e2e/panel.spec.ts`, `wasm-port.test.ts`) | 7.16 MHz / 60 a frame, and cycle budgets | 136,364 a frame, from the one constant; budgets re-pinned once, as records |
-| The ES5503 (`es5503.h`'s `CLOCK_HZ`, `sound_fw.cpp`'s `DOC_RATE_32`, the splash's `docsamples.py`) | 7,159,090 | **unchanged:** the chip's own clock, as on the IIgs, not the CPU's |
-| Apple II mode, the IIe ROMs, `$C019` | 17,030 cycles a frame | unchanged |
-
-## Later: 10.23 MHz and the 65816 ##
-
-Not proposed now; recorded so the choices above don't close it off.
-
-- **The clock:** the north bridge writes the Si5351's PLL to 715.909 MHz (25 MHz × (28 + 7/11)): output 0 ÷10 =
-  71.59 MHz, output 1 ÷50 = 14.31818 MHz. PHI2 ÷7 = 10.2273 MHz, Apple ÷70 with ÷80 every 65th cycle. Chosen at
-  reset; no other part changes. Today's choice (question 1: an NVM-programmed part that nothing writes) doesn't
-  close this off: the 10.23 MHz setting would add the bridge's write at reset, or a part with both settings.
-- **The 65816's bank byte** (A16–A23 on D0–D7 while PHI2 is low) comes about 9 ns after the low address, through
-  the CPU card's latch, and the read transceiver must turn on one master tick after PHI2 rises (the 65816 drives
-  the bank byte about 10 ns into the high phase). VDA and VPA let the north bridge skip wait states on cycles
-  that touch nothing.
-- **What 10.23 MHz with a 65816 asks of the bus:**
-
-  | Path | 8.18 MHz, 6502 | 10.23 MHz, 65816 |
-  |---|---|---|
-  | Memory: the slowest access time that fits | 47.2 ns | **about 14 ns: 8 ns SRAM and the 5 ns decode** |
-  | A CPLD register read: time to spare | 27.5 ns | **about 3 ns: one I/O wait state, set in the north bridge** |
-  | ROM A | 72.2 ns | 47.8 ns: one wait state |
-
-- **So the parts chosen now carry over** if the RAM card takes the 8 ns grade and the 5 ns decode CPLD, and the
-  north bridge gains a default I/O wait state (0 at 8.18 MHz, 1 at 10.23). The video card's aperture already
-  doesn't care.
-
-## What changes where ##
-
-The documents, when the emulator switches (the clock, the cache and the RAM card are all decided):
-
-| Document | Change |
-|---|---|
-| design.md, [CPU and clocks](design.md#cpu-and-clocks) | the Si5351 and 57.27 MHz master instead of the 14.31818 MHz crystal; the divider table (÷7 native, ÷56/÷64 Apple); 4:3 PHI2; the early write strobe; the 8.18 MHz read budget. *Today it carries a note of the decision only.* |
-| design.md, [north bridge registers](design.md#north-bridge-registers) | MODE's TURBO bit: reserved for the 10.23 MHz setting; the Si5351A is NVM-programmed, so the bridge writes nothing to it; the clock is revision 4's ([open question 8](#open-questions)) |
-| design.md, [the timebase](design.md#the-timebase) | the tick in native cycles (about 8,181.8, 90,000 in 11 ms); TBSUB's range and unit |
-| design.md, [wait states and the read budget](design.md#wait-states-and-the-read-budget) | the table at 8.18 MHz; 8 ns SRAM; /WAIT's pull-up and its sampling |
-| design.md, [one backplane](design.md#one-backplane-the-slots-and-the-reserved-pins) | "a passive bus at 7.16 MHz" becomes 8.18 MHz |
-| modules.md | the RAM card's translators; /WAIT's pull-up value; series resistors on the strobes; the passive bus's 7.16 MHz |
-| video-card-hw.md | "The interleave" replaced by the cache and /WAIT; the bandwidth budget at about 335 fetches; the headroom section; the "CPU access" row; the turbo note; and the aperture's wait states (zero on a hit, /WAIT on a miss), which the first draft put in video-rev2.md |
-| video-rev2.md | **none: it is frozen.** Its aperture text stays as the record; the change goes to video-card-hw.md, above |
-| diag.md | stage 7's clock check against `HZ` |
-| oodos.md, oolib.md, ooui.md, testing.md | the cycle counts given as a millisecond, a frame or a budget at 7.16 MHz |
-| The books: the Technical Reference (chapters 1, 5, 6, 9, 10, 11, 14 and 15 name 7.16 MHz), the Programmer's Guide (chapters 7 and 8), the User's Guide (chapter 4) | 8.18 MHz, with the emulator's switch |
+The OO-1's table of the code that said 7.16 MHz, and of the documents changed with the switch to 8.18 MHz, is the
+OO-1's history.
 
 ## Open questions ##
 
-**Decided (the owner, 2026-11-27, "recommendations as listed"):** questions 1-9, below. The text above follows
-them. Question 10 is new and open.
+The OO-1's questions, decided by the owner on 2026-11-27, with what each is on the OO-2. They keep their numbers,
+which other documents cite.
 
-1. **Who programs the Si5351 at power-on?** Decided: **nothing.** The Si5351A is ordered NVM-programmed with the
-   settings above, so its outputs run from power-on and the bridge needs no clock of its own first.
-2. **The RAM card's part.** Decided: **laid out for the 1M × 16 part** (IS61WV102416), **8 ns grade**, for a
-   65816 and 10.23 MHz later.
-3. **Does the emulator model the aperture cache's misses?** Decided: **not until the video card's RTL exists.**
-   The aperture keeps no wait states in the emulator till then.
-4. **The decode CPLD on the RAM card (and the cards with registers).** Decided: **an XC9500XL-class part**, 3.3 V
-   with 5 V-tolerant inputs.
-5. **The cache and /WAIT on the video card, and the 3.3 V RAM card.** Decided: **approved as the way to 8.18 MHz**
-   with no wait states. Their status in this document is decided.
-6. **TBSUB at 8.18 MHz.** Decided: **TBSUB counts native cycles** from the master (0–8,181), as its name in
-   `backplane.inc` says. **Closed (the owner, 2026-12-01): TBSUB reads 0–8,181, the design's range.** The emulator
-   at ooe-6502 v1.0 gives OSC clocks since the tick × 4 ÷ 7, whose highest reading, in the cycle holding the next
-   tick, is 8,182: a bug in the emulator, not the design, fixed in ooe-6502's phase B (B-3a). North bridge revision 4 carries it
-   ([design.md, "The clock in revision 4"](design.md#the-clock-in-revision-4)).
-7. **The I²C address.** The Si5351A's usual address is `$60`, and so is the ATECC608B's as shipped; both are on the
-   bridge's bus. Decided: **check both datasheets, then order the Si5351A at another address** (`$61`, say), with
-   the ATECC608B left as shipped. *To verify against the datasheets:* that the two do clash at `$60`, and which
-   other addresses the Si5351A is offered at. An NVM-programmed Si5351A (question 1) still answers on the bus.
-8. **Which north bridge revision carries the clock.** Decided: **revision 4.** The divider, the 4:3 shape, the early
-   write strobe and the Si5351A are revision 4's hardware, under `$D4`, with no register change for them
-   ([design.md, "The clock in revision 4"](design.md#the-clock-in-revision-4)).
-9. **Does software ever need to know the clock?** Decided: **OODOS reports the native clock before 1.0,** as an
-   addition to `FT_INFO` ([Software](#software)).
-10. **Which RAM part is fitted first (new, open).** The card is laid out for the 1M × 16 part (question 2). Does the
-    512K × 16 (IS61WV51216, the 1 MB the map uses) share its footprint, and if so which is fitted on the first
-    boards? *Recommended:* check the two datasheets' packages; fit the 1M × 16 on the first boards either way, so
-    one part is bought and tested and the 65816 needs no rework, with its upper 1 MB unused until then.
+1. **Who programs the Si5351A at power-on?** *Carried:* **nothing.** It is ordered NVM-programmed, now with the
+   10.23 MHz settings (and the SNES's PLL B with output 2 off, if the NVM can hold it so: to check).
+2. **The RAM card's part.** *Carried:* **1M × 16, 8 ns grade.** How many, for 16 MB, is question 10.
+3. **Does the emulator model the aperture cache's misses?** *Carried:* **not until the video card's RTL exists.**
+4. **The decode CPLD on the RAM card (and the cards with registers).** *Carried:* **an XC9500XL-class part**, 3.3 V
+   with 5 V-tolerant inputs, about 5 ns.
+5. **The cache and /WAIT on the video card, and the 3.3 V RAM card.** *Carried:* decided, and needed all the more at
+   10.23 MHz.
+6. **TBSUB at 8.18 MHz.** *The OO-1's only.* The OO-2's timebase, and TBSUB's range (0-10,227 if it keeps counting
+   native cycles), are batch 2's.
+7. **The I²C address.** *Carried, still to verify:* the Si5351A's usual address is `$60`, as is the ATECC608B's as
+   shipped, and both are on the bridge's bus. Decided: check both datasheets, then order the Si5351A at another
+   address (`$61`, say), with the ATECC608B left as shipped.
+8. **Which north bridge revision carries the clock.** *The OO-1's only:* the OO-2's north bridge is batch 2's.
+9. **Does software need to know the clock?** *The OO-1's only:* OODOS 1.0 reports it in `FT_INFO`; OODOS 2.x's
+   interface is oodos's.
+10. **The RAM card for 16 MB (reopened by the OO-2).** The OO-1's question was which 1 MB part was fitted first. On
+    the OO-2 it is how 16 MB of 8 ns SRAM is made: eight 2 MB parts, or four 4 MB parts if an 8 ns grade exists.
+    **Decided (the owner, 2026-12-02):** check the 2M × 16 parts' speed grades and packages; take eight 1M × 16 if
+    no 8 ns 2M × 16 is plentiful. The check and the card are batch 2's, with the bus.

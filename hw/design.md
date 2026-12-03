@@ -2,6 +2,14 @@
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
 > OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+>
+> **The OO-2's spec, batch 1, "the frame" (2026-12-02, [the plan](plans/spec.md)):** Goals, Overview, CPU and
+> clocks and the memory map are rewritten for the OO-2. A rewritten section starts with **OO-2 (decided
+> 2026-12-02)** where [the kickoff](kickoff.md) or the owner's dispositions on batch 1
+> ([the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)) decided it. A **proposed** mark is left only where a
+> detail is still a later batch's, and names the batch. Every other section is still the OO-1's text until its
+> batch rewrites it. The register map that goes with the text is
+> [backplane.inc](../backplane/bios/backplane.inc), whose head says which of its parts are the OO-2's.
 
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
 **decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
@@ -12,116 +20,239 @@ Card pin-outs and the module ID list are in [modules.md](modules.md), the front 
 
 ## Goals ##
 
-- A W65C02S at **8.18182 MHz** (7.15909 MHz until OODOS 0.24; [clock-8mhz.md](clock-8mhz.md)), with 10.23 MHz as a
-  possible later setting. It has **1 MB of RAM** on the
-  backplane, with the system software (BIOS, Monitor, BASIC, DOS) living at the top of RAM.
-- Banking with as few bits as possible.
-- Storage and I/O that **support DMA**: every card can be driven by the CPU through its registers, and can also
-  move data by DMA.
-- VGA video with text, bitmap, tile and sprite modes; stereo sound from two 6581 SIDs.
-- USB keyboard and mouse, a game port, two serial ports (COM1, COM2) and a parallel port.
-- An **Apple II mode**, selected by a register, that runs unaltered software for a stock enhanced Apple IIe with
-  the extended 80-column card (128 KB). Software that needs any other hardware is out of scope; the one exception is
-  the Disk II, needed to load anything at all.
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)).**
+
+- **A W65C816S in native mode at 10.23 MHz** (10,227,272 Hz), with **16 MB of RAM**. 16 MB is the standard: the
+  machine is built and tested with it. Less can be supported, but nothing is designed around less.
+- **One flat 24-bit address space, with no banking windows.** The 65C816 reaches every address by its own bank byte.
+  The CPU has the lowest 15 MB of RAM directly; the top megabyte holds the ROM, the I/O and the video card's
+  aperture, and the RAM under it is reached by DMA only.
+- **Three modes:**
+  - **native,** the OO-2's own;
+  - **Apple IIe,** kept as the Apple IIgs did it: the 65C816 in emulation mode at 1.02 MHz, the IIe's 128 KB and
+    its `$C000` I/O page, the Disk II and the video card's Apple II modes. As on the OO-1, it runs unaltered
+    software for a stock enhanced IIe with the extended 80-column card, and needs no hardware but the Disk II;
+  - **SNES, reserved:** nothing is built, but the clocks, the memory map, the video card's modes and the sound
+    card's commands leave room for it.
+- **The OO-1's bus as it is:** 24 address lines, memory chosen by its address, DMA by module ID, one backplane, and
+  /WAIT for slow cards. Interrupts become vectored.
+- **The OO-1's cards carry over:** video (revision 2's register model), sound (revision 3), serial, SD, USB with
+  the game port and speaker, the console, the bus spy and the OO-AP. The video and sound cards have 8 MB each and
+  share one device protocol.
+- **Storage and I/O that support DMA,** as on the OO-1: every card can be driven by the CPU through its registers,
+  and can also move data by DMA.
+- **OODOS 2.x runs OODOS 1.x's `.COM` programs** in the 65C816's emulation mode, in a 64 KB bank.
+- **Emulator first:** the OO-2 boots its own ROM in ooe-6502 before any board is made.
+
+**Room left for later** ([the kickoff, 15-19](kickoff.md#room-left-for-later)). None of it is designed here; each
+item says in the kickoff what the design leaves room for now. They are SNES cartridges or ROM images; Amiga MOD
+playback; the OO-AP as the math coprocessor; Ethernet with IPv4, on a card with its own network stack; a GUI with
+OpenSTEP's look and feel; and two 65816s, for which the bus reserves a pin for /ML and a second bus-master slot.
 
 
 ## Overview ##
 
+**OO-2 (decided 2026-12-02).**
+
 ```
-  +-------------------------------- CPU card ---------------------------------+
-  |                +-----------+      +-----------+                           |
-  |  14.31818 MHz->|  clock    | PHI2 |  W65C02S  |  A0-A15, D0-D7, RWB,      |
-  |     crystal    |  divider  |----->|           |  SYNC, VPB                |
-  |                | /1 /2 /14 |      +-----------+                           |
-  |                +-----------+            |                                 |
-  |                      ^ speed            v                                 |
-  |                      |        +------------------+                        |
-  |                      +--------|  north bridge    |  CPU address -> 20-bit |
-  |  DS3231 RTC --- I2C --------->|  (CPLD)          |  address -> module ID  |
-  |                               +------------------+  (PS0-PS3)             |
-  +-----------------------------------------|---------------------------------+
-                                            |
-  ======================== backplane: A0-A19, D0-D7, PS0-PS3, RWB, RDY, BE, DRQ/DACK ... ========================
-       |           |          |          |          |           |           |           |            |
-     RAM A-D     ROM A     DMA ctl    video      sound      Disk II      SD       COM1/COM2/   USB/game    bus spy
-     (1 MB)     (flash)    (4 ch)     (VGA)     (2x SID)  (Floppy Emu) storage   LPT, VIA,      port      (ESP32)
-                                                                                 joysticks
+  +------------------------------------- CPU card -------------------------------------+
+  |  25 MHz   +---------+ 71.59 MHz  +------------------+  PHI2  +-----------+          |
+  |  crystal->| Si5351A |----------->|  north bridge    |------->| W65C816S  |          |
+  |           |         |--+         |  the divider,    |<-------| A0-A15,   |          |
+  |           +---------+  | OSC     |  the bank latch, |  bank  | D0-D7,    |          |
+  |                        |         |  the memory map  |  byte  | VDA, VPA, |          |
+  |  DS3231 RTC --- I2C ------------>|  and the modes   |        | VPB, E    |          |
+  |                        |         +------------------+        +-----------+          |
+  |   ROM (flash, 2 MB)    |   DMA controller (8 channels, 24-bit addresses)            |
+  +------------------------|----------------|-------------------------------------------+
+                           | OSC            |
+  ==== backplane: A0-A23, D0-D15, PS0-PS3, /MEM, /DMA, /IACK, /WORD, RWB, /WAIT, BE, OSC ... ====
+      |          |          |          |          |          |          |          |        |
+   RAM card   video      sound     serial       SD        USB, game  Disk II   console  bus spy
+   (16 MB)   (8 MB, the  (8 MB)    COM1/COM2,  storage    port and             (front   (ESP32)
+             aperture)             LPT, VIA               speaker              panel)
 ```
 
-*The diagram is the first design's 62-pin bus. On the new bus ([below](#the-new-bus-memory-by-address-dma-by-module-id-one-backplane))
-the DMA controller is on the CPU card with eight channels, revision 2 ([the DMA controller, revision
-2](#the-dma-controller-revision-2), built in B2), and DRQ/DACK become /DREQ and /DMA, with /WAIT for slow cards; its
-draft pin-out is in [modules.md](modules.md) (proposed, B6: the signals decided, the positions the owner's).*
+The CPU card carries the CPU, the clock, the north bridge, the real-time clock, the DMA controller and the ROM, as
+the OO-1's did; the cards are the OO-1's ([PORTS.md](../PORTS.md)), with the OO-AP as the math coprocessor. What
+changes is the CPU and what follows from it:
+
+| Mode | The CPU | Its clock | Its memory | Status |
+|---|---|---|---|---|
+| Native | native mode | 10.23 MHz | the flat 24-bit map ([the memory map](#memory)) | decided |
+| OODOS 1.x programs, under OODOS 2.x | emulation mode | 10.23 MHz | a 64 KB bank: bank 0 ([below](#oodos-1x-programs-bank-0)) | decided (the kickoff's 12); OODOS's to build |
+| Apple IIe | emulation mode | 1.02 MHz, with the long cycle | the IIe's, in banks `$00`-`$05` and `$0E` ([below](#apple-iie-modes-memory)) | decided (kept) |
+| SNES | native mode | the SNES's own | a cartridge's map ([below](#the-snes-modes-map-reserved)) | reserved |
+
+The rest of the spec comes in batches ([the plan](plans/spec.md)): the bus, the interrupts, the north bridge and
+DMA (batch 2); the device protocol (3); the video and sound cards (4); the other cards, Apple IIe mode, the OO-AP
+and the diagnostics (5); and the emulator (6).
 
 
 ## CPU and clocks ##
 
-**Built (the roadmap's phase 2, step 6: ROM BIOS 0.26, OODOS 0.24): native mode at 8.18 MHz.** One clock generator on
-the CPU card, an Si5351A programmed at the factory, makes a 57.2727 MHz master (4 × the Apple II's 14.31818 MHz) and
-OSC itself, 14.31818 MHz, from one PLL ([clock-8mhz.md](clock-8mhz.md#the-clock)). Every CPU speed is divided down
-from the master by the north bridge (revision 4):
+**OO-2 (decided 2026-12-02, the kickoff's 1, 2 and 4, and the owner's dispositions on batch 1),** the SNES
+domain's hardware and the machine file's SNES lines included, as reserved. The clock's record, the Si5351A's settings and the read budget's working, is
+[clock-8mhz.md](clock-8mhz.md).
 
-| Divider of the master | PHI2 | Cycle | Used for |
+### The CPU: the W65C816S ###
+
+**Decided.** The CPU is a W65C816S at 5 V, on the CPU card. It starts in emulation mode at every reset, as every
+65C816 does, and the ROM puts it in native mode at once. Native mode is the OO-2's own. Emulation mode has two uses:
+
+- **Apple IIe mode,** at 1.02 MHz, where the 65C816 stands in for the IIe's 65C02 as it did in the IIgs;
+- **OODOS 1.x's programs** under OODOS 2.x, at 10.23 MHz, which OODOS 1.x's "rules for programs: the 65C816" were
+  written for.
+
+Besides the address, the data and the usual RWB, RDY and interrupts, the north bridge uses these of the CPU's pins:
+
+| Pin | What it says | The OO-2 uses it for |
+|---|---|---|
+| VDA, VPA | what the cycle is (below) | skipping the cycles that touch nothing |
+| VPB | a vector fetch | vectored interrupts (batch 2) |
+| E | emulation mode | the bridge knows the mode; the map doesn't depend on it ([the memory map](#memory)) |
+| MLB | a read-modify-write's lock | reserved for two CPUs (the kickoff's 19) |
+| ABORTB | abort the instruction | batch 2 (interrupts) |
+
+**Emulation mode's rules shape the map.** In emulation mode the stack is page 1 of bank 0 and the direct page is in
+bank 0, whatever the data bank holds; an interrupt clears the program bank and pushes none, and RTI pulls none. So
+code in emulation mode that can be interrupted runs in bank 0, which is why OODOS 1.x's programs live there
+([the memory map](#oodos-1x-programs-bank-0)). Apple IIe mode's memory is in bank 0 too, for reasons of its own
+([below](#apple-iie-modes-memory)): there the bridge, not the bank byte, chooses the bank.
+
+### The bank-byte latch ###
+
+**Decided** (the OO-1's records; the timing, to check on the bench, in [clock-8mhz.md](clock-8mhz.md#the-65c816s-bus-timing)). The
+W65C816S puts its bank byte, A16-A23, on D0-D7 while PHI2 is low. A latch on the CPU card holds it, open while
+PHI2 is low and closed at its rise, and the north bridge takes A16-A23 from the latch with A0-A15 from the CPU. The
+backplane carries what the north bridge drives, never the CPU's own pins, so the cards see a plain 24-bit address
+as they did on the OO-1. Two timings follow from the multiplexing:
+
+- the bank byte is valid later than the low address, so the latch's output is the cycle's last address bit to
+  settle;
+- the CPU drives the bank byte a little way into PHI2's high phase, so the CPU card's read transceiver turns on one
+  master tick (14 ns) after PHI2 rises, never at the rise.
+
+### VDA and VPA: no waits on idle cycles ###
+
+**Decided.** The W65C816S says on two pins what each cycle is:
+
+| VDA | VPA | The cycle | On the bus |
 |---|---|---|---|
-| ÷7, 4 ticks high and 3 low | 8.18182 MHz (8,181,818 Hz, `HZ`) | 122.2 ns | **native mode**: 8 × the Apple's clock |
-| ÷56, every 65th cycle ÷64 | about 1.0205 MHz average | 978 ns (1,117 ns long cycle) | Apple II mode: 65 cycles per scan line, 17,030 per frame, exactly as the Apple |
+| 0 | 0 | internal: the address isn't valid | **nothing:** no /MEM, no module ID, no wait states |
+| 0 | 1 | a program address (an operand) | a memory read |
+| 1 | 0 | a data address | a memory or I/O cycle |
+| 1 | 1 | an opcode fetch | a memory read |
 
-Until the switch the oscillator was the 14.31818 MHz crystal itself, native mode its ÷2, 7.15909 MHz (139.7 ns), and
-Apple II mode its ÷14 with every 65th ÷16; the decisions below that name ÷2 are that design's, kept as the record
-where clock-8mhz.md hasn't replaced them. The emulator counts native mode as 7 OSC clocks in 4 cycles
-(`oo1_clock.h`, now [`machine/oo1_clock.h`](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/machine/oo1_clock.h), the hardware's record, held to `HZ` and the machine
-file's `clock` lines by `tools/check_clock.py`), the ROM and OODOS by `HZ` (backplane.inc), and a program reads the
-clock from function 80's `FT_INFO`.
+The north bridge inserts a wait state (the I/O's or the ROM's, [below](#the-read-budget-at-1023-mhz)) only on a
+cycle with VDA or VPA set, so an internal cycle always costs one CPU cycle and no more. Since it makes no bus cycle,
+no register is read by a cycle the CPU marks as internal; the 65C02 marks none, so on the OO-1 its dummy reads
+reached the bus. (Emulation mode's read-modify-write still writes twice, as the 65C02 does: that write is a real
+cycle.)
+Apple IIe mode gets the same behaviour, as the IIgs did; whether it matters to the Disk II's cycle-counted code is
+the kickoff's early check (its 4).
 
-- **Decided: the design targets ÷2.** At 140 ns per cycle the read budget is about 100 ns. Flash, RAM on the
-  backplane, logic analysers and long wires all work with no wait states. **On the new bus (B0, review round 1)**
-  that takes 55 ns flash and RAM ([the read budget](#wait-states-and-the-read-budget)).
-- **÷1 is a "future maybe".** Its 69.8 ns cycle is 0.2 ns, about 0.3%, under the datasheet's 70 ns minimum, which
-  parts typically manage but WDC doesn't guarantee. It also leaves only about 30 ns for each read (below), which RAM
-  on the backplane probably can't meet. Nothing in this design depends on it.
-- **8.18 MHz is the design (decided, the owner, 2026-11-27; built 2026-11-28).** Native mode is 8.1818 MHz
-  (14.31818 MHz × 4/7) from a 57.27 MHz master; Apple II mode stays cycle-exact. The design is in
-  [clock-8mhz.md](clock-8mhz.md); the emulator, the ROM and OODOS switched in the roadmap's phase 2, step 6.
+### The clock: 10.23 MHz ###
 
-**Proposed**
+**Decided.** One Si5351A on the CPU card, ordered NVM-programmed so that nothing writes it at power-on, makes the
+master and OSC from one PLL with integer dividers, so the two stay locked:
 
-- **The clock is on the CPU card (decided 2026-10-30).** The crystal and the divider sit beside the CPU and the
-  north bridge, which selects the speed: PHI2 never crosses the backplane to reach the CPU, and there is no
-  separate clock card. Module ID `0xF`, once the clock's, is the idle bus's since B6: PS0–PS3's pull-ups give it, so
-  no card is given it.
-- **A synchronous divider** on the CPU card, selected by the north bridge's mode register (and, if turbo is ever
-  added, a speed bit). Every speed comes from the same crystal, so switching is just changing the divider at a
-  cycle boundary while PHI2 is low. The divider never produces a short pulse, so it needs no clock multiplexer.
-- **Clock lines on the backplane.** The OSC line (B30) carries the 14.31818 MHz master at all times. In Apple mode
-  the Disk II card divides it by 7 to get its 2 MHz state-machine clock, locked to PHI2 as on the real Apple.
-- **Other cards keep their own clocks.** The video card's 25.175 MHz VGA pixel clock and the sound card's SID clock
-  are separate oscillators on those cards. Neither needs to be in step with the CPU.
+- **PLL A at 715.909 MHz** (25 MHz × (28 + 7/11), exact);
+- **output 0, ÷10: the master, 71.5909 MHz** (5 × 14.31818 MHz), to the north bridge's divider;
+- **output 1, ÷50: OSC, 14.31818 MHz,** on the backplane's OSC line, as on the OO-1.
 
-**Timing.** These are WDC's 5 V figures:
+The north bridge divides the master synchronously. Changing mode is a change of divider at a cycle boundary, with no
+short pulse and no clock multiplexer:
 
-| Parameter | Value |
-|---|---|
-| tADS (address valid after PHI2 falls) | 30 ns max |
-| tDSR (read data setup) | 10 ns min |
-| tMDS (write data valid after PHI2 rises) | 25 ns max |
-| tCYC (cycle time) | 70 ns min |
+| Divider of the 71.59 MHz master | PHI2 | Cycle | Used for |
+|---|---|---|---|
+| ÷7: 4 ticks high, 3 low | **10.2273 MHz** (10,227,272 Hz, `HZ`) | 97.8 ns: 55.9 ns high, 41.9 ns low | native mode, and OODOS 1.x's programs |
+| ÷70, every 65th cycle ÷80 | about 1.0205 MHz | 977.8 ns; the long cycle 1,117.5 ns | **Apple IIe mode:** 65 cycles a line, 17,030 a frame, as the IIe |
 
-From the address becoming valid to read data being needed is the cycle time minus 40 ns:
+- **The exact native rate** is 112,500,000 / 11 Hz, 10,227,272.7; `HZ` is its whole part, as the OO-1's 8,181,818
+  was. The ROM, OODOS and the emulator count time from `HZ` alone.
+- **Apple IIe mode's cycles** are the OO-1's and the IIe's to the nanosecond: 70 and 80 ticks of 71.59 MHz are 56
+  and 64 ticks of the OO-1's 57.27 MHz master.
+- **OSC stays 14.31818 MHz,** so the Disk II's ÷7 stays locked to Apple IIe mode's PHI2, and the north bridge's
+  timebase (batch 2) keeps counting OSC.
+- **Write strobes end one master tick (14 ns) early,** from the master clock, as on the OO-1, so the CPU's short
+  write hold after PHI2 falls is never raced.
+- **The shape:** the 4:3 split is the OO-1's. At 10.23 MHz its 41.9 ns low phase carries the address and the bank
+  byte, and its 55.9 ns high phase the data; both are inside the W65C816S's 5 V rating. The bank byte's setup
+  within the low phase is to check against the sheet and on the bench ([clock-8mhz.md](clock-8mhz.md#the-65c816s-bus-timing)).
+- **Other cards keep their own clocks,** as on the OO-1: the video card's dot clock, the sound card's crystal, the
+  UARTs'. None needs to be in step with the CPU.
 
-- **At ÷2: about 100 ns.** That covers the north bridge's window lookup and module decode, transceivers in both
-  directions, a backplane crossing, and 55–70 ns RAM or flash, with margin. *(On the new bus, with a card's decode
-  and a memory card's lane steering added, 55 ns parts: [the read budget](#wait-states-and-the-read-budget).)*
-- **At ÷1: about 30 ns.** Only a fast CPLD and 10 ns SRAM close to the CPU would fit.
+### The SNES domain, reserved ###
 
-**Decided: RAM lives on the backplane.**
+**Reserved (the kickoff's 15); its hardware decided 2026-12-02, as reserved.** The SNES's master clock is 21.477 MHz,
+exactly 3/2 of OSC. In the emulator's master tick (20 × OSC, 286.36 MHz) that is 13⅓ ticks: a patterned domain of
+13, 13 and 14 ticks. Its CPU takes 6, 8 or 12 of its master cycles for an access, so:
 
-**Slow cards** hold the CPU with RDY wait states. At ÷2 that's mainly the RP2350 cards and the serial card.
-**On the new bus (B0, decided 2026-11-14)** they ask for wait states by **/WAIT** instead, so that the CPU (through
-the north bridge) and a DMA grant both see them; RDY stays for the DMA controller's and the Console card's own use
-([wait states](#wait-states-and-the-read-budget)).
+| SNES CPU access | Master ticks | |
+|---|---|---|
+| 6 cycles (3.58 MHz) | 80 | exact |
+| 8 cycles (2.68 MHz) | 106⅔ on average | 106 or 107, by where it falls in the 13-13-14 pattern |
+| 12 cycles (1.79 MHz) | 160 | exact |
 
-**Real-time clock (decided 2026-10-26): a DS3231 on the CPU card,** with a CR2032 to keep time with the power off.
-OODOS's date stamps need it ([oodos.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#real-time-clock)). **Decided (2026-10-26): the north bridge owns
+The kickoff's figures check against ooe-6502's `timebase.h` (`MASTER_HZ` = 6,300,000,000 / 22): none is wrong. One
+precision: the 8-cycle speed isn't a domain of its own. The SNES's CPU changes speed access by access, by the
+address, so the emulator would count it in the SNES master domain (6, 8 or 12 of its cycles), not as a fixed CPU
+domain; 106⅔ is the average of those 8-cycle spans. The sound chip's own crystal (24.576 MHz) is a rational
+domain, as the kickoff says.
+
+**Decided, reserved: the hardware's SNES clock** comes from the same Si5351A: PLL B at 859.0909 MHz (25 MHz × (34 + 4/11),
+exact) and output 2 ÷40 give 21.47727 MHz. Nothing uses it until there is a SNES mode.
+
+### The machine file's clock lines ###
+
+**Decided** (the kickoff's 2), in ooe-6502's machine-file syntax (`clock <domain> ticks=N [long=L/P] | hz=N[/D]`,
+its `machine.h`). `oo-2.machine` (batch 6) states:
+
+```
+clock  master  hz=6300000000/22         # the emulator's master tick: 20 x OSC
+clock  osc     ticks=20                 # 14.31818 MHz: the north bridge's timebase counts it
+clock  cpu     ticks=28                 # native mode's PHI2: 10,227,272 Hz (7 OSC clocks in 5 cycles)
+clock  apple   ticks=280  long=320/65   # Apple IIe mode: 64 cycles of 280 and the 65th of 320, 18,240 ticks
+clock  disk2   ticks=140                # the Disk II's sequencer: OSC / 7
+```
+
+`cpu ticks=28` is already proven, by ooe-6502's `machines/clock-proof`. The other four lines are the OO-1 1.0 kit's
+own, unchanged: OSC, Apple IIe mode and the Disk II keep their rates.
+
+**Decided, reserved: the SNES lines.** The syntax already takes both forms: `clock snes ticks=13 long=14/3` (two
+cycles of 13 ticks and a third of 14) and `clock spc hz=24576000` (a crystal of its own). The loader knows only the
+domains master, cpu, osc, apple and disk2, though, and refuses another name, so the two lines stay comments in
+`oo-2.machine` until ooe-6502 adds the domains with a SNES mode:
+
+```
+# clock  snes  ticks=13  long=14/3      # reserved: the SNES's 21.477 MHz master, 13, 13 and 14 ticks
+# clock  spc   hz=24576000              # reserved: the SNES sound chip's own crystal
+```
+
+### The read budget at 10.23 MHz ###
+
+**Decided** (the kickoff's 2: 8 ns SRAM, a 5 ns decode and one I/O wait state), as estimated in
+[clock-8mhz.md](clock-8mhz.md#the-read-budget-at-1023-mhz), with the OO-1's assumed delays; each part's sheet and
+the bench are to check them.
+
+| Path | At 10.23 MHz | So |
+|---|---|---|
+| Memory over the backplane: the slowest access time that fits | about 14 ns | **8 ns SRAM** on the RAM card, behind a **5 ns decode**: no wait states, about 6 ns to spare |
+| A card's register read (its CPLD): time to spare | about −6 ns | **one I/O wait state,** which the north bridge inserts on every I/O cycle: about 92 ns to spare |
+| The ROM: the slowest access time that fits | about 39 ns | 55 ns flash with one wait state; the ROM runs only at boot ([the boot shadow](#the-boot-shadow)) |
+
+The OO-1's estimate gave the register read 3 ns and the ROM 47.8 ns, leaving out the bank byte's latch, which it
+counted for memory only. On the OO-2 the I/O and the ROM are in the top megabyte, found by the bank byte too, so
+both lose its 9 ns; the wait states it decided cover them still.
+
+- **The video card's aperture** answers from its cache with no wait states and pulls /WAIT on a miss
+  ([clock-8mhz.md](clock-8mhz.md#the-video-card-the-aperture-cache-and-wait); the card is batch 4's).
+- **Slow cards** (the RP2350 cards, the serial card) ask for more by **/WAIT**, as on the OO-1. The bus, /WAIT's
+  timing and whether the bridge keeps per-module wait registers are batch 2's.
+
+**Real-time clock (decided 2026-10-26, carried over unchanged; batch 2's north bridge): a DS3231 on the CPU card,**
+with a CR2032 to keep time with the power off. OODOS's date stamps need it ([oodos.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#real-time-clock)). **Decided (2026-10-26): the north bridge owns
 it.** The bridge talks I²C to it and keeps the time in its own registers (RTCCTL and SEC–YEAR, below), so software
 never drives I²C; the DS3231's SQW, at 1 Hz, tells the bridge when to read the time again and can interrupt as the
 north bridge's ID `0xD`.
@@ -129,83 +260,268 @@ north bridge's ID `0xD`.
 
 ## Memory ##
 
-### Physical memory: 1 MB in 16 banks ###
+<a id="future-a-65c816-and-16-mb"></a>
 
-The north bridge turns every CPU access into a 20-bit physical address (A0–A19), so the 1 MB is 16 banks of 64 KB.
+**OO-2 (decided 2026-12-02, the kickoff's 3 and 14):** 16 MB of RAM in one flat 24-bit map, the top megabyte set
+aside for ROM, I/O and the aperture, the RAM under it reached by DMA only, and the vectors in bank 0 from ROM
+shadowed into RAM at boot. **OO-2 (decided 2026-12-02, the owner's dispositions on batch 1,
+[the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)):** the top megabyte's layout, the banked ROM, bank 0's
+system area, the boot shadow's form, and where Apple IIe mode and OODOS 1.x's programs sit. The registers and
+lines these need are batch 2's, and each place says so.
 
-**Proposed physical layout**
+This replaces the OO-1's 1 MB in 16 banks, its four 16 KB windows and the note "Future: a 65C816 and 16 MB", which
+this map makes the design. What went is listed [at the end](#what-the-oo-2-drops-the-windows).
 
-| Bank | Physical | Native mode | Apple II mode |
-|---|---|---|---|
-| 0 | `$00000–$0FFFF` | main memory | IIe main 64 KB |
-| 1 | `$10000–$1FFFF` | user memory | IIe auxiliary 64 KB |
-| 2 | `$20000–$2FFFF` | user memory | language card RAM, main |
-| 3 | `$30000–$3FFFF` | user memory | language card RAM, auxiliary |
-| 4 | `$40000–$4FFFF` | user memory | the main language card's second `$D000` bank (at `$4D000`) |
-| 5 | `$50000–$5FFFF` | user memory | the auxiliary language card's second `$D000` bank (at `$5D000`) |
-| 6–7 | `$60000–$7FFFF` | user memory, RAM disk | unused |
-| 8–B | `$80000–$BFFFF` | video memory (snooped by the video card) | unused |
-| C–D | `$C0000–$DFFFF` | user memory, RAM disk | unused |
-| E | `$E0000–$EFFFF` | user memory; the Apple IIe ROM image once Apple mode starts | IIe ROM (`$C100–$FFFF`), write-protected |
-| F | `$F0000–$FFFFF` | BIOS, Monitor, BASIC, DOS, write-protected | unused |
+<a id="physical-memory-1-mb-in-16-banks"></a>
 
-**Proposed (2026-11-10): video card revision 2** ([below](#video-card-revision-2), [video-rev2.md](video-rev2.md))
-gives the card memory of its own, so banks 8–B stop being video memory:
+### Physical memory: 16 MB ###
 
-| Bank | Physical | Native mode | Apple II mode |
-|---|---|---|---|
-| 8 | `$80000–$8FFFF` | the video card's aperture: four 16 KB slots onto card memory. No RAM is fitted here; the north bridge decodes the bank to the video card | unused (the card ignores it) |
-| 9–B | `$90000–$BFFFF` | user memory | unused |
+**Decided.** Addresses are 24 bits, A0-A23, as on the OO-1's new bus. In native mode **the CPU's address is the
+physical address:** the bank byte gives A16-A23 and the north bridge doesn't translate it. Only Apple IIe mode (and
+a SNES mode, later) maps the CPU's addresses through rules of its own ([below](#apple-iie-modes-memory)).
 
-So the machine has 960 KB of RAM and the 64 KB aperture. With a revision 1 card the table above stands, but BIOS
-0.13 and OODOS drive revision 2 alone. The emulator keeps RAM C's line over bank 8 and maps the aperture over it,
-so those 64 KB of RAM can't be reached while a revision 2 card is fitted ([Emulator](#emulator), step 10).
+The machine has **16 MB of RAM** (`RAM_SIZE`), on the RAM card, chosen by its address. It is the standard the OO-2
+is built and tested with; a machine with less is possible, and nothing here is designed around one.
 
-**Proposed (B0, 2026-11-14): on the new bus** the map is 24 bits, the flash at `$F00000`, and the aperture moves to
-`$E00000`, so bank 8 is RAM again once software turns the old place off
-([the physical map on the new bus](#the-physical-map-on-the-new-bus)).
+```
+  $000000 +------------------------------+
+          | bank 0: the vectors, direct  |  RAM: the CPU's own, 15 MB
+          | page and stack (below)       |
+  $010000 +------------------------------+
+          | banks $01-$EF                |
+          |                              |
+  $F00000 +==============================+  TOPMB: the top megabyte, set aside
+          | the video aperture   512 KB  |  VIDEO_APERTURE
+  $F80000 | I/O                   64 KB  |  IO_BASE: 16 module IDs, 4 KB each
+  $F90000 | reserved             192 KB  |  TOPMB_FREE: nothing answers
+  $FC0000 | ROM slots 0-2   3 x 64 KB    |  ROM_SLOT0-ROM_SLOT2: any flash page each
+  $FF0000 | ROM, fixed: page 0    64 KB  |  ROM_FIXED: the BIOS core
+  $FFFFFF +------------------------------+
+            (under the top megabyte: 1 MB of the RAM card, reached by DMA only)
+```
 
-### Native mode: four windows of 16 KB ###
+| Physical | Size | Aligned on | The CPU's cycles go to | Equates |
+|---|---|---|---|---|
+| `$000000-$00FFFF` | 64 KB | | RAM: bank 0 ([below](#bank-0)) | |
+| `$010000-$EFFFFF` | 14.94 MB | | RAM | |
+| `$F00000-$F7FFFF` | 512 KB | 512 KB | the video card's aperture | `VIDEO_APERTURE`, `VIDEO_APERTURE_SIZE` |
+| `$F80000-$F8FFFF` | 64 KB | 64 KB | I/O: the cards' registers, by module ID | `IO_BASE`, `IO_SIZE` |
+| `$F90000-$FBFFFF` | 192 KB | 64 KB | nothing: a read gives `$FF`, a write is lost | `TOPMB_FREE`, `TOPMB_FREE_SIZE` |
+| `$FC0000-$FEFFFF` | 192 KB | 64 KB | the ROM's three slots, each any 64 KB page of the flash | `ROM_BASE`, `ROM_SLOT0`-`ROM_SLOT2`, `ROM_SLOT_SIZE` |
+| `$FF0000-$FFFFFF` | 64 KB | 64 KB | the ROM's fixed page: flash page 0 | `ROM_FIXED` |
 
-**Decided.** The CPU's 64 KB is four windows of 16 KB. Each window has a **6-bit register** naming any of the 64
-16 KB blocks in the 1 MB:
+The CPU's RAM ends at `TOPMB` (`$F00000`), whose size is `TOPMB_SIZE`; the RAM card holds `RAM_SIZE` bytes.
 
-- the register's top 4 bits become A16–A19;
-- its bottom 2 bits replace A14–A15;
-- A0–A13 pass straight through.
+### The top megabyte ###
 
-Four bits is the minimum for choosing a bank. The extra two let any 16 KB of the 1 MB appear in any window, so a
-program can look at the first 16 KB of the screen without giving up its zero page and stack.
+**Decided** (the kickoff's 14 and 13b): `$F00000-$FFFFFF` holds the ROM, the I/O and the video card's 512 KB
+aperture, and nothing of the RAM card is seen there by the CPU. **Decided (the owner, 2026-12-02):** the layout above.
+Why each piece is where it is:
 
-**Decided**
+- **The aperture first, on a 512 KB boundary.** It is half the megabyte, so it decodes on A19-A23 alone
+  (`%11110`), and an address's low 19 bits are its offset into the aperture. What the aperture shows of the card's
+  8 MB, its base register and the surface contract are the video card's (batch 4).
+- **The ROM last, a 256 KB region on a 256 KB boundary** (`ROM_BASE`, `ROM_SIZE`), where the OO-1's flash was,
+  and decoded on A18-A23 (all ones). The vectors are in bank 0, not here, so nothing ties the ROM to the top; there
+  it stays out of the way of anything that grows below it. A 512 KB aperture beside a 512 KB ROM would fill the
+  megabyte with no room for I/O, so the region is 256 KB, and the flash behind it is larger and paged
+  ([below](#the-banked-rom)). The ROM runs only at boot and in the modes that call it, so its wait state costs little.
+- **64 KB of I/O, 4 KB for each of the 16 module IDs.** The OO-1 gave a card 128 bytes, at `$C000 + ID × $80` in
+  bank 0. The device protocol's command area and event queue (batch 3) may want more, and 4 KB a card leaves room
+  without deciding it. With the data bank register at `$F8`, code reaches every card's registers by 16-bit
+  addresses, `$n000` and up for module *n*. Where each card's registers and its ID byte sit inside its 4 KB is the
+  module decode's (batch 2) and the device protocol's (batch 3); until then the cards' equates in backplane.inc are
+  the OO-1's.
+- **192 KB reserved,** in which nothing answers: room for a later card's memory.
+  The OO-1's ROM B, the game cartridge at `$F80000`, is dropped (the owner, 2026-12-02): it isn't among the
+  kickoff's cards (decision 7). A SNES or other cartridge card, later, takes this range.
 
-- **Reset state:**
+<a id="what-the-rom-holds"></a>
 
-  | Window | CPU range | Maps | Physical |
-  |---|---|---|---|
-  | W0 | `$0000–$3FFF` | RAM block 0 | `$00000` |
-  | W1 | `$4000–$7FFF` | RAM block 1 | `$04000` |
-  | W2 | `$8000–$BFFF` | RAM block 2 | `$08000` |
-  | W3 | `$C000–$FFFF` | ROM A block 31, read-only: the top 16 KB of the flash | `$F7C000`, by its address (module ID 4 on the first design's bus) |
+#### The banked ROM ####
 
-  The machine wakes up looking like an ordinary 64 KB computer with the BIOS at the top. When /BOOTSEL is held at
-  reset, W3 starts at RAM block 63 (`$FC000`, the top of bank F) instead. See [Boot](#boot).
-- **Vectors.** While VPB is low (the CPU reading an interrupt or reset vector), the north bridge maps
-  `$C000–$FFFF` through the VEC register instead of W3. VEC resets to the same value as W3, so vectors come from
-  the flash until the BIOS moves them to RAM, and an OS can point VEC at its own block. The first instructions of
-  each handler must still be in a fixed place: either in W3 with W3 left alone, or in a small common area the
-  handler switches through. On revision 3 that common area is the bridge's: the common hole maps `$F800–$FFFF` to
-  one RAM block's top 2 KB whatever W3 holds, ahead of VEC ([below](#the-common-hole)); it is off at every reset.
-- **ROM space.** A window can map flash instead of RAM: blocks 0–31 of ROM A (512 KB) or of ROM B, the game
-  cartridge. *(The first design gave them module IDs 4 and 5; on the new bus they answer by their address and have
-  no ID: [the new bus](#the-new-bus-memory-by-address-dma-by-module-id-one-backplane), B6.)* A cartridge appears in
-  the CPU's view without being copied.
-- **Write protection.** Each window has a read-only bit; writes through it are ignored. It guards against stray
-  writes, not deliberate ones: software can clear the bit, or reach the same block through another window.
-- **I/O.** The north bridge decodes a fixed I/O area at `$C000–$C7FF` ahead of the windows, so it appears whatever
-  the windows hold. It's the same place as the Apple's I/O, so there's one I/O hole in both modes.
+**Decided (the owner, 2026-12-02).** The OO-1's ROM A held about 272 KB, and the OO-2's native BIOS is larger than
+the OO-1's 16 KB, so 256 KB of fixed ROM wouldn't hold it all. But each of the large pieces is used in one mode
+only: the Apple IIe ROM images and their character sets when Apple IIe mode starts (copied into bank `$0E`), the
+diagnostics in diagnostics mode, and the boot splash's samples at boot. So the ROM is paged, and nothing is cut.
+
+- **The flash** on the CPU card is **2 MB** (`FLASH_SIZE`): **32 pages of 64 KB** (`FLASH_PAGE_SIZE`).
+- **The fixed page:** `$FF0000-$FFFFFF` (`ROM_FIXED`) is always flash page 0, the BIOS's core: the vectors the boot
+  shadow shows in bank 0 ([below](#the-boot-shadow)), the jump table, the interrupts' entry while the ROM runs, and
+  the routine that switches pages.
+- **Three slots:** `$FC0000-$FEFFFF` is three 64 KB slots, `ROM_SLOT0`, `ROM_SLOT1` and `ROM_SLOT2` (`ROM_SLOT_SIZE`
+  each), and each
+  shows whichever flash page its own page register names. The three page registers are **batch 2's**, in the north
+  bridge.
+- **DMA reads any flash page directly,** by its page, without a slot: loading the IIe images into bank `$0E`, or the
+  splash's samples into the sound card, takes no slot and no CPU time. How a DMA cycle names a page is batch 2's
+  (DMA).
+- **The rules:**
+  - code running in a slot never switches its own slot out: a call from one page to another goes through the fixed
+    page;
+  - an interrupt handler never lives in a slot: after the boot, handlers run from bank 0's RAM;
+  - the flash update and the emulator's flash model learn pages.
+
+How the content is laid out page by page is not decided here: it is batch 2's (the boot) or the ROM work's.
+
+### The RAM under the top megabyte ###
+
+**Decided** (the kickoff's 14): the RAM card's top megabyte, `$F00000-$FFFFFF`, is reached by DMA only. The CPU's
+cycles to those addresses go to the aperture, the I/O and the ROM, so the CPU has 15 MB of RAM directly and DMA all
+16. A DMA transfer may name that RAM as its source or destination: it suits buffers, a RAM disk's tail, or a copy
+kept out of the CPU's way.
+
+**For batch 2 (the bus and DMA):** how a DMA cycle tells the RAM card that a top-megabyte address is its, and the
+aperture and the ROM that it isn't theirs. The bus carries over as it is (the kickoff's 5), so it is either an
+existing line's use in a memory cycle, or one of the reserved pins. **Decided (the owner, 2026-12-02):** a bit in the
+DMA channel's registers sends its top-megabyte addresses to the RAM. **Proposed, for batch 2:** the line that
+carries it.
+
+### Bank 0 ###
+
+**Decided** (the kickoff's 14): the 65C816 takes its vectors from bank 0, both modes' direct page and the
+emulation-mode stack are in bank 0, and so is a native-mode stack. **In native mode bank 0 is all RAM:** the I/O
+is in the top megabyte, so the OO-1's I/O hole at `$C000-$C7FF` is gone from native mode, and `$00C000` is RAM like
+any other address.
+
+**Decided (the owner, 2026-12-02): bank 0's top 2 KB, `$00F800-$00FFFF` (`BANK0_SYS`), are the system's.**
+
+| Address | Size | What |
+|---|---|---|
+| `$000000-$0000FF` | 256 bytes | emulation mode's direct page: a 1.x program's zero page. Native code puts its direct page anywhere in bank 0 |
+| `$000100-$0001FF` | 256 bytes | emulation mode's stack |
+| `$000200-$00F7FF` | 61.5 KB | free RAM: a 1.x program's memory ([below](#oodos-1x-programs-bank-0)) |
+| `$00F800-$00FFDF` | 2 KB less 32 bytes | the system's: the native stack and direct page while a 1.x program runs, and the interrupts' entry code |
+| `$00FFE0-$00FFEF` | 16 bytes | native mode's vectors: COP, BRK, ABORT, NMI and IRQ |
+| `$00FFF0-$00FFFF` | 16 bytes | emulation mode's vectors: COP, ABORT, NMI, RESET and IRQ (with BRK) |
+
+**Why there.** OODOS 1.0 already tells its programs that `$F800-$FFFF` is common memory, OODOS's, which a program
+never writes, so a 1.x program in bank 0 leaves it alone without being told anything new. The vectors must be
+there anyway, and the 2 KB beside them hold what OODOS 2.x needs in bank 0 while a 1.x program owns the rest: its
+own stack and direct page, and the first instructions of each handler. The kickoff keeps the north bridge's common
+hole "in kind" (its 8); whether it survives a flat map as hardware, mapping this area, is **batch 2's** (the north
+bridge), not decided here.
+
+### The boot shadow ###
+
+**Decided** (the kickoff's 14): the vectors come from ROM shadowed into RAM at boot, as the OO-1's did. At power-on
+bank 0's RAM holds nothing, and the 65C816 fetches its reset vector from `$00FFFC`.
+
+**Decided (the owner, 2026-12-02): at every reset the north bridge's boot shadow is on.** While it is on, the CPU's
+reads of bank 0 come from the ROM's fixed page (`ROM_FIXED`, flash page 0), and its writes go to bank 0's RAM. So the reset vector
+and the first instructions are the ROM's, and the ROM:
+
+1. jumps to its own address in the top megabyte (a long jump), and runs from the ROM;
+2. copies what bank 0 needs (the vectors, the system area's code) into bank 0's RAM: the reads by their ROM
+   addresses, the writes by their bank 0 addresses;
+3. turns the shadow off. From then on every vector comes from RAM.
+
+The CPU never runs from bank 0 with the shadow on for longer than the jump. With /BOOTSEL held at reset (the bus spy
+has loaded RAM, as on the OO-1), the shadow starts off and the CPU starts from the RAM's own vectors.
+
+This is the OO-1's way (the BIOS copies itself into RAM, and the window it runs in turns to RAM) without the windows.
+The register that turns the shadow off, and the rest of the boot, are **batch 2's** (the north bridge, the boot).
+
+### Apple IIe mode's memory ###
+
+**Decided** (the kickoff's 4): the IIe's 64 KB, and 128 KB with auxiliary memory, mapped as the IIe's, and its
+`$C000` I/O page. **Decided (the owner, 2026-12-02): in the same banks as on the OO-1,** with A20-A23 0:
+
+| Bank | Physical | Apple IIe mode |
+|---|---|---|
+| `$00` | `$000000-$00FFFF` | main memory |
+| `$01` | `$010000-$01FFFF` | auxiliary memory |
+| `$02` | `$020000-$02FFFF` | the main language card's RAM (`$D000-$FFFF`) |
+| `$03` | `$030000-$03FFFF` | the auxiliary language card's RAM |
+| `$04` | `$040000-$04FFFF` | the main language card's second `$D000` bank, at `$04D000` |
+| `$05` | `$050000-$05FFFF` | the auxiliary language card's second `$D000` bank, at `$05D000` |
+| `$0E` | `$0EC000-$0EFFFF` (`APPLE_ROM`) | the IIe ROM image, `$C100-$FFFF` of it used, write-protected |
+
+- **A0-A15 pass straight through,** and the north bridge drives A16-A23 from the IIe's switches (RAMRD, RAMWRT,
+  ALTZP, 80STORE, the language card), as the OO-1's drove A16-A19 ([Apple II mode](#apple-ii-mode)). The CPU's
+  own bank byte is ignored: IIe software never uses a long address, and a stray one stays inside the IIe's memory.
+- **The `$C000` I/O page:** CPU addresses `$C000-$C0FF` are the IIe's soft switches, keyboard, speaker and game
+  port, answered by the card whose module ID the bridge puts out (the USB card's, the Disk II's, the bridge's own
+  switches); `$C100-$CFFF` are the slot ROMs, from the image in bank `$0E` or the Disk II's ROM at `$C600`. All as
+  on the OO-1. In native mode none of this exists: `$00C000` is RAM.
+- **Why these banks.** The IIgs ran IIe software in its banks `$00` and `$01` as well; the video card's Apple II
+  snoop watches banks 0 and 1 as now; and the emulator's IIe mapping carries over unchanged. The cost: entering
+  Apple IIe mode overwrites native bank 0. As on the OO-1, the mode is entered by a /RESET and left only by a hard
+  reset, so nothing native would survive anyway.
+- **Apple IIe mode as a whole** (its switches, the Disk II, the video modes) is batch 5's.
+
+### OODOS 1.x programs: bank 0 ###
+
+**Decided** (the kickoff's 12): OODOS 2.x runs 1.x's `.COM` programs in emulation mode, in a 64 KB bank.
+**Decided (the owner, 2026-12-02): that bank is bank 0.** Emulation mode keeps the stack and direct page in bank 0, and an
+interrupt in emulation mode sets the program bank to 0 and RTI never restores it ([the CPU](#the-cpu-the-w65c816s)).
+So a 1.x program that takes interrupts runs in bank 0 itself, with OODOS 2.x's native code in other banks and its
+entry in bank 0's system area, which 1.x programs already leave alone.
+
+- **One 1.x program at a time,** then. Several at once, each in a bank of its own, would need the north bridge to
+  relocate bank 0 for each (as Apple IIe mode's switches already move a cycle's upper bits), with the vectors and
+  the system area kept in the true bank 0. **Not in the first OO-2** (the owner, 2026-12-02); later, batch 2's and
+  OODOS's phase E1.
+- **A 1.x program that polls the VIA's timer 1** reads it at its OO-1 address in bank 0, which on the OO-2 is RAM.
+  Whether OODOS 2.x offers such programs a view of the OO-1's I/O at `$00C000-$00C7FF`, through the bridge, is left
+  to OODOS's phase E1 with batch 2 (the owner, 2026-12-02).
+
+### The SNES mode's map, reserved ###
+
+**Reserved** (the kickoff's 15): nothing is designed. A SNES program addresses the 24-bit space as the console's
+own map, not the OO-2's, so a SNES mode would be a translation in the north bridge, as Apple IIe mode is. It would
+need:
+
+- **the cartridge's ROM image,** loaded into RAM from the user's file, mapped in either of the two common ways:
+  32 KB of ROM in the upper half of each bank (the "LoROM" style), or whole 64 KB banks in the upper banks with
+  their upper halves mirrored into the lower banks (the "HiROM" style), each with its mirror in banks `$80` and up;
+- **the console's 128 KB of work RAM** in banks `$7E-$7F`, with its first 8 KB mirrored into the low banks;
+- **the cartridge's battery-backed RAM,** where each style puts it;
+- **the console's I/O** in the low banks, at `$2100-$21FF` (the picture chip and the sound ports) and
+  `$4200-$43FF` (the CPU's own registers and its DMA), sent to the video card's SNES mode, the sound card's and a
+  DMA model;
+- **the CPU's speed chosen by the address** (the fast and slow ROM regions and the I/O's slowest), in the SNES
+  clock domain ([above](#the-snes-domain-reserved));
+- **the whole 16 MB of the CPU's view, the top megabyte included:** the SNES map has no top-megabyte hole, so the
+  OO-2's ROM, I/O and aperture are out of the CPU's sight while it runs, and a way back (a reset, an NMI the bridge
+  takes, a register) is batch 2's to leave room for;
+- **RAM for it all:** the ROM image (up to 4 MB in the two plain styles, and 6 MB in the largest cartridges, which
+  extend the second), the work RAM and the battery RAM, well inside the 15 MB.
+
+**Reserved now:** a mode in the north bridge's mode register (batch 2), the SNES clock domain (above) and this list.
+
+### What the OO-2 drops: the windows ###
+
+**Deleted (OO-2, decided 2026-12-02, the plan's question 2).** A 65C816 reaches all 16 MB by its own 24-bit
+addresses, so the OO-2 has no banking windows. These are gone, with their equates in backplane.inc; the history and
+oo-1 v1.0.1 keep them:
+
+- the four 16 KB windows, WIN0-WIN3, and their format's ROM, RO and BLOCK fields;
+- VEC, the mapping of `$C000-$FFFF` for a vector fetch;
+- the new bus's A20-A23 for the windows and VEC (WIN0H-WIN3H, VECH), and MAP with its AP8, the aperture's old
+  place in bank 8;
+- the window shadow on an IRQ's or a BRK's vector fetch (north bridge revision 4: SHCTL, SHBLK, SHW0, SHW1H,
+  SHEXIT), which existed for the 6502's windows (the kickoff's 8);
+- the note "Future: a 65C816 and 16 MB", which this map makes the design: the bank byte latched on the CPU card,
+  the wider bus (already built), a region set aside for ROM and I/O, and no window registers to widen.
+
+What the windows also gave, and where it goes:
+
+- **The ROM in the CPU's view** is at `ROM_BASE`, by its address: the fixed page and three slots.
+- **Read-only RAM** (a window's RO bit): the Apple IIe ROM image stays write-protected in Apple IIe mode; any other
+  write protection is batch 2's (the north bridge).
+- **The I/O hole in every mapping** becomes the I/O region in the top megabyte, reached by long addresses or by the
+  data bank.
+- **The common hole** (north bridge revision 3's `$F800-$FFFF` whatever W3 held): the kickoff keeps it in kind (its
+  8); whether it survives a flat map, and in what form, is batch 2's. Bank 0's system area ([above](#bank-0)) is
+  where it would act.
 
 ### North bridge registers ###
+
+> **OO-2 (batch 1, 2026-12-02):** the windows' registers below are deleted ([what the OO-2
+> drops](#what-the-oo-2-drops-the-windows)), and the I/O area moves from `$C000-$C7FF` to the top megabyte's
+> `IO_BASE` ([the memory map](#the-top-megabyte)). The rest of this section is the OO-1's until batch 2 (the north
+> bridge, module decode) rewrites it.
 
 **Decided.** In native mode each module ID owns 128 bytes of the I/O area, at `$C000 + ID × $80`; the 16 IDs
 fill `$C000–$C7FF` exactly. A card matches its module ID on PS0–PS3 and decodes only A0–A6. Memory-only modules
@@ -216,24 +532,11 @@ The north bridge isn't a card, so it takes the spare ID `0xD`: its registers are
 CPU accesses them, the north bridge puts `0xD` on PS0–PS3, so no card answers. In Apple mode the area belongs to
 the IIe (`$C680` is slot 6's ROM), and the north bridge registers are hidden until a hard reset.
 
-**Window format.** WIN0–WIN3 and VEC share one layout:
-
-| Bit | Name | Meaning |
-|---|---|---|
-| 7 | ROM | 1 = flash. Blocks 0–31 are ROM A; 32–63 are ROM B (the cartridge) |
-| 6 | RO | 1 = writes through this window are ignored |
-| 5–0 | BLOCK | which 16 KB block: A14–A19, or the offset into the flash |
-
-**Proposed (B0): on the new bus** the north bridge adds WIN0H–WIN3H and VECH (A20–A23 for a window's block) and MAP
-(AP8, the aperture's old place in bank 8) at `$20–$25`
-([the video aperture moved out of RAM](#the-video-aperture-moved-out-of-ram)).
-
 **Register map** (offset from `$C680`):
 
 | Offset | Name | Access | Purpose | Reset value |
 |---|---|---|---|---|
-| `$00`–`$03` | WIN0–WIN3 | read/write | the four windows | `$00`, `$01`, `$02`, `$DF` (ROM, RO, block 31) |
-| `$04` | VEC | read/write | the mapping of `$C000–$FFFF` while VPB is low | `$DF` |
+| `$00`–`$04` | | | deleted for the OO-2: the four windows and VEC | |
 | `$05` | MODE | write | bit 0 APPLE: writing 1 enters Apple II mode (Apple map, clock ÷14, pulse /RESET); only a hard reset clears it. Bit 1 TURBO: reserved for ÷1 | `$00` |
 | `$06` | STATUS | read | bit 0: booted from RAM (/BOOTSEL); bit 1: the last reset was power-on; bits 4–7: north bridge revision | |
 | `$07` | RTCCTL | read/write | the real-time clock ([below](#real-time-clock)). Bit 7 TICK: a second passed or an alarm fired; write 1 to clear. Bit 6 TIE: TICK interrupts (bit 5 of IRQH, ID `0xD`); on revision 3 it reads 0 and a write is ignored, the 1 Hz interrupt dropped ([the timebase](#the-timebase)). Bit 5 ALARM: the DS3231 flagged an alarm. Bit 2 LOST: the DS3231's oscillator stopped (OSF), so the time is invalid until set. Bit 1 SET: write 1 to send SEC–YEAR to the DS3231; a strobe, it reads 0, and BUSY shows the send pending. Bit 0 BUSY: the bridge is talking to the DS3231. Don't read-modify-write it: a TICK read as 1 and written back clears it | TICK, TIE and SET 0; LOST and ALARM follow the DS3231's status |
@@ -245,16 +548,20 @@ the IIe (`$C680` is slot 6's ROM), and the north bridge registers are hidden unt
 | `$18` | RTCDATA | read/write | that DS3231 register (the alarms, control, status, aging, temperature), read or written through the bridge; wait for BUSY clear. A write to the control register (`$0E`) has INTCN, RS2 and RS1 cleared: SQW is the bridge's | |
 | `$19`–`$1B` | RNGST, RNGCNT, RNGDATA | | revision 3: the random source ([below](#the-random-sources-registers)) | |
 | `$1C`–`$1D` | MSSL, MSSH | read | revision 3: milliseconds into the DS3231's second, from SEC's latch ([the timebase](#the-timebase)) | |
-| `$20`–`$25` | WIN0H–WIN3H, VECH, MAP | read/write | revision 2: A20–A23 and AP8 ([above](#the-video-aperture-moved-out-of-ram)) | `$00`, MAP `$01` |
+| `$20`–`$25` | | | deleted for the OO-2: the windows' A20–A23 and AP8 | |
 | `$26` | HOLE | read/write | revision 3: the common hole, EN RO BLOCK ([below](#the-common-hole)) | `$00` |
 | `$28`–`$2E` | TBCTL, MS0–MS3, TBSUBL/H | | revision 3: the tick and the millisecond counter ([the timebase](#the-timebase)) | MSF, OVR, MSIE 0 |
 | `$2F`–`$31` | MIRCTL, TBDIVL/H | read/write | revision 4: the millisecond mirror on DMA channel 7 and the tick hook's divider ([below](#the-north-bridge-revision-4)) | `$00`; TBDIV `$0001` |
-| `$32`–`$36` | SHCTL, SHBLK, SHW0, SHW1H, SHEXIT | | revision 4: the window shadow, on an IRQ's or BRK's vector fetch ([below](#the-window-shadow)) | `$00` |
+| `$32`–`$36` | | | deleted for the OO-2: the window shadow | |
 | `$7F` | ID | read | north bridge type and revision: `$D4` (revision 4, the only one the ROM, OODOS and the emulator know; `$D1`-`$D3` were the earlier ones) | |
 
-With /BOOTSEL held at reset, WIN3 and VEC start at `$3F` (RAM block 63) instead of `$DF`.
+With /BOOTSEL held at reset, the boot shadow starts off ([the boot shadow](#the-boot-shadow)).
 
 ### Apple II mode ###
+
+> **OO-2 (batch 1, 2026-12-02):** where Apple IIe mode's memory sits, and its `$C000` page, are
+> [the memory map's](#apple-iie-modes-memory): the same banks, with the bridge driving A16-A23 (A20-A23 0). The
+> rest of this section is the OO-1's until batch 5 (Apple IIe mode) rewrites it.
 
 In Apple mode A0–A15 pass straight through and the north bridge supplies only A16–A19, following the IIe's own
 rules. This is the IIe's design: auxiliary memory is the same addresses in bank 1.
@@ -963,6 +1270,11 @@ says whether this spec differs from the plan.
 
 ### The north bridge, revision 4 ###
 
+> **OO-2 (batch 1, 2026-12-02):** the window shadow is deleted with the windows ([what the OO-2
+> drops](#what-the-oo-2-drops-the-windows)): its registers, its section and its equates are gone. The mentions of it
+> left below (the resets, the logic, the emulator, the measurements) are the OO-1's record, until batch 2 (the north
+> bridge) rewrites this section.
+
 Status: **built in the emulator** (OODOS 0.20, the ROM BIOS 0.23, OOLIB interface 20, north bridge `$D4`,
 2026-11-27: feat/nb-rev4's units R1-R10, stages 1 and 2 of the plan); the hardware is proposed. Revision 4 replaces
 revision 3: the ROM, OODOS and the emulator know `$D4` only, and revision 3's support is gone (no version gate:
@@ -989,15 +1301,10 @@ that interrupts only when the tick hook is due), then the bridge switches the wi
 |---|---|---|---|---|
 | `$2F` | MIRCTL | r/w | 7 MIRE: each tick asks DMA channel 7 to write MS0-MS3 (the mirror); 6 MLATE: a tick came while the last request still waited, write 1 to clear; 5-0 read 0 | `$00` |
 | `$30`/`$31` | TBDIVL/TBDIVH | r/w | the tick hook divider's period n: MSF at every n-th tick, never at n = 0. The TBDIVL write is held; the TBDIVH write loads n and restarts the count. Both read back the period. OVR as before | `$0001` (revision 3's MSF at every tick) |
-| `$32` | SHCTL | r/w | 7 SHE: an IRQ or BRK vector fetch saves the windows and switches W0; 4 BRK (read-only): B in the P the last such entry pushed; the rest read 0 | `$00` |
-| `$33` | SHBLK | r/w | the W0 the fetch puts in place (OODOS: SYS_BLOCK, `$1F`) | `$00` |
-| `$34` | SHW0 | r/w | W0 as the fetch found it | `$00` |
-| `$35` | SHW1H | r/w | WIN1H as the fetch found it (bits 3-0) | `$00` |
-| `$36` | SHEXIT | write | any value: W0 from SHW0, WIN1H from SHW1H; reads `$FF` | — |
 | `$7F` | ID | read | `$D4`; STATUS's bits 7-4 read 4 | |
 
-The equates (`backplane.inc`): `NB_ID_V4`, `NB_MIRCTL`, `NB_TBDIVL`, `NB_TBDIVH`, `NB_SHCTL`, `NB_SHBLK`, `NB_SHW0`,
-`NB_SHW1H`, `NB_SHEXIT`, `NB_MIR_MIRE`, `NB_MIR_MLATE`, `NB_SH_SHE`, `NB_SH_BRK`; and for channel 7, `DMA_MIRROR`
+The equates (`backplane.inc`): `NB_ID_V4`, `NB_MIRCTL`, `NB_TBDIVL`, `NB_TBDIVH`, `NB_MIR_MIRE`, `NB_MIR_MLATE`; and
+for channel 7, `DMA_MIRROR`
 (`$42`: block, to memory, AUTO) and `DMA_MOD_NB` (`$0D`).
 
 #### The millisecond mirror ####
@@ -1024,20 +1331,6 @@ A 16-bit down-counter on the tick: at 0 it reloads n and sets MSF (OVR too if MS
 loads the count with n. Under OODOS n is the tick hook's period while no layout-2 area is open, so each MSF is the
 hook due; 1 while a layout-2 area is open (its 1 kHz software tick for the joysticks and paddles, which counts the
 hook down itself: the spec's question 1); and 0 with neither, when the bridge doesn't interrupt at all.
-
-#### The window shadow ####
-
-- **The fetch.** With SHE set and Apple II mode off, the CPU's read of `$FFFE` with VPB low (an IRQ's or a BRK's
-  vector) saves W0 in SHW0 and WIN1H in SHW1H, puts SHBLK in W0 and 0 in WIN1H, and catches B of the pushed P (the
-  CPU's last write before the vector fetch; a bus master's cycles never count) in SHCTL's BRK. The vector bytes
-  come through VEC as before. VPB is already the bridge's (VEC's rule), so no pin is added (the spec's question 2).
-- **The exit.** A write to SHEXIT puts W0 and WIN1H back; the handler writes it just before its RTI, which then
-  pops the interrupted stack page.
-- **BRK** shares `$FFFE`, so it gets the shadow too, and SHCTL's BRK bit tells it apart: the handler tests that bit
-  instead of the pushed P on the stack (the owner's answer 1, 2026-11-27, approving the bit, which the spec didn't
-  have; without it the dispatcher would re-map W0 to read the stack, about 20 cycles an interrupt).
-- **`$FFFA` and `$FFFC` never act**, so an NMI inside a handler can't overwrite a held shadow, and there is no
-  depth: OODOS's one nesting, the frame hook run with interrupts on, keeps SHW0 and SHW1H itself around the hook.
 
 #### Apple II mode, resets and Break ####
 
@@ -1093,6 +1386,9 @@ fits revision 4.
 
 ### Module decode ###
 
+> **OO-2 (batch 1, 2026-12-02):** stage 1 below has no windows on the OO-2: in native mode the CPU's
+> address is the physical one ([the memory map](#physical-memory-16-mb)). The rest is batch 2's.
+
 The north bridge works in two stages:
 
 1. CPU address to physical address, using the windows or the Apple rules, with the I/O hole decoded first. Only
@@ -1104,47 +1400,10 @@ registers: 20 bits on revision 1, 24 (A0–A23) on revision 2, emulated as B2 ([
 **Proposed (B0):** on the new bus, 24-bit addresses, with memory chosen by its address and not by a module ID
 ([the physical map on the new bus](#the-physical-map-on-the-new-bus)).
 
-### Future: a 65C816 and 16 MB ###
-
-**A note, not a decision (the owner, 2026-11-14).** It records why the module IDs suit a later 65C816 machine
-with up to 16 MB, so the reasoning isn't lost.
-
-- **The RAM cards' IDs already fit.** RAM A–D are IDs 0–3, and today the north bridge chooses them by A19–A18,
-  256 KB each. With 24-bit addresses it would choose them by A23–A22, 4 MB each, and the IDs wouldn't change. A
-  RAM card's ID names the card; how much memory sits behind it is the north bridge's decode. *(2026-11-17, B6:
-  on the new bus memory has no ID. The RAM is one card of 1 MB, selected by its address on A0–A23 while /MEM is
-  low ([the new bus](#the-new-bus-memory-by-address-dma-by-module-id-one-backplane)); this bullet is the first
-  design's reasoning.)*
-- **The CPU's own multiplexing stays on the CPU card.** The W65C816S puts its bank byte (A16–A23) on D0–D7 while
-  PHI2 is low. The north bridge's CPLD would latch it, as it already turns the CPU's 16-bit addresses into 20-bit
-  physical ones. The backplane carries what the north bridge drives, not the CPU's pins.
-- **Two ways to get A20–A23 to the cards.** Every pin of the first design's 62-pin connector is in use (its table is in
-  [the 62-pin bus](#the-62-pin-bus-the-first-designs)). **Decided (the owner, 2026-11-14): the wider bus,** on the new connector
-  ([Backplane Signals](#backplane-signals)).
-  - *Wider bus:* four more address lines, which needs a bigger connector (as ISA's extra row did). The cards are
-    unchanged.
-  - *Multiplexed bus, the 65C816's own way:* the north bridge drives the upper address bits on D0–D7 while PHI2
-    is low, when the data lines are idle, and holds them in a latch. This needs no new pins. Only cards that decode
-    above 1 MB (the RAM cards) need a latch, and I/O cards ignore the phase. Every bus master (the DMA controller,
-    the bus spy) must drive or latch that phase too. `/IACK`'s poll rides a normal read cycle, so it stays clear
-    of the address phase. PHI2 low was about 70 ns at 7.16 MHz (52.4 ns at 8.18 MHz's 4:3 shape; about 35 ns at a 14.3 MHz turbo), which leaves
-    room for a fast latch.
-- **Room for ROM and I/O.** Four 4 MB RAM cards would fill all 16 MB. The north bridge would set aside a region
-  for ROM, the I/O blocks and the video aperture, and leave the RAM behind it unused, as the aperture already hides
-  64 KB of RAM C.
-- **The windows.** Each window's register names one of 64 blocks of 16 KB. 16 MB is 1,024 blocks, so the
-  registers widen. A 65C816 can also reach memory directly by its 24-bit addresses, so much code would need no
-  window at all.
-- **Software is partly ready.**
-  - Programs keep the 65C816 rules ([hw/oodos.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#rules-for-programs-the-65c816)), so they run unchanged
-    on it.
-  - Some interfaces already carry three-byte addresses: `DM_COPY`, and card addresses.
-  - What doesn't fit 16 MB: block numbers are 6 bits throughout (the allocator, function 55, FARCALL, OOLIB's
-    `GX_BLOCK`), and physical addresses are checked against 1 MB. Under AGENTS.md's "interfaces only grow" rule,
-    these would come as additions (new functions or wider forms, the old ones kept), in an OODOS phase after 1.0.
-
-
 ## Boot ##
+
+> **OO-2 (batch 1, 2026-12-02):** the OO-2 has no windows; its ROM is shadowed into bank 0 by
+> [the boot shadow](#the-boot-shadow). This section is the OO-1's until batch 2 (the boot) rewrites it.
 
 **Decided: both paths.** The ROM is the normal way to boot. When it's fitted, the ESP32 can override it.
 
@@ -3266,6 +3525,10 @@ pin-out is in [modules.md](modules.md) (B6).
 
 #### The physical map on the new bus ####
 
+> **OO-2 (batch 1, 2026-12-02):** superseded by [the memory map](#physical-memory-16-mb): RAM to
+> `$EFFFFF`, and the aperture, the I/O and the ROM in the top megabyte. The cycle tables below are batch 2's (the
+> bus) to rewrite.
+
 **Decided.** Addresses are 24 bits, A0–A23. Memory cards decode their own ranges; the module IDs choose only cards
 with registers.
 
@@ -3355,6 +3618,10 @@ display switches' I/O cycles, as it watches banks 0–1 and the switches now.
   bits alone, until the registers widen.
 
 #### The flash: ROM A and ROM B ####
+
+> **OO-2 (batch 1, 2026-12-02):** the OO-2's ROM is a 2 MB flash seen through a 256 KB region at `ROM_BASE`, a
+> fixed page and three slots ([the banked ROM](#the-banked-rom)); ROM B is dropped. The ROM's layout is batch 2's
+> (the boot).
 
 **Decided (the owner, 2026-11-14): ROM A is 512 KB, two 256 KB chips side by side,** one holding the even bytes
 and one the odd. The SST39SF020A, a 256 KB part, is the same family as today's SST39SF040 and is programmed the
@@ -3466,6 +3733,9 @@ describes,** step by step:
 | The clock, Ctrl-Reset, the hard reset, the Disk II, DMA idle | unchanged |
 
 #### The video aperture moved out of RAM ####
+
+> **OO-2 (batch 1, 2026-12-02):** the OO-1's record. The OO-2's aperture is 512 KB at
+> `VIDEO_APERTURE` ([the top megabyte](#the-top-megabyte)), with no windows and no AP8.
 
 **Decided (the owner, 2026-11-14).** The aperture leaves bank 8 for `$E00000–$E0FFFF`, so bank 8 is RAM again and
 the machine has the whole 1 MB. `$E00000` starts a 1 MB region below the flash, kept for cards' memory; the

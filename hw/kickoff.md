@@ -91,7 +91,7 @@ SNES's video memory is reached through ports and DMA, which is the data port's m
 
 ## Room left for later
 
-None of these is in the first OO-2. Each says what the design leaves room for now.
+None of these is in the first OO-2 except MOD playback (16), which is. Each says what the design leaves room for now.
 
 15. **SNES support: running SNES cartridges, or at least ROM images.** The SNES's CPU, the 5A22, is a 65816, so the
     OO-2 runs its code natively. What it needs besides: the picture chip (tile layers, sprites, Mode 7) as a mode of
