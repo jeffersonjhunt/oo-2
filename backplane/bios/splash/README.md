@@ -13,11 +13,11 @@ for the ROM's stage R2a. The image is the OO-1's version 3, byte for byte:
 
 | File | What it is | Its licence |
 |---|---|---|
-| `OOE_Logo_WHT_1920-1080.png` | One Off Endeavors' logo, white on transparent. Everything else comes from it | One Off Endeavors' own mark. The OO-1 gives it no licence of its own: it sits under that repository's MIT licence, as it does here ([LICENSE](../../../LICENSE)) |
+| `OOE_Logo_WHT_1920-1080.png` | One Off Endeavors' logo, white on transparent. Everything else comes from it | One Off Endeavors' own mark: **all rights reserved**, not MIT ([LOGO-NOTICE.md](../../../LOGO-NOTICE.md)) |
 | `splashgen.py` | The image (version 3, `splash.bin`) from the logo, and the reference model of the card's splash engine (`Rom.render_frame()`) | MIT, as the repository ([LICENSE](../../../LICENSE)) |
 | `stamp.py` | The VINTAGE FAST stamp's imprint: a bordered box, the words in Phillip Cavette's freeware stamp face "4990810", tilted, unevenly inked. `--monoline` sets them in a face drawn to match the wordmark instead | MIT |
 | `render.py` | The preview: `preview/splash.mp4`, the picture, silent (not committed) | MIT |
-| `splash.bin` | The image, 31,795 bytes: the BIOS's build puts it at the start of flash page 8 (`../splash.s`) | made from the logo and the font above; committed as built |
+| `splash.bin` | The image, 31,795 bytes: the BIOS's build puts it at the start of flash page 8 (`../splash.s`) | made from the logo and the font above; committed as built. The logo's rights are reserved, so the image's are too ([LOGO-NOTICE.md](../../../LOGO-NOTICE.md)) |
 | `fonts/4990810_.TTF` | The stamp's face. **Not in git**: freeware, but not ours to pass on; fontsc.com has it, and `stamp.py` stops and says so if it's missing. `splash.bin` holds only its rendered imprint | Phillip Cavette's freeware licence |
 
 The sound's tools (the OO-1's `soundgen.py`, `docsamples.py`, `docgen.py`) and

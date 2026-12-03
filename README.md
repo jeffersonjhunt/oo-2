@@ -37,4 +37,5 @@ Working here? Read [AGENTS.md](AGENTS.md) first.
 
 ## Licence
 
-MIT ([LICENSE](LICENSE)).
+MIT ([LICENSE](LICENSE)). The One Off Endeavors logo and the splash image made from it are not: all rights
+reserved ([LOGO-NOTICE.md](LOGO-NOTICE.md)).
