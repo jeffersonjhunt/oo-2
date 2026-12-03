@@ -20,11 +20,12 @@
 > still owns a detail, and names it. The register map that goes with the text is
 > [backplane.inc](../backplane/bios/backplane.inc), whose head says which of its parts are the OO-2's.
 >
-> **Batch 3, "the device protocol" (2026-12-02, a draft for the owner's dispositions):** a new section,
+> **Batch 3, "the device protocol" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-3s-dispositions-2026-12-02)):** a new section,
 > [The device protocol](#the-device-protocol), after DMA: one protocol for the smart cards, laid out in
-> `+$080-$FFF` of a card's block, with its `DP_` names in backplane.inc. It is marked **OO-2 (decided)** only where
-> the kickoff decided (13a's list, the cards that take it, 13b-13d); every other choice is marked **OO-2 (proposed,
-> for the owner)** until the owner's dispositions.
+> `+$080-$FFF` of a card's block, with its `DP_` names in backplane.inc. Its choices were its twenty-two open points,
+> all decided as recommended; a **proposed** mark is left only where batch 4, 5 or 6 still owns a detail, and names
+> it.
 
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
 **decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
@@ -1223,7 +1224,7 @@ aperture and the flash by address and space, never through the boot shadow or Ap
   fitted cards as before. A card's equates move by `IO_BASE + n × $1000 - $C000 - n × $80` and nothing else, until
   the card's batch rewrites them (4 for video and sound, 5 for the rest; batch 3 wrote the device protocol, which
   every protocol card shares).
-- **`+$080-$FFF`: the device protocol's** (**OO-2 (proposed, for the owner), batch 3**:
+- **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
   [the device protocol](#the-protocols-registers) lays it out): its registers at `+$080-$0BF`, the command ring
   at `+$400-$7FF` and the event ring at `+$800-$FFF`, the rest reserved. A card that doesn't take the protocol
   answers nothing there, so its `+$080` reads `$FF`, which is how the ROM tells the two kinds apart.
@@ -1394,14 +1395,16 @@ the figures at 10.23 MHz, and how a space reaches the bus.
 
 ## The device protocol ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 13a):** one device protocol for the smart cards: the video
-and sound cards, and later the Ethernet card and the OO-AP. It has identification, a memory size register, a command
-area, an event queue, DMA into and out of card memory, and two firmware images in the card's flash, so OODOS 2.x has
-one driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b-13d):** the video card keeps a
-512 KB aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB.
-**OO-2 (proposed, for the owner):** everything else in this section: the layout in a card's block, the records, the
-rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it. Batch 3's
-open points are those choices.
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 13a):** one device protocol for the smart cards: the video and
+sound cards, and later the Ethernet card and the OO-AP. It has identification, a memory size register, a command area,
+an event queue, DMA into and out of card memory, and two firmware images in the card's flash, so OODOS 2.x has one
+driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b-13d):** the video card keeps a 512 KB
+aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB. **OO-2 (decided
+2026-12-02, batch 3's dispositions):** everything else in this section: the layout in a card's block, the records, the
+rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it (its open
+points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the video card's
+registers and surfaces' formats and the sound card's objects (batch 4), the OO-AP's port (batch 5), the class feature
+bits (batch 4) and the emulator's base (batch 6).
 
 The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
 already drove by commands: a device with features, commands in, events back, data in by DMA, firmware in two flash
@@ -1414,17 +1417,17 @@ card's own beside them.
 
 | Card | The protocol | Why |
 |---|---|---|
-| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes (batch 4) |
-| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records (batch 4) |
+| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes; **proposed, for batch 4:** they name surfaces by handle, latched at vertical blank, not card addresses, and the protocol's transfers (with a rectangle write of the card's own) replace the PADDR/PSTEP port |
+| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records. **Proposed, for batch 4:** its typed loads (tunes, samples, music, streams) become handles in the same memory, its command and event numbers kept in the class's ranges, JAM in its own error codes |
 | Ethernet | **yes, when it is designed** (13a, the kickoff's 18) | socket-like commands, received data and connections as events, buffers in card memory |
-| The OO-AP | **yes** (13a, the kickoff's 17) | its job ring becomes the protocol's command ring and its vector memory handles; its scalar registers stay registers, in its first 128 bytes, for speed (batch 5) |
-| SD (mass storage) | **no** (proposed) | an IDE-style card: a sector, a count, a command and a byte stream. One command at a time is what a disk driver wants; the ROM boots from it with a few register writes; a ring would add a step to every sector and buy nothing |
-| USB | **no** (proposed) | keys, the mouse and the game port are a few live registers and a small event FIFO; Apple IIe mode reads its game port and speaker as registers |
-| Serial | **no** (proposed) | two UARTs and a printer port, laid out as a PC's, for software that expects them |
-| The console | **no** (proposed) | a bus master and a front panel: its registers are read by people and the monitor, never queued |
+| The OO-AP | **yes** (13a, the kickoff's 17) | **proposed, for batch 5:** its job ring becomes the protocol's command ring and its vector memory handles (HOSTIN and HOSTOUT become MEM_WRITE and MEM_READ, its microcode overlays a command of its own, its memory range in the top megabyte dropped); its scalar registers stay registers, in its first 128 bytes, for speed |
+| SD (mass storage) | **no** (batch 3's 1) | an IDE-style card: a sector, a count, a command and a byte stream. One command at a time is what a disk driver wants; the ROM boots from it with a few register writes; a ring would add a step to every sector and buy nothing |
+| USB | **no** (batch 3's 1) | keys, the mouse and the game port are a few live registers and a small event FIFO; Apple IIe mode reads its game port and speaker as registers |
+| Serial | **no** (batch 3's 1) | two UARTs and a printer port, laid out as a PC's, for software that expects them |
+| The console | **no** (batch 3's 1) | a bus master and a front panel: its registers are read by people and the monitor, never queued |
 | The Disk II | **no** | the IIe's own card, for Apple IIe mode, whose software drives it by its soft switches |
 
-**The rule proposed:** a card takes the protocol when it has memory of its own that the host fills, work that runs
+**The rule** (batch 3's 1): a card takes the protocol when it has memory of its own that the host fills, work that runs
 on the card for longer than a bus cycle, and firmware that changes. A card that is a handful of registers stays a
 handful of registers. Nothing stops a later revision of a simple card from taking the protocol: the ROM and OODOS
 find out by the protocol's magic ([discovery](#identification-and-discovery)).
@@ -1694,7 +1697,8 @@ knows what is inside it"), carried to every card.
 #### Surfaces and the aperture ####
 
 **OO-2 (decided 2026-12-02, the kickoff's 13b):** the video card's aperture is flat, 512 KB, in the top megabyte
-(`VIDEO_APERTURE`), and a contract on surfaces. **OO-2 (proposed, for the owner):** how the protocol carries it.
+(`VIDEO_APERTURE`), and a contract on surfaces. **OO-2 (decided 2026-12-02, batch 3's dispositions):** how the protocol
+carries it (its point 9); the surfaces' formats are **proposed, for batch 4**.
 
 - **A surface is a handle with an aperture address.** The video card makes a surface by a class command that gives
   it a width, a height and a format (batch 4), or by MEM_ALLOC with MAPPABLE; it is a handle like any other, so
@@ -1729,8 +1733,9 @@ knows what is inside it"), carried to every card.
 
 ### Firmware ###
 
-**OO-2 (decided 2026-12-02, the kickoff's 13a):** two firmware images in the card's flash. **OO-2 (proposed, for
-the owner):** how they are used, from sound revision 3's way ([Flash and the update](#flash-and-the-update)).
+**OO-2 (decided 2026-12-02, the kickoff's 13a):** two firmware images in the card's flash. **OO-2 (decided 2026-12-02,
+batch 3's dispositions):** how they are used, from sound revision 3's way ([Flash and the
+update](#flash-and-the-update)).
 
 - **A and B.** The card's flash holds two images and a small record of which is marked to boot. Power-on and
   FWRESTART boot the marked one. DP_FWSLOT says which is running.
@@ -1835,10 +1840,10 @@ Code 10, sound revision 3's JAM, isn't reused: batch 4 moves the 6510's jam into
 | 4 | SELFTEST | SELFTEST tests something |
 | 5-15 | | reserved, 0 |
 
-Bytes 2-7 are the class's, each card's batch numbering them. **Room for later additions** is a bit each, 0 until
-the firmware has it, so a driver tests the bit, not the version. Proposed for batch 4: the sound card's byte 2 is
-revision 3's FEATURES byte as it was (two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its byte
-3 revision 3's FEATURES2 with **MOD playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside
+Bytes 2-7 are the class's, each card's batch numbering them. **Room for later additions** is a bit each, 0 until the
+firmware has it, so a driver tests the bit, not the version. **Proposed, for batch 4** (batch 3's 19): the sound card's
+byte 2 is revision 3's FEATURES byte as it was (two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its
+byte 3 revision 3's FEATURES2 with **MOD playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside
 them; the video card's has **the draw commands**, **the Apple II modes** and **a SNES mode, reserved**.
 
 ### Versioning ###
@@ -1866,9 +1871,10 @@ the reserve, write and doorbell of a record together (interrupts off for those f
 tags (OODOS 1.x's sound driver gave the program 1-127 and the handler `$80` up), so a record is never interleaved
 and a reply always finds its waiter.
 
-**A second CPU** (the kickoff's 19, on a dual-CPU CPU card) would want a ring pair of its own, so that neither CPU
-has to lock the other out of the first. **Reserved, not designed:** DP_QUEUES's other bits, `+$0C0-$0FF` for a second pair's registers and
-`+$100-$3FF` for its rings. Until a second CPU is designed, every card has one pair, and DP_QUEUES reads `$01`.
+**A second CPU** (the kickoff's 19, on a dual-CPU CPU card) would want a ring pair of its own, so that neither CPU has
+to lock the other out of the first. **Reserved, not designed:** DP_QUEUES's other bits, `+$0C0-$0FF` for a second pair's
+registers and `+$100-$3FF` for its rings. Until a second CPU is designed, every card has one pair, and DP_QUEUES reads
+`$01`.
 
 ### The emulator's side ###
 
@@ -1876,7 +1882,8 @@ ooe-6502 implements the protocol once, as a base for the card models: the regist
 the REPLY and event rules (room kept for replies, LOST), DP_DATA's transfers and /DREQ, the interrupt, the handles
 and their allocator, the firmware's two slots and the update's path, and RESET, FWRESTART and READY. A card model
 adds its class's commands and events and its own 128 bytes. Sound revision 3's model (`sound_card3`, the front end,
-and `sound_fw`, the firmware) is most of it already, split along that line. Batch 6 details it.
+and `sound_fw`, the firmware) is most of it already, split along that line. **Proposed, for batch 6,** which
+details it (batch 3's 22).
 
 
 

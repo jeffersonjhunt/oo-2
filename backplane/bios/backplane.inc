@@ -8,7 +8,7 @@
 ;   - OO-2 (batch 2, 2026-12-02, the owner's dispositions the same day): the north bridge, the interrupt poll's bits and the DMA
 ;     controller, in the same part, at their OO-2 blocks (IO_BASE + module ID x $1000). Every name in it is in
 ;     hw/design.md's text. The common hole (HOLE), WAIT0-WAIT3 and the OO-1's bridge and controller IDs are deleted.
-;   - OO-2 (batch 3, proposed for the owner, 2026-12-02): the device protocol's offsets and values (DP_), in the
+;   - OO-2 (batch 3, 2026-12-02, the owner's dispositions the same day): the device protocol's offsets and values (DP_), in the
 ;     same part, after DMA. Every name in it is in hw/design.md's text.
 ;   - Still the OO-1's: everything after it, the cards. Every card keeps the OO-1's registers, at the OO-1's I/O
 ;     addresses ($C000 + module ID x $80), until its batch places them in its OO-2 block (IO_BASE + ID x $1000, the
@@ -193,7 +193,7 @@ DMA_MOD_VIDEO   = $09                  ;   channel 1's, the video card
 DMA_MOD_SOUND   = $0A                  ;   channel 2's, the sound card (channels 3-7: DMA_NONE)
 DMA_MOD_NB      = $0D                  ;   the north bridge's: channel 7's internal line (the mirror)
 
-; OO-2 (batch 3, proposed for the owner, 2026-12-02): the device protocol (hw/design.md, "The device protocol"),
+; OO-2 (batch 3, decided 2026-12-02, the owner's dispositions): the device protocol (hw/design.md, "The device protocol"),
 ; for the smart cards (video, sound, and later Ethernet and the OO-AP). Every name is an offset into a card's 4 KB
 ; block, or a value: a protocol card n's register is IO_BASE + n * IO_BLOCK + DP_name, or DP_name,X with the data
 ; bank at $F8 and X = n * IO_BLOCK. +$000-$07F stay the card's own registers (the ID at +$07F).
