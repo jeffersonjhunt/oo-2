@@ -1,7 +1,7 @@
 # Plan: the OO-2's design spec
 
-**Status: answered (2026-12-02); batches 1 and 2 merged; batch 3 decided (spec/batch3, the owner's
-dispositions below); batch 4 decided (spec/batch4, the owner's dispositions below).**
+**Status: answered (2026-12-02); batches 1-5 decided (the owner's dispositions below); batches 1-4 merged, batch 5
+on spec/batch5.**
 The kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
 ([PORTS.md](../../PORTS.md)). This plan says how the spec is written from them: where it lives, in what order, and
 how each part is reviewed. The questions are at the end, each with a recommendation; the owner's answers are recorded
@@ -21,7 +21,8 @@ history keeps them, and oo-1 v1.0.1 has them.
 
 The spec says **what** a part does, not **which** part, as the owner set for the video and sound cards ("assume the
 hardware can be built to support those specs"). The exceptions are parts that are the design: the W65C816S, the
-Si5351, the DS3231 and the ES5503.
+Si5351, the DS3231 and the ES5503, and (batch 5's dispositions, its 5) the serial card's TL16C552A and W65C22S, whose
+register layouts software depends on.
 
 ## The sections, in order
 
@@ -221,3 +222,43 @@ which is replaced.
 22. video-rev2.md a stub; video640.md and sprites640.md deleted; video-card-hw.md rewritten.
 23. clock-8mhz.md's video section moved into video-card-hw.md, a pointer left.
 24. Batch 5 merges after batch 4 and resolves the header notes and its own video references.
+
+## Batch 5's dispositions (2026-12-02)
+
+**The owner, 2026-12-02,** on batch 5's twenty-six open points (spec/batch5): every one as recommended. Point 14 came
+out as a grant cycle on the bus's existing lines, not a new contact (below); points 16 and 22 meet batch 4's
+DP_DEVICE rule, so the OO-AP's DP_DEVICE is `$0051`, its ID byte, as video's `$0093` and sound's `$00A3`.
+
+1. The SD card at `$F87000`, still a register card, ID `$72`.
+2. The SD word port: WIDE grants through DATA, DATAW at `$14-$15`, IDENTIFY's flag bit 2.
+3. The Disk II at `$F8C000`, ID `$C1`; 5 native cycles a step, 320 a byte.
+4. The serial card at `$F86000`, ID `$61`; /WAIT only for back-to-back accesses (the strobe's timing confirmed on
+   the bench).
+5. The TL16C552A and the W65C22S added to the named carried parts.
+6. The USB card at `$F8B000`, ID `$B2`, with four gamepads (PAD0-PAD3, PADS, IEN bit 4).
+7. The gamepads' bit order our own (the d-pad, then A, B, X, Y, L, R, Select, Start); a SNES mode translates.
+8. `$C019` counted by the north bridge in the mode's own cycles; batch 4's Video text agrees.
+9. Entering Apple IIe mode by the ROM's launcher: check, copy by DMA, zero-fill, quiet the cards, write APPLE.
+10. The emulation-mode differences (read-modify-write on a soft switch among them): documented, nothing changed in
+    the bridge.
+11. No guard against XCE in Apple IIe mode, as on the IIgs.
+12. The IIe images' names: IIE_PAGE, IIE_IMAGE_SIZE, IIE_CHARS_PAGE, IIE_CHARS_SIZE; IIE_CHARS_BLOCK gone.
+13. The Console card at `$F8E000`, ID `$E2`, 24-bit addresses, the TOPRAM bits.
+14. **The bus grant:** the Console card and the bus spy ask by RDY; the CPU card's arbiter grants by an **external
+    grant** cycle, /DMA and /IACK low with PS0-PS3 `0xE` (/MEM high), outside a DMA take and a CPU's lock (MLB), and
+    starts no take until RDY is released. The requesting master sees it on lines every slot has; it can't be taken
+    for the DMA request poll (always `0x8`), a fly-by grant (/IACK high) or an idle cycle (/DMA and /IACK high, and
+    the CPU card drives both at all times). So the proposed /XGNT is dropped and RSV1 stays spare; batch 2's text,
+    the line table and modules.md's rows say so.
+15. The bus spy's live trace needs a latch and a FIFO, or is taken step by step: its board design's choice.
+16. The OO-AP's identity: `$F85000`, ID `$51`, DP_CLASS 4, 256 KB (DP_MEMSIZE 4); DP_DEVICE `$0051` by batch 4's rule.
+17. The OO-AP's JOB command, `$20`, LEN 24.
+18. The OO-AP's resident microcode as the protocol's firmware; overlays by UCLOAD, `$30`.
+19. The OO-AP's own registers kept at their offsets, a TEXT buffer at `$40-$5F`; "OAP" dropped.
+20. The OO-AP's class errors (`$40-$45`) and features (JOBS, OVERLAYS, DOUBLE reserved).
+21. The OO-AP's discrete build on a private ribbon, using none of BR0-BR2.
+22. DP_DEVICE numbered by a rule shared by the OO-2's own cards: batch 4 chose the ID byte, and the OO-AP follows.
+23. Ethernet a placeholder: its ID, channel and DP_DEVICE with the card.
+24. diag.md the OO-2's diagnostics plan, per stage and card; its detail the ROM work's.
+25. NB_IRQ_SD, NB_IRQ_OOAP and NB_IRQ_CONSOLE; ID 5 added to Interrupts' priority list.
+26. The Emulator section left for batch 6.

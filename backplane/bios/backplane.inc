@@ -14,9 +14,12 @@
 ;     (SOUND_), on the device protocol, rewritten in place below, each headed so, at their OO-2 blocks (IO_BASE + ID x
 ;     $1000). Every name in them is in hw/design.md's text. Revision 2's slots, port and MEMSIZE, and sound revision
 ;     3's own registers, device commands and protocol-level codes (now the DP_ names), are deleted.
-;   - Still the OO-1's: the other cards, after the second rule. Each keeps the OO-1's registers, at the OO-1's I/O
-;     addresses ($C000 + module ID x $80), until batch 5 places them in its OO-2 block (IO_BASE + ID x $1000, the
-;     OO-1's 128 bytes first) and rewrites them.
+;   - OO-2 (batch 5, 2026-12-02, the owner's dispositions the same day): the other cards, after the second rule,
+;     rewritten in place, each headed so, at their OO-2 blocks (IO_BASE + ID x $1000, the OO-1's 128 bytes first): the
+;     Apple IIe images (in flash pages), the serial card and its VIA (module 6), the USB card (B), the SD card (7), the
+;     Disk II (C), the Console card (E), and the OO-AP (module 5, at the end, on the device protocol). Every name in
+;     them is in hw/design.md's text. IIE_CHARS_BLOCK, SD_ZP and the OO-1's USB_ID_V1, SD_ID_V1 and CONSOLE_ID_V1 are
+;     deleted. No part of this file is still the OO-1's.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -332,29 +335,34 @@ DP_F_APERTURE   = $08                  ;   MEM_HOST and DP_MA_MAPPABLE work
 DP_F_SELFTEST   = $10                  ;   SELFTEST tests something
 
 ; ---------------------------------------------------------------------------------------------------------------
-; Still the OO-1's from here (see the head): the cards. In the OO-1's native mode module n's registers were at
-; $C000 + n * $80, in the I/O hole $C000-$C7FF; on the OO-2 the same 128 bytes are the first of module n's block
-; at IO_BASE + n * $1000 (hw/design.md, "Module decode"), where each card's batch moves them.
+; The cards (batches 4 and 5, see the head). In the OO-1's native mode module n's registers were at $C000 + n * $80,
+; in the I/O hole $C000-$C7FF; on the OO-2 the same 128 bytes are the first of module n's block at
+; IO_BASE + n * $1000 (hw/design.md, "Module decode").
 
-; The Apple IIe ROM images in the OO-1's ROM A (Apple IIe mode: batch 5).
-IIE_IMAGES      = 4                    ; ROM A blocks 0-3: the IIe ROM images, each 16 KB as at $C000-$FFFF
-IIE_CHARS_BLOCK = 4                    ; and their character sets, 8 KB each: set n at $10000 + n x $2000
-IIE_ID_AT       = $3BB3                ; in an image ($FBB3): IIE_ID if it is a IIe's (apple.s, OODOS's 75)
+; OO-2 (batch 5, decided 2026-12-02): the Apple IIe ROM images, in the flash's pages (hw/design.md, "Apple IIe Mode"; batch
+; 2's page layout). The owner supplies them; the launcher copies one by DMA into APPLE_ROM.
+IIE_PAGE        = 4                    ; flash page 4: the IIe ROM images, each as at $C000-$FFFF
+IIE_IMAGES      = 4                    ;   four of them, image n at n x IIE_IMAGE_SIZE in the page
+IIE_IMAGE_SIZE  = $4000
+IIE_CHARS_PAGE  = 5                    ; flash page 5: their character sets, set n at n x IIE_CHARS_SIZE
+IIE_CHARS_SIZE  = $2000
+IIE_ID_AT       = $3BB3                ; in an image ($FBB3 as the CPU sees it): IIE_ID if it is a IIe's
 IIE_ID          = $06
 
-; The serial card (module 6, hw/design.md, "the serial and parallel card"):
-; a TL16C552A, two 16550-class UARTs at COM1 and COM2, each its eight
-; registers in a PC's order (COM1 + UART_LSR, say), and the LPT at LPT; then
-; the card's CPLD's own registers. The console is COM1, at 19,200 8-N-1.
-COM1            = $C300                ; COM1's eight registers: + UART_*
-COM2            = $C308                ; COM2's
-LPT             = $C310                ; the LPT's three: + LPT_*
-SER_DMASEL1     = $C320                ; stream 0's source: 0 none, 1 COM1 in, 2 COM1 out, 3 COM2 in, 4 COM2 out, 5 LPT
-SER_DMASEL3     = $C321                ; stream 1's
-SER_INTSTAT     = $C322                ; read only: which part interrupts, SER_INT_*
-SER_LPTCTL      = $C323                ; bit 0 AUTOSTROBE
-SER_DMASTREAM   = $C324                ; bit 0: the stream /DREQ follows (0 DMASEL1's, 1 DMASEL3's)
-SER_ID          = $C37F                ; the card's ID: SER_ID_V1
+; OO-2 (batch 5, decided 2026-12-02): the serial card (module 6, hw/design.md, "The serial card"), its block at
+; IO_BASE + $6000, the OO-1's layout: a TL16C552A on its own 1.8432 MHz crystal, two 16550-class UARTs at COM1 and
+; COM2, each its eight registers in a PC's order (COM1 + UART_LSR, say), and the LPT at LPT; then the card's CPLD's
+; own registers and the VIA. The console is COM1, at 19,200 8-N-1. Every access takes the I/O wait state.
+SER             = IO_BASE + $6000      ; $F86000
+COM1            = SER + $00            ; COM1's eight registers: + UART_*
+COM2            = SER + $08            ; COM2's
+LPT             = SER + $10            ; the LPT's three: + LPT_*
+SER_DMASEL1     = SER + $20            ; stream 0's source: 0 none, 1 COM1 in, 2 COM1 out, 3 COM2 in, 4 COM2 out, 5 LPT
+SER_DMASEL3     = SER + $21            ; stream 1's
+SER_INTSTAT     = SER + $22            ; read only: which part interrupts, SER_INT_*
+SER_LPTCTL      = SER + $23            ; bit 0 AUTOSTROBE
+SER_DMASTREAM   = SER + $24            ; bit 0: the stream /DREQ follows (0 DMASEL1's, 1 DMASEL3's)
+SER_ID          = SER + $7F            ; the card's ID: SER_ID_V1
 SER_ID_V1       = $61                  ; module 6, revision 1
 SER_INT_COM1    = $01                  ; INTSTAT: COM1 interrupting
 SER_INT_COM2    = $02
@@ -407,30 +415,30 @@ LPT_CT_STROBE   = $01                  ; control: STROBE
 LPT_CT_INIT     = $04                  ; control: INIT high (0 resets the printer)
 LPT_CT_SLIN     = $08                  ; control: SELECT IN asserted (nSelectIn low: the printer selected)
 
-; The serial line's set-up, as the BIOS leaves it (SERINIT, the Woz Monitor
-; and the diagnostics' own): COM1 at 19,200 8-N-1, its FIFOs on, DTR, RTS and
-; OUT2, its interrupts off. No RAM, no stack. A. The FIFOs aren't emptied:
-; /RESET leaves them empty, and a key typed while the monitor comes back in
-; (START, then the WebUI's C806R; Break) is kept, as the 6551's held byte was.
+; The serial line's set-up, as the ROM leaves it (the monitor's and the diagnostics' own): COM1 at 19,200 8-N-1,
+; its FIFOs on, DTR, RTS and OUT2, its interrupts off. No RAM, no stack: the 65C816 with an 8-bit A, long stores, so
+; the data bank doesn't matter. A. The FIFOs aren't emptied: /RESET leaves them empty, and a key typed while the
+; monitor comes back in is kept.
 .macro SERSET
                 lda     #UART_LCR_DLAB
-                sta     COM1 + UART_LCR
+                sta     f:COM1 + UART_LCR
                 lda     #UART_DIV19200
-                sta     COM1 + UART_DLL
-                stz     COM1 + UART_DLM
+                sta     f:COM1 + UART_DLL
+                lda     #0
+                sta     f:COM1 + UART_DLM
+                sta     f:COM1 + UART_IER
                 lda     #UART_LCR_8N1
-                sta     COM1 + UART_LCR
+                sta     f:COM1 + UART_LCR
                 lda     #UART_FCR_ON
-                sta     COM1 + UART_FCR
+                sta     f:COM1 + UART_FCR
                 lda     #UART_MCR_DTR | UART_MCR_RTS | UART_MCR_OUT2
-                sta     COM1 + UART_MCR
-                stz     COM1 + UART_IER
+                sta     f:COM1 + UART_MCR
 .endmacro
 
-; The serial card's W65C22S VIA, at $C340 in its block: the joysticks on
-; port A (1) and port B (2), bits 0-4, 0 = pressed. OODOS owns ACR, IER and
-; IFR (hw/oolib.md, "The VIA is shared").
-VIA             = $C340
+; OO-2 (batch 5, decided 2026-12-02): the serial card's W65C22S VIA, at SER + $40 (hw/design.md, "The VIA and the joystick
+; ports"): the joysticks on port A (1) and port B (2), bits 0-4, 0 = pressed. Its timers count PHI2, 10.23 MHz.
+; Which of its registers are OODOS 2.x's is OODOS's.
+VIA             = SER + $40            ; $F86040
 VIA_ORB         = VIA + $00            ; port B: joystick 2
 VIA_ORA         = VIA + $01            ; port A: joystick 1
 VIA_DDRB        = VIA + $02
@@ -569,8 +577,9 @@ VIDEO_F_SNES    = $04                  ;   the SNES mode: reserved, 0
 ;              screen's scroll buffer (video.s), reached only by DMA
 BIOS_ZP         = $E0                  ; the screen (video.s)
 
-; USB card (module B): keyboard, mouse, game port.
-USB             = $C580
+; OO-2 (batch 5, decided 2026-12-02): the USB card (module B, hw/design.md, "The USB card"), its block at IO_BASE + $B000:
+; the keyboard, mice, gamepads, the game port and the speaker.
+USB             = IO_BASE + $B000      ; $F8B000
 USB_KEY         = USB + $00            ; cooked ASCII, bit 7 the strobe
 USB_KEYCLR      = USB + $01            ; any access clears the strobe
 USB_KBCFG       = USB + $07
@@ -596,6 +605,11 @@ USB_SPKR        = USB + $26            ; any access toggles the speaker
 USB_IEN         = USB + $30
 USB_ISR         = USB + $31            ; pending: write 1s to clear
 USB_DEVICES     = USB + $32            ; what is plugged in
+USB_PAD0        = USB + $40            ; 2 bytes: pad 0, 1 = pressed (USB_PAD_*); reading the low byte latches the high
+USB_PAD1        = USB + $42
+USB_PAD2        = USB + $44
+USB_PAD3        = USB + $46
+USB_PADS        = USB + $48            ; bit n: pad n is connected
 USB_ID          = USB + $7F
 
 USB_NMI_PAUSE   = $80                  ; KBCFG: Pause/Break pulls /NMI
@@ -608,12 +622,29 @@ USB_IRQ_KEY     = $01                  ; IEN, ISR: a key event (or a repeat)
 USB_IRQ_MOUSE   = $02                  ;   the mouse changed
 USB_IRQ_GAME    = $04                  ;   a game port button changed
 USB_IRQ_DEVICE  = $08                  ;   a device plugged in or out
-USB_IRQ_ALL     = $0F
-USB_ID_V1       = $B1
+USB_IRQ_PAD     = $10                  ;   a gamepad changed
+USB_IRQ_ALL     = $1F
+USB_DEV_KEYBOARD = $01                 ; DEVICES: a keyboard
+USB_DEV_MOUSE   = $02                  ;   a mouse
+USB_DEV_PAD     = $04                  ;   a gamepad
+USB_PAD_UP      = $0001                ; PADn: the d-pad...
+USB_PAD_DOWN    = $0002
+USB_PAD_LEFT    = $0004
+USB_PAD_RIGHT   = $0008
+USB_PAD_A       = $0010                ; ...then the buttons, in a SNES-style pad's set
+USB_PAD_B       = $0020
+USB_PAD_X       = $0040
+USB_PAD_Y       = $0080
+USB_PAD_L       = $0100
+USB_PAD_R       = $0200
+USB_PAD_SELECT  = $0400
+USB_PAD_START   = $0800
+USB_ID_V2       = $B2                  ; module B, revision 2: the OO-2's (gamepads)
 
 
-; Mass storage card (module 7): an SD card behind an RP2350 (sd.s).
-SD              = $C380
+; OO-2 (batch 5, decided 2026-12-02): the SD card (module 7, hw/design.md, "Mass storage registers"), its block at
+; IO_BASE + $7000: an IDE-style register card, DMA on channel 0 (CARD DMA_MOD_SD), WIDE through DATA.
+SD              = IO_BASE + $7000      ; $F87000
 SD_CTRL         = SD + $00
 SD_STATUS       = SD + $01
 SD_ERROR        = SD + $02
@@ -625,6 +656,7 @@ SD_DATA         = SD + $0C
 SD_BUFPTR       = SD + $0D             ; 2 bytes: the position in the sector, 0-511
 SD_IEN          = SD + $10
 SD_ISR          = SD + $11             ; pending: write 1s to clear
+SD_DATAW        = SD + $14             ; 2 bytes, the same port as DATA: a 16-bit access moves two bytes
 SD_ID           = SD + $7F
 
 SD_BUSY         = $80                  ; STATUS
@@ -639,8 +671,9 @@ SD_MOUNT        = $A0
 SD_LIST         = $A2
 SD_IDENTIFY     = $EC
 SD_NOT_FOUND    = 8                    ; ERROR
-SD_ID_V1        = $71
-SD_ZP           = $F0                  ; $F0-$FB: sd.s
+SD_IDENT_WORD   = $04                  ; IDENTIFY's flags ($005): DATAW and word grants work
+SD_ID_V2        = $72                  ; module 7, revision 2: the OO-2's (the word port)
+NB_IRQ_SD       = $80                  ; IRQL bit 7, ID 7: the SD card
 
 
 ; OO-2 (batch 4, decided 2026-12-02, the owner's dispositions): the sound card (module A), revision 3 on the device
@@ -742,9 +775,9 @@ SOUND_E_JAM     = $40                  ; the class's errors: the 6510 met a JAM 
 SOUND_E_KIND    = $41                  ;   a handle of the wrong kind
 
 ; Disk II controller (module C), slot 6 in Apple II mode. In native mode its block has slot 6's sixteen
-; switches, in the same order, and its ID (hw/design.md, "Disk II controller clone"). Any access works a
-; switch; a read of an even one gives the data register, of an odd one $FF.
-DISK2           = $C600
+; switches, in the same order, and its ID. OO-2 (batch 5, decided 2026-12-02): its block at IO_BASE + $C000 (hw/design.md,
+; "The Disk II"). Any access works a switch; a read of an even one gives the data register, of an odd one $FF.
+DISK2           = IO_BASE + $C000      ; $F8C000
 DISK2_PH0OFF    = DISK2 + $00          ; stepper phase 0 off, then on; phases 1-3 the same
 DISK2_PH0ON     = DISK2 + $01
 DISK2_PH1OFF    = DISK2 + $02
@@ -763,22 +796,103 @@ DISK2_Q7OFF     = DISK2 + $0E          ; read mode
 DISK2_Q7ON      = DISK2 + $0F          ; write mode
 DISK2_ID        = DISK2 + $7F
 DISK2_ID_V1     = $C1
+DISK2_STEP      = 5                    ; native cycles a sequencer step (140 master ticks against 28)
+DISK2_BYTE      = 320                  ; native cycles a disk byte (64 steps): a write loop's exact period
 
-; Console card (module E): the front panel.
-CONSOLE         = $C700
-CONSOLE_SWR     = CONSOLE + $00        ; 3 bytes: the switches, 20 bits
+; OO-2 (batch 5, decided 2026-12-02): the Console card (module E, hw/design.md, "Console registers"), its block at
+; IO_BASE + $E000: the front panel, its addresses 24 bits.
+CONSOLE         = IO_BASE + $E000      ; $F8E000
+CONSOLE_SWR     = CONSOLE + $00        ; 3 bytes: the switches, 24 bits
 CONSOLE_PANEL   = CONSOLE + $03        ; the HALT and S BUS CYCLE switches
 CONSOLE_KEYS    = CONSOLE + $04        ; the keys pressed since the last read
 CONSOLE_DISPLAY = CONSOLE + $05        ; the data lights' byte (write-only)
 CONSOLE_CTRL    = CONSOLE + $06
-CONSOLE_BPADDR  = CONSOLE + $08        ; 3 bytes: the breakpoint's address, 20 bits
+CONSOLE_BPADDR  = CONSOLE + $08        ; 3 bytes: the breakpoint's address, 24 bits
 CONSOLE_BPCTRL  = CONSOLE + $0B
 CONSOLE_STATUS  = CONSOLE + $0C
 CONSOLE_LADDR   = CONSOLE + $10        ; 3 bytes: the latched cycle's address,
 CONSOLE_LDATA   = CONSOLE + $13        ;   its data
 CONSOLE_LSTAT   = CONSOLE + $14        ;   and its signals
 CONSOLE_PADDR   = CONSOLE + $15        ; 3 bytes: the panel's address
-CONSOLE_IEN     = $C718
+CONSOLE_IEN     = CONSOLE + $18
 CONSOLE_ISR     = CONSOLE + $19        ; pending: write 1 to clear
-CONSOLE_ID      = $C77F
-CONSOLE_ID_V1   = $E1
+CONSOLE_ID      = CONSOLE + $7F
+CONSOLE_ID_V2   = $E2                  ; module E, revision 2: the OO-2's (24-bit addresses)
+CONSOLE_CT_HALT = $01                  ; CTRL: software asks to halt
+CONSOLE_CT_LOCK = $04                  ; CTRL: the panel's keys and switches ignored
+CONSOLE_CT_SHOW = $08                  ; CTRL: the data lights show DISPLAY
+CONSOLE_CT_TOPRAM = $10                ; CTRL: EXAM and DEP drive /TOPRAM (the RAM under the top megabyte)
+CONSOLE_BP_TOPRAM = $20                ; BPCTRL: match only cycles with /TOPRAM low
+CONSOLE_LS_TOPRAM = $20                ; LSTAT: the latched cycle had /TOPRAM low
+NB_IRQ_CONSOLE  = $40                  ; IRQH bit 6, ID E: the Console card
+
+; OO-2 (batch 5, decided 2026-12-02): the OO-AP (module 5, hw/design.md, "The OO-AP"; hw/expansion/ooap-design.md), the math
+; coprocessor, its block at IO_BASE + $5000. It takes the device protocol (DP_CLASS_MATH): its jobs go through the
+; command ring as JOB commands, its 256 KB of vector memory is named by handles, and data moves by MEM_WRITE and
+; MEM_READ through DP_DATA (DMA channel 4 under OODOS, WIDE). Its scalar unit keeps its registers in the block's first
+; 128 bytes, at the OO-1's offsets.
+OOAP            = IO_BASE + $5000      ; $F85000
+OOAP_VER        = OOAP + $01           ; the hardware's revision (high nibble), the resident microcode's (low)
+OOAP_STATUS     = OOAP + $02           ; BUSY DONE ERR IRQ JOBS IDLE HALTED UCODE
+OOAP_CONTROL    = OOAP + $03           ; RESET RUN STEP IEN ROUND . IACK SINGLE (bit 0 first)
+OOAP_CMD        = OOAP + $04           ; a scalar opcode; writing it starts the routine
+OOAP_REGSEL     = OOAP + $05           ; the destination (high nibble) and the source (low), R0-R7
+OOAP_FMT        = OOAP + $06           ; OPBUF's format
+OOAP_ERRCODE    = OOAP + $07           ; OVF UNF DZ OPERR, a bad opcode, no microcode, INEXACT (bit 0 first; 5 unused)
+OOAP_OPBUF      = OOAP + $08           ; 8 bytes: the operand and the result
+OOAP_UPC        = OOAP + $1A           ; 2 bytes: the microaddress now (debug)
+OOAP_UBRK       = OOAP + $1C           ; 2 bytes: a microcode breakpoint, bit 15 enabling it
+OOAP_TEXT       = OOAP + $40           ; 32 bytes: FTOA's ASCII result, ATOF's input
+OOAP_TEXT_SIZE  = 32
+OOAP_ID         = OOAP + $7F
+OOAP_ID_V1      = $51                  ; module 5, revision 1
+OOAP_DEVICE     = $0051                ; its DP_DEVICE (DP_VENDOR_OO's): the ID byte, as video's $0093 and sound's $00A3
+OOAP_MEMSIZE    = 4                    ; its DP_MEMSIZE: 256 KB of vector memory, in 64 KB units
+OOAP_SLOT       = 8                    ; a vector memory slot, an element: the handles' unit
+
+OOAP_ST_BUSY    = $80                  ; STATUS: a scalar command runs
+OOAP_ST_DONE    = $40
+OOAP_ST_ERR     = $20
+OOAP_ST_IRQ     = $10                  ;   the scalar unit is interrupting (DP_ISR's OWN)
+OOAP_ST_JOBS    = $08                  ;   a job runs
+OOAP_ST_IDLE    = $04                  ;   no job waits
+OOAP_ST_HALTED  = $02
+OOAP_ST_UCODE   = $01                  ;   the resident microcode is up
+OOAP_CT_RESET   = $01                  ; CONTROL: the scalar unit and the sequencer (a strobe)
+OOAP_CT_RUN     = $02                  ;   0 halts
+OOAP_CT_STEP    = $04                  ;   one microcycle (a strobe)
+OOAP_CT_IEN     = $08                  ;   DONE and ERR interrupt
+OOAP_CT_ROUND   = $10                  ;   0 MBF, 1 nearest-even
+OOAP_CT_IACK    = $40                  ;   clears IRQ (a strobe)
+OOAP_CT_SINGLE  = $80                  ;   round every result to 24 bits
+
+OOAP_JOB        = $20                  ; the class's commands: a vector job (OOAP_J_*)...
+OOAP_UCLOAD     = $30                  ;   ...a microcode overlay: +0 its bank (1-3), +4-7 its length; a transfer opens
+OOAP_J_OP       = 0                    ; JOB's arguments: the job operation (the OO-1's numbers)
+OOAP_J_FLAGS    = 1                    ;   OOAP_JF_*
+OOAP_J_COUNT    = 2                    ;   2 bytes: elements
+OOAP_J_A        = 4                    ;   2 bytes: A's handle
+OOAP_J_AOFF     = 6                    ;   2 bytes: its first element, in slots
+OOAP_J_B        = 8
+OOAP_J_BOFF     = 10
+OOAP_J_D        = 12                   ;   the result's handle
+OOAP_J_DOFF     = 14
+OOAP_J_STRA     = 16                   ;   the signed strides, in slots
+OOAP_J_STRB     = 17
+OOAP_J_STRD     = 18
+OOAP_J_SCALAR   = 19                   ;   R0-R7
+OOAP_J_PARAM    = 20
+OOAP_J_LEN      = 24                   ;   JOB's LEN
+OOAP_JF_ACC     = $02                  ; FLAGS: accumulate into the scalar register
+OOAP_JF_COMPLEX = $04                  ;   re, im pairs
+OOAP_JF_PACKED  = $10                  ;   packed 4-byte elements
+OOAP_E_OVF      = $40                  ; the class's errors
+OOAP_E_UNF      = $41
+OOAP_E_DZ       = $42
+OOAP_E_OPERR    = $43
+OOAP_E_BADJOB   = $44                  ;   an operation the card doesn't know, or bad arguments for it
+OOAP_E_NOUCODE  = $45                  ;   the operation's routine isn't in the control store
+OOAP_F_JOBS     = $01                  ; DP_FEATURES's byte 2: JOB works
+OOAP_F_OVERLAYS = $02                  ;   UCLOAD works
+OOAP_F_DOUBLE   = $04                  ;   reserved: full double precision
+NB_IRQ_OOAP     = $20                  ; IRQL bit 5, ID 5: the OO-AP
