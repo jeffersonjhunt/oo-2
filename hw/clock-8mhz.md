@@ -95,14 +95,15 @@ sheet).
   the clock gains.
 - **I/O:** the north bridge inserts one wait state on every cycle to the I/O region, as its default. Slow cards
   (the RP2350 cards, the serial card) keep pulling /WAIT for more. The per-module wait registers (the OO-1's
-  WAIT0-WAIT3) go, by batch 2's proposal ([design.md](design.md#wait-states-and-the-read-budget)).
-- **The ROM:** one wait state, on a 55 ns flash. The ROM runs only during the boot; the system runs from RAM.
+  WAIT0-WAIT3) go (batch 2, decided 2026-12-02; [design.md](design.md#wait-states-and-the-read-budget)).
+- **The ROM:** one wait state, on a 55 ns flash. The ROM runs at boot and in the modes and from the slots
+  that call it ([design.md](design.md#the-banked-rom)); the system runs from RAM.
 - **Only real cycles wait:** an internal cycle (VDA and VPA 0) never does.
 
 ## The RAM card: 3.3 V SRAM ##
 
 **Decided for the OO-1 (2026-11-27); carried to the OO-2,** whose 10.23 MHz needs the 8 ns grade it was laid out
-for. **Batch 2 (proposed, for the owner):** the card is eight 1M × 16 parts, since no 8 ns 2M × 16 was found; the
+for. **Batch 2 (decided 2026-12-02):** the card is eight 1M × 16 parts, since no 8 ns 2M × 16 was found; the
 check and the card's decode are [design.md's](design.md#the-ram-card). 5 V SRAM fast enough for this is legacy, with few suppliers;
 3.3 V SRAM at 8-10 ns (ISSI's IS61WV family) is plentiful and cheaper. The bus stays 5 V; the card translates.
 
@@ -128,7 +129,7 @@ check and the card's decode are [design.md's](design.md#the-ram-card). 5 V SRAM 
 **Decided for the OO-1 (the owner, 2026-11-27): needed for 8.18 MHz, since the interleave doesn't fit; carried to
 the OO-2,** whose kickoff keeps it (its 13b: "writes buffered, reads with wait states"). The figures below are the
 OO-1's; at 10.23 MHz the interleave fits still less, and a cache hit is still answered with no wait states. Batch 4
-(the video card) rewrites this with the card's 512 KB flat aperture, which has no slots. **Batch 2 (proposed):** at
+(the video card) rewrites this with the card's 512 KB flat aperture, which has no slots. **Batch 2 (decided 2026-12-02):** at
 10.23 MHz a miss can't pull /WAIT in time on a zero-wait cycle, so every aperture read takes one built-in wait state,
 a hit answered within it ([design.md](design.md#wait-states-and-the-read-budget)); writes take none. It replaces
 [the interleave](video-card-hw.md#the-interleave-zero-wait-aperture-reads).
@@ -199,7 +200,7 @@ aperture at no wait states till then; the RTL gives the real miss pattern to mod
 
 ## The backplane at 10.23 MHz ##
 
-**Decided for the OO-1 at 8.18 MHz (2026-11-27); recomputed at 10.23 MHz by batch 2 (proposed, for the owner),**
+**Decided for the OO-1 at 8.18 MHz (2026-11-27); recomputed at 10.23 MHz by batch 2 (decided 2026-12-02),**
 with no change: the figures below already hold at a 97.8 ns cycle. /WAIT's sample point and a card's time to pull it
 are [design.md's](design.md#wait-states-and-the-read-budget). With 8 slots (about 16 cm at 20 mm pitch, about 80 pF a line):
 
@@ -239,12 +240,12 @@ which other documents cite.
    with 5 V-tolerant inputs, about 5 ns.
 5. **The cache and /WAIT on the video card, and the 3.3 V RAM card.** *Carried:* decided, and needed all the more at
    10.23 MHz.
-6. **TBSUB at 8.18 MHz.** *The OO-1's only.* **Batch 2 (proposed):** on the OO-2 TBSUB keeps counting native cycles
+6. **TBSUB at 8.18 MHz.** *The OO-1's only.* **Batch 2 (decided 2026-12-02):** on the OO-2 TBSUB keeps counting native cycles
    since the tick, 0-10,227 ([design.md](design.md#the-timebase)).
 7. **The I²C address.** *Carried, still to verify:* the Si5351A's usual address is `$60`, as is the ATECC608B's as
    shipped, and both are on the bridge's bus. Decided: check both datasheets, then order the Si5351A at another
    address (`$61`, say), with the ATECC608B left as shipped.
-8. **Which north bridge revision carries the clock.** *The OO-1's only:* **batch 2 (proposed):** the OO-2's bridge,
+8. **Which north bridge revision carries the clock.** *The OO-1's only:* **batch 2 (decided 2026-12-02):** the OO-2's bridge,
    revision 5 (`$D5`), carries it ([design.md](design.md#the-north-bridge)).
 9. **Does software need to know the clock?** *The OO-1's only:* OODOS 1.0 reports it in `FT_INFO`; OODOS 2.x's
    interface is oodos's.
@@ -252,4 +253,4 @@ which other documents cite.
     the OO-2 it is how 16 MB of 8 ns SRAM is made: eight 2 MB parts, or four 4 MB parts if an 8 ns grade exists.
     **Decided (the owner, 2026-12-02):** check the 2M × 16 parts' speed grades and packages; take eight 1M × 16 if
     no 8 ns 2M × 16 is plentiful. **Checked by batch 2 (2026-12-02):** the 2M × 16 parts found are 10 and 12 ns, so
-    eight 1M × 16 (proposed, for the owner; [design.md](design.md#the-ram-card)).
+    eight 1M × 16 (decided 2026-12-02, batch 2's 17; [design.md](design.md#the-ram-card)).

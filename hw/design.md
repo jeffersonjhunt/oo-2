@@ -10,13 +10,14 @@
 > detail is still a later batch's, and names the batch. Every other section is still the OO-1's text until its
 > batch rewrites it.
 >
-> **Batch 2, "the machine's core" (2026-12-02, branch spec/batch2, a draft for the owner):** the north bridge (its
+> **Batch 2, "the machine's core" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-2s-dispositions-2026-12-02)):** the north bridge (its
 > registers, mode switching, the boot shadow's register, the ROM's pages, the common hole's fate, the timebase), the
 > real-time clock and the random source, module decode, Boot, DMA, Interrupts and Backplane Signals are rewritten
 > for the OO-2, and the OO-1's records they replace (the 62-pin bus, DMA revisions 1 and 2, the common hole's remap,
-> revision 3's and 4's histories, the bus's steps B1-B7) are deleted: oo-1 v1.0.1 keeps them. Batch 2 marks what it
-> chooses **OO-2 (proposed, for the owner)**, each choice one of its open points, and **OO-2 (decided 2026-12-02)**
-> only what the kickoff or batch 1's dispositions decided. The register map that goes with the text is
+> revision 3's and 4's histories, the bus's steps B1-B7) are deleted: oo-1 v1.0.1 keeps them. Its choices were its
+> twenty open points, all decided as recommended; a **proposed** mark is left only where a later batch or design
+> still owns a detail, and names it. The register map that goes with the text is
 > [backplane.inc](../backplane/bios/backplane.inc), whose head says which of its parts are the OO-2's.
 
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
@@ -248,7 +249,7 @@ the bench are to check them.
 |---|---|---|
 | Memory over the backplane: the slowest access time that fits | about 14 ns | **8 ns SRAM** on the RAM card, behind a **5 ns decode**: no wait states, about 6 ns to spare |
 | A card's register read (its CPLD): time to spare | about −6 ns | **one I/O wait state,** which the north bridge inserts on every I/O cycle: about 92 ns to spare |
-| The ROM: the slowest access time that fits | about 39 ns | 55 ns flash with one wait state; the ROM runs only at boot ([the boot shadow](#the-boot-shadow)) |
+| The ROM: the slowest access time that fits | about 39 ns | 55 ns flash with one wait state; the ROM runs at boot ([the boot shadow](#the-boot-shadow)) and in the modes and from the slots that call it ([the banked ROM](#the-banked-rom)), so its wait state costs little |
 
 The OO-1's estimate gave the register read 3 ns and the ROM 47.8 ns, leaving out the bank byte's latch, which it
 counted for memory only. On the OO-2 the I/O and the ROM are in the top megabyte, found by the bank byte too, so
@@ -538,9 +539,8 @@ What the windows also gave, and where it goes:
 north bridge is redesigned for the 65C816. It keeps the timebase, the random number chip and the DS3231 real-time
 clock; it gives vectored interrupts (revision 4's stage that waited for a 65816); the window shadow goes with the
 windows. It holds the boot shadow, the three ROM slots' page registers and Apple IIe mode's map, as batch 1 placed
-them. **OO-2 (proposed, for the owner):** everything in this section that names a register, an offset, a bit or a
-reset value, and the common hole's fate ([below](#the-common-holes-fate)); each is one of
-batch 2's open points, for the owner's dispositions in [the plan](plans/spec.md).
+them. **OO-2 (decided 2026-12-02, batch 2's dispositions):** everything in this section that names a register, an offset, a bit or a reset value, and the
+common hole's fate ([below](#the-common-holes-fate)): batch 2's open points 1, 7, 8, 10, 11, 18 and 19.
 
 It is on the CPU card, beside the CPU, the bank-byte latch, the clock's divider, the DS3231, the random source's
 chip, the flash and the DMA controller. It holds:
@@ -561,7 +561,7 @@ divider at 71.59 MHz (the OO-1's ATF1508AS-7 was rated at about twice the OO-1's
 
 #### Its registers ####
 
-**OO-2 (proposed, for the owner).** The bridge keeps module ID `0xD`, so its registers are the 4 KB block at
+**OO-2 (decided 2026-12-02, batch 2's dispositions).** The bridge keeps module ID `0xD`, so its registers are the 4 KB block at
 `IO_BASE` + `$D000`, `$F8D000` (`NB`). Like every block, its first 128 bytes hold its registers and `+$7F` its ID
 byte ([module decode](#module-decode)); the rest of the block reads `$FF` and drops writes. While the CPU reads or
 writes it, the bridge puts `0xD` on PS0-PS3, so no card answers, and takes one I/O wait state, as for any card.
@@ -618,7 +618,7 @@ happens too.
 
 #### What revision 4 carries, and what goes ####
 
-**OO-2 (proposed, for the owner),** within what the kickoff's 8 and batch 1 decided:
+**OO-2 (decided 2026-12-02, batch 2's dispositions),** within what the kickoff's 8 and batch 1 decided:
 
 | Revision 4's | On the OO-2 | Why |
 |---|---|---|
@@ -640,7 +640,7 @@ happens too.
 #### Mode switching ####
 
 **OO-2 (decided 2026-12-02): native, Apple IIe, and a SNES mode reserved** ([Overview](#overview)). **OO-2
-(proposed, for the owner):** how the register works.
+(decided 2026-12-02, batch 2's dispositions):** how the register works.
 
 - **Native** is the mode after every hard reset: MODE `$00`, the CPU starting in emulation mode as every 65C816
   does, and the ROM putting it in native mode at once.
@@ -650,7 +650,8 @@ happens too.
   the IIe ROM image's reset vector. Only a hard reset leaves it (the reset button, the Console card's START, the
   power). While APPLE is set the bridge's registers, the I/O region and the top megabyte are out of the CPU's sight:
   the IIe's map has no long addresses, and its `$C000` page is the IIe's.
-- **A SNES mode is reserved** in MODE's bit 2, which reads 0 and ignores a 1. Room is left for what batch 1 asked:
+- **A SNES mode is reserved** in MODE's bit 2, which reads 0 and ignores a 1 (the way back below stays **proposed,
+  for the SNES mode's design**). Room is left for what batch 1 asked:
   the map's translation (a mode of the bridge, as Apple IIe mode is), the SNES clock domain on the divider's input,
   and **a way back.** The SNES map has no top megabyte, so a SNES mode's way back would be a hard reset, as Apple IIe
   mode's is, or an NMI the bridge takes on a key (the USB card's Pause/Break) with the OO-2's map put back for its
@@ -660,7 +661,7 @@ happens too.
 
 **OO-2 (decided 2026-12-02, batch 1's 5):** at every reset the shadow is on; while on, the CPU's reads of bank 0 come
 from the ROM's fixed page (flash page 0) and its writes go to bank 0's RAM; the ROM turns it off
-([the boot shadow](#the-boot-shadow)). **OO-2 (proposed, for the owner): BOOTCTL's SHADOW bit.**
+([the boot shadow](#the-boot-shadow)). **OO-2 (decided 2026-12-02, batch 2's dispositions): BOOTCTL's SHADOW bit.**
 
 - **Reset:** 1 at every reset (power-on, a hard reset), 0 if /BOOTSEL is held (the bus spy has loaded RAM). The
   /RESET pulse that enters Apple IIe mode leaves it 0: Apple IIe mode's map comes first anyway.
@@ -673,7 +674,7 @@ from the ROM's fixed page (flash page 0) and its writes go to bank 0's RAM; the 
 
 **OO-2 (decided 2026-12-02, batch 1's 3):** a 2 MB flash of 32 pages of 64 KB, page 0 always at `ROM_FIXED`, three
 slots at `ROM_SLOT0`-`ROM_SLOT2` each with a page register in the bridge, and DMA reading any page directly.
-**OO-2 (proposed, for the owner):** the registers.
+**OO-2 (decided 2026-12-02, batch 2's dispositions):** the registers.
 
 - **ROMPG0-ROMPG2** name the page each slot shows, 0-31 in bits 4-0. A slot may show any page, page 0 included (a
   second view of the fixed page) or the same page as another slot.
@@ -689,8 +690,8 @@ slots at `ROM_SLOT0`-`ROM_SLOT2` each with a page register in the bridge, and DM
 - **The flash is 16 bits wide** on the CPU card (as the OO-1's ROM A was, two halves), so a DMA read of it with WIDE
   moves words.
 
-**The pages' layout** is batch 1's "batch 2's or the ROM work's". **OO-2 (proposed, for the owner), a starting point
-for the ROM work,** which may move anything inside the BIOS's pages:
+**The pages' layout** is batch 1's "batch 2's or the ROM work's". **Decided 2026-12-02 (batch 2's 11) as a starting
+point; proposed in its detail, for the ROM work,** which may move anything inside the BIOS's pages:
 
 | Pages | What |
 |---|---|
@@ -705,8 +706,8 @@ for the ROM work,** which may move anything inside the BIOS's pages:
 #### Emulation mode: the OO-1's I/O view and the system area's guard ####
 
 **OO-2 (decided 2026-12-02, batch 1's 6 and 7):** OODOS 1.x's programs run in bank 0, one at a time; whether OODOS
-2.x offers them the OO-1's I/O at `$00C000-$00C7FF` is OODOS E1's, with batch 2. **OO-2 (proposed, for the owner):
-the hardware side,** EMUCTL. OODOS's side, whether and when it sets the bits, is E1's.
+2.x offers them the OO-1's I/O at `$00C000-$00C7FF` is OODOS E1's, with batch 2. **OO-2 (decided 2026-12-02, batch 2's dispositions):
+the hardware side,** EMUCTL. OODOS's side, whether and when it sets the bits, is still OODOS E1's.
 
 - **IOVIEW.** With it set, the CPU's cycles to `$00C000-$00C7FF` **in emulation mode** (the CPU's E pin high) are
   I/O cycles to the OO-1's layout: `$00C000 + n × $80 + r` goes to module *n*'s block at `$F80000 + n × $1000 + r`,
@@ -728,7 +729,7 @@ OO-2** (the owner, 2026-12-02, batch 1's 6): nothing here reserves it, and the r
 
 #### The common hole's fate ####
 
-**OO-2 (proposed, for the owner): the common hole goes as a remap; its read-only bit stays in kind, as SYSRO.** The
+**OO-2 (decided 2026-12-02, batch 2's dispositions): the common hole goes as a remap; its read-only bit stays in kind, as SYSRO.** The
 kickoff keeps it "in kind" (its 8). What it did on the OO-1, and what is left of each on a flat map:
 
 | The OO-1's hole | On the OO-2 |
@@ -745,7 +746,7 @@ hole's work now happens, by the address alone.
 
 #### The timebase ####
 
-**OO-2 (decided 2026-12-02, the kickoff's 8):** the timebase is kept. **OO-2 (proposed, for the owner):** as revision
+**OO-2 (decided 2026-12-02, the kickoff's 8):** the timebase is kept. **OO-2 (decided 2026-12-02, batch 2's dispositions):** as revision
 4's, with its figures in native cycles at 10.23 MHz.
 
 <a id="the-tick"></a>
@@ -1190,7 +1191,7 @@ bridges' `revision=` options are the OO-1's and don't carry.
 ### Module decode ###
 
 **OO-2 (decided 2026-12-02, batch 1's 1):** I/O is the 64 KB at `IO_BASE` (`$F80000`), 4 KB for each of the 16
-module IDs, and in native mode the CPU's address is the physical one. **OO-2 (proposed, for the owner):** the decode
+module IDs, and in native mode the CPU's address is the physical one. **OO-2 (decided 2026-12-02, batch 2's dispositions):** the decode
 below and the layout inside a block.
 
 The north bridge sorts every CPU cycle by its address (with the bank byte from the latch), after the boot shadow and
@@ -1214,7 +1215,8 @@ aperture and the flash by address and space, never through the boot shadow or Ap
   `$C000 + n × $80`, and **its ID byte at `+$07F`,** card type and revision, so the ROM probes the 16 blocks for
   fitted cards as before. A card's equates move by `IO_BASE + n × $1000 - $C000 - n × $80` and nothing else, until
   the card's batch rewrites them (3 for the device protocol, 4 for video and sound, 5 for the rest).
-- **`+$080-$FFF`: the device protocol's** (batch 3): room for a command area and an event queue. Nothing answers
+- **`+$080-$FFF`: the device protocol's** (**proposed, for batch 3**, which lays it out):
+  room for a command area and an event queue. Nothing answers
   there yet.
 - **A card decodes A0-A11 in full,** with PS0-PS3 its ID, /MEM, /DMA and /IACK high. An address in its block where it
   has no register reads `$FF` (the data lines' pull-ups) and drops writes. No card aliases its 128 bytes across the
@@ -1237,8 +1239,8 @@ the same I/O cycle the bridge would.
 
 **OO-2 (decided 2026-12-02, batch 1's 3 and 5):** the ROM is a 2 MB flash on the CPU card, the fixed page at
 `ROM_FIXED`; at every reset the boot shadow is on and the ROM turns it off. **OO-2 (decided 2026-12-02, carried from
-the OO-1):** the ROM is the normal way to boot, and the bus spy can override it with /BOOTSEL. **OO-2 (proposed, for
-the owner):** the steps' detail. The ROM itself is a new native BIOS, ported card by card (the kickoff's 11); what it
+the OO-1):** the ROM is the normal way to boot, and the bus spy can override it with /BOOTSEL. **OO-2 (decided 2026-12-02,
+batch 2's dispositions):** the steps' detail. The ROM itself is a new native BIOS, ported card by card (the kickoff's 11); what it
 does after the steps below is the ROM work's (roadmap C6).
 
 **From the ROM (normal)**
@@ -1280,7 +1282,7 @@ trace with the emulator's. The machine works without it.
 **OO-2 (decided 2026-12-02):** the OO-1's DMA controller, revision 3's eight channels, carried to the OO-2 (the
 kickoff's 5 and 7: DMA by module ID, as the bus is), with **24-bit addresses over 16 MB**
 ([the plan](plans/spec.md)); **a bit in a channel's registers sends its top-megabyte addresses to the RAM under it**
-(batch 1's 9); **DMA reads any flash page directly** (batch 1's 3). **OO-2 (proposed, for the owner):** the register
+(batch 1's 9); **DMA reads any flash page directly** (batch 1's 3). **OO-2 (decided 2026-12-02, batch 2's dispositions):** the register
 map below, the space bytes that carry those two, and the ID.
 
 It stays **on the CPU card,** beside the north bridge (the OO-1's decision of 2026-11-14), with module ID `0x8`, so
@@ -1296,7 +1298,7 @@ keeps them.
 
 ### DMA registers ###
 
-**OO-2 (proposed, for the owner).** Channel n's registers are the 16 bytes at `DMA` + `$10 × n` (`DMA_B0`-`DMA_B7`),
+**OO-2 (decided 2026-12-02, batch 2's dispositions).** Channel n's registers are the 16 bytes at `DMA` + `$10 × n` (`DMA_B0`-`DMA_B7`),
 at revision 3's offsets; the shared registers sit in the spare bytes, where revision 3 had them. The two new
 registers take two of revision 3's reserved bytes.
 
@@ -1334,7 +1336,7 @@ register is the name plus DMA_Bn: . The values: `DMA_ID_V4`, `DMA_B0`, `DMA_B1`,
 
 ### Transfers ###
 
-**OO-2 (decided 2026-12-02, carried):** revision 3's transfers, on the OO-2's bus. **OO-2 (proposed, for the owner):**
+**OO-2 (decided 2026-12-02, carried):** revision 3's transfers, on the OO-2's bus. **OO-2 (decided 2026-12-02, batch 2's dispositions):**
 the figures at 10.23 MHz, and how a space reaches the bus.
 
 - **Taking the bus.** The controller pulls RDY low, which stops the W65C816S (on a write cycle too), then BE low,
@@ -2882,7 +2884,7 @@ an Apple program does can leave by accident.
 
 **OO-2 (decided 2026-12-02): interrupts are vectored** (the kickoff's 6, north bridge revision 4's stage that waited
 for a 65816), **the native and emulation vectors come from bank 0's system area** (batch 1's 4: `$00FFE0-$00FFFF`),
-and **per-CPU routing is reserved** (the kickoff's 19). **OO-2 (proposed, for the owner):** how a card's interrupt
+and **per-CPU routing is reserved** (the kickoff's 19). **OO-2 (decided 2026-12-02, batch 2's dispositions):** how a card's interrupt
 looks on the bus, how the vector is made, the priority, and the uses of NMI and ABORT below.
 
 ### A card's interrupt on the bus ###
@@ -3206,8 +3208,8 @@ modules chosen by A18–A19).
 24 address lines, a 16-bit data bus, memory chosen by its address, DMA by module ID, one backplane of 8 slots, and
 /WAIT for slow cards, with **the wait-state budget recomputed for 10.23 MHz**; **a pin reserved for /ML and a second
 bus-master slot** (the kickoff's 19); **I/O at `$F80000`, 16 module IDs of 4 KB** (batch 1's 1); **a bus line that
-sends DMA to the RAM under the top megabyte** (batch 1's 9, which left the line to this batch). **OO-2 (proposed, for
-the owner):** which line is which, the cycles' details at 10.23 MHz, and the uses of the spare and reserved
+sends DMA to the RAM under the top megabyte** (batch 1's 9, which left the line to this batch). **OO-2 (decided 2026-12-02,
+batch 2's dispositions):** which line is which, the cycles' details at 10.23 MHz, and the uses of the spare and reserved
 contacts.
 
 The pin-out draft is [modules.md](modules.md)'s; its positions stay the owner's. The OO-1's 62-pin bus and its
@@ -3233,7 +3235,7 @@ keeps them ([its design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/h
 
 #### The lines ####
 
-**OO-2 (decided 2026-12-02, carried), with the changes marked proposed.** Dir is seen from the CPU card, as in
+**OO-2 (decided 2026-12-02, carried), with batch 2's changes marked (decided 2026-12-02 too).** Dir is seen from the CPU card, as in
 modules.md.
 
 | Line | Dir | What it does |
@@ -3254,17 +3256,17 @@ modules.md.
 | /WAIT | in | a slow card's wait states ([below](#wait-states-and-the-read-budget)) |
 | /RESET, /BOOTSEL | in/out, in | reset; the bus spy's boot from RAM |
 | AMODE | out | Apple IIe mode is active |
-| SYNC | out | **proposed:** an opcode fetch, VDA and VPA both high ([below](#vda-and-vpa-on-the-bus)) |
+| SYNC | out | **batch 2:** an opcode fetch, VDA and VPA both high ([below](#vda-and-vpa-on-the-bus)) |
 | VPB | out | a vector fetch |
-| **/TOPRAM** | out (master) | **proposed, on spare RSV0:** this memory cycle is for the RAM under the top megabyte ([below](#the-ram-under-the-top-megabyte-topram)) |
-| **/ML** | out | **proposed, on spare RSV1:** the CPU's memory lock, held through a read-modify-write; reserved for two CPUs |
-| **/BREQ2, /BGNT2** | in, out | **proposed, on BR0 and BR1:** the second bus master's request and grant; reserved for two CPUs. BR2 stays reserved |
+| **/TOPRAM** | out (master) | **batch 2, on spare RSV0:** this memory cycle is for the RAM under the top megabyte ([below](#the-ram-under-the-top-megabyte-topram)) |
+| **/ML** | out | **batch 2, on spare RSV1:** the CPU's memory lock, held through a read-modify-write; reserved for two CPUs |
+| **/BREQ2, /BGNT2** | in, out | **batch 2, on BR0 and BR1:** the second bus master's request and grant; reserved for two CPUs. BR2 stays reserved |
 
 <a id="taking-and-giving-back-the-bus"></a>
 
 #### The cycles ####
 
-**OO-2 (decided 2026-12-02, carried; proposed where marked).** The master holding the bus drives /MEM, PS0-PS3,
+**OO-2 (decided 2026-12-02: carried, and batch 2's).** The master holding the bus drives /MEM, PS0-PS3,
 A0-A23, RWB, /OE, /WORD and /TOPRAM: normally the CPU card (the north bridge, or the DMA controller beside it); the
 Console card or the bus spy once it has taken the bus with BE. In a BE handover the backplane's pull-ups hold /MEM,
 /DMA, /IACK, /WORD, /OE and /TOPRAM high, PS0-PS3 at `0xF` and RWB high, so the cycle selects nothing; a master taking
@@ -3296,8 +3298,8 @@ address, and /WORD is low. The CPU's cycles are byte cycles; DMA with WIDE makes
 #### VDA and VPA on the bus ####
 
 **OO-2 (decided 2026-12-02, batch 1):** the north bridge makes no bus cycle and inserts no wait state on a cycle
-with VDA and VPA both 0 ([CPU and clocks](#vda-and-vpa-no-waits-on-idle-cycles)). **OO-2 (proposed, for the
-owner):** what the backplane sees.
+with VDA and VPA both 0 ([CPU and clocks](#vda-and-vpa-no-waits-on-idle-cycles)). **OO-2 (decided 2026-12-02, batch 2's
+dispositions):** what the backplane sees.
 
 - **An internal cycle is an idle cycle** on the backplane: /MEM and /OE high, RWB a read, PS0-PS3 `0xF`. Nothing
   answers, no strobe is made, and a register with a read side effect is never touched by one (on the OO-1 the
@@ -3313,7 +3315,7 @@ owner):** what the backplane sees.
 #### The RAM under the top megabyte: /TOPRAM ####
 
 **OO-2 (decided 2026-12-02, batch 1's 9):** a bit in a DMA channel's registers sends its top-megabyte addresses to
-the RAM; this batch chooses the line. **OO-2 (proposed, for the owner): /TOPRAM, a line of its own, on the draft
+the RAM; this batch chooses the line. **OO-2 (decided 2026-12-02, batch 2's dispositions): /TOPRAM, a line of its own, on the draft
 pin-out's spare RSV0.**
 
 - **The RAM card** answers a /MEM-low cycle when its address is below `TOPMB`, or when /TOPRAM is low, whatever
@@ -3339,8 +3341,8 @@ pin-out's spare RSV0.**
 
 **OO-2 (decided 2026-12-02, carried):** one backplane of 8 slots, passive; memory is one card, by address; the CPU
 card carries the CPU, the north bridge, the clock, the DS3231, the random source's chip, the DMA controller and the
-flash; the module IDs (16, `0xF` never a card's) bound the cards with registers, not the slots. **OO-2 (proposed, for
-the owner):** the contacts below.
+flash; the module IDs (16, `0xF` never a card's) bound the cards with registers, not the slots. **OO-2 (decided 2026-12-02,
+batch 2's dispositions):** the contacts below.
 
 **The module IDs:**
 
@@ -3366,7 +3368,7 @@ the owner's board design, as on the OO-1.
 **The spare and reserved contacts.** The OO-1's draft left two spares (RSV0, RSV1) and three reserved contacts
 (BR0-BR2) for a bridged expansion bus. The OO-2 needs three lines more:
 
-| Contact | The OO-1's draft | **The OO-2 (proposed)** |
+| Contact | The OO-1's draft | **The OO-2 (decided 2026-12-02, batch 2's 4 and 5)** |
 |---|---|---|
 | RSV0 | spare | **/TOPRAM** (above) |
 | RSV1 | spare | **/ML,** reserved: the CPU card drives it from the W65C816S's MLB, so a trace sees locked sequences; a later arbiter for two CPUs keeps the bus for the CPU that holds it |
@@ -3377,7 +3379,8 @@ the owner's board design, as on the OO-1.
   (the kickoff's 19). Nothing in the first OO-2 uses it; the slot takes any card meanwhile. The arbiter would be the
   DMA controller's, which already decides who holds the bus; how a second CPU shares cycles with the first is that
   design's.
-- **The bridged expansion bus** loses two of its three contacts. On the OO-1 it was possible, not designed, with
+- **The bridged expansion bus** loses two of its three contacts (the owner, 2026-12-02, batch 2's 5: the OO-1's
+  reserved contacts are given to SMP). On the OO-1 it was possible, not designed, with
   the OO-AP its likely only device; the OO-2 makes the OO-AP a card (the kickoff's 17). If it is ever wanted, it
   needs contacts of its own.
 - **The Console card and the bus spy** stay bus masters by BE and RDY, as on the OO-1: they halt the CPU and drive
@@ -3392,7 +3395,7 @@ the owner's board design, as on the OO-1.
 
 **OO-2 (decided 2026-12-02): 16 MB of 8 ns SRAM** (the kickoff's 2 and 3), the 3.3 V card the OO-1 laid out, behind
 5 V-tolerant decode and translators ([clock-8mhz.md](clock-8mhz.md#the-ram-card-33-v-sram)); **check the 2M × 16
-grades, else eight 1M × 16** (batch 1's 14). **OO-2 (proposed, for the owner): eight 1M × 16 parts.**
+grades, else eight 1M × 16** (batch 1's 14). **OO-2 (decided 2026-12-02, batch 2's dispositions): eight 1M × 16 parts.**
 
 - **The check (2026-12-02).** The 2M × 16 asynchronous SRAMs found (ISSI's IS61WV204816 family, the 3.3 V BLL and
   the 1.8 V ALL) come at 10 ns and 12 ns; no 8 ns grade was found. The 1M × 16 family (ISSI's IS61WV102416, its
@@ -3410,7 +3413,7 @@ grades, else eight 1M × 16** (batch 1's 14). **OO-2 (proposed, for the owner): 
 **OO-2 (decided 2026-12-02):** /WAIT, open drain, pulled up on the backplane, is how any card asks for wait states;
 the north bridge turns it into RDY for the CPU and the DMA controller stretches its grant by it; RDY stays the DMA
 controller's and the Console card's; 8 ns SRAM with no wait states, one wait state on every I/O cycle and on the ROM
-(the kickoff's 2, batch 1's 13). **OO-2 (proposed, for the owner):** the per-module wait registers dropped, the
+(the kickoff's 2, batch 1's 13). **OO-2 (decided 2026-12-02, batch 2's dispositions):** the per-module wait registers dropped, the
 aperture's read wait state, and /WAIT's timing below.
 
 **The budget at 10.23 MHz,** a cycle 97.8 ns, PHI2 low 41.9 ns then high 55.9 ns, with the OO-1's assumed delays
@@ -3421,7 +3424,7 @@ aperture's read wait state, and /WAIT's timing below.
 | RAM | 0 | no | 8 ns SRAM: about 6 ns to spare ([clock-8mhz.md](clock-8mhz.md#the-read-budget-at-1023-mhz)) |
 | I/O: every card's registers, the bridge's and DMA's own, the interrupt poll | **1** | yes | a CPLD's register read is about 6 ns short in one cycle; with one wait state about 92 ns to spare |
 | The ROM (the CPU's) | **1** | no | 55 ns flash: about 39 ns fits in one cycle |
-| The aperture: a read | **1, proposed** | yes, a cache miss | below |
+| The aperture: a read | **1** | yes, a cache miss | below |
 | The aperture: a write | 0 | yes, the card's write FIFO full | the card holds /WAIT low while its FIFO is full, a level known before the cycle |
 | An internal cycle (VDA and VPA 0), the reserved range | none | no | no bus cycle |
 | DMA: a fly-by, memory to memory, the polls | 0 | yes | the controller drives the address early, not through the latch |
@@ -3442,12 +3445,12 @@ aperture's read wait state, and /WAIT's timing below.
 - **Letting go.** With about 470 Ω and 80 pF the line rises in about 26 ns ([the backplane at 10.23
   MHz](clock-8mhz.md#the-backplane-at-818-mhz)), so a card lets /WAIT go at least 30 ns before the sample point of
   the last cycle it wants stretched.
-- **The aperture's reads (proposed change):** batch 1 carried the OO-1's rule that the aperture answers a cache hit
+- **The aperture's reads (decided 2026-12-02, batch 2's 13, changing batch 1's rule):** batch 1 carried the OO-1's rule that the aperture answers a cache hit
   with no wait states and pulls /WAIT on a miss. At 10.23 MHz a miss can't be signalled in time on a zero-wait cycle
   (by the estimate the card knows about 75 ns in, against the 70 ns sample point). So the bridge inserts one wait
   state on every aperture read, a hit answered within it and a miss stretched by /WAIT, as the kickoff's own table
-  for 13b has it ("writes buffered, reads with wait states"); writes stay at none. The video card's batch (4) may win
-  the zero-wait read back with a faster tag check, measured on its RTL.
+  for 13b has it ("writes buffered, reads with wait states"); writes stay at none. **Proposed, for batch 4:** the video
+  card's batch may win the zero-wait read back with a faster tag check, measured on its RTL.
 - **The CPU's RDY pin.** The W65C816S drives RDY low itself while it waits after WAI. The CPU card keeps the CPU's
   pin apart from the backplane's RDY (an open-drain buffer each way), so a WAI never reads as a master's halt and the
   CPU's pin is never driven against.

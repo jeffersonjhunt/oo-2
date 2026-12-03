@@ -1,7 +1,7 @@
 # Plan: the OO-2's design spec
 
-**Status: answered (2026-12-02); batch 1 merged; batch 2 drafted (spec/batch2), for the owner's dispositions.** The
-kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
+**Status: answered (2026-12-02); batch 1 merged; batch 2 decided (spec/batch2, the owner's dispositions below).**
+The kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
 ([PORTS.md](../../PORTS.md)). This plan says how the spec is written from them: where it lives, in what order, and
 how each part is reviewed. The questions are at the end, each with a recommendation; the owner's answers are recorded
 below them before any section is written.
@@ -114,3 +114,36 @@ which is replaced.
 15. clock-8mhz.md cut to the OO-2's clock record. As recommended.
 16. MOD playback stays in the sound card's first OO-2 firmware (the kickoff's 16); the kickoff's "None of these is in
     the first OO-2" now names it as the exception.
+
+## Batch 2's dispositions (2026-12-02)
+
+**The owner, 2026-12-02,** on batch 2's twenty open points (spec/batch2): every one as recommended.
+
+1. The north bridge's register map at `$F8D000`, the OO-1's offsets kept where they can be, ID `$D5`.
+2. A module's 4 KB block: the OO-1's 128 bytes first, the ID byte at `+$7F`, A0-A11 decoded in full; `+$080-$FFF`
+   left for batch 3.
+3. The interrupt poll answers on D(ID) across D0-D15, as the DMA request poll does.
+4. /TOPRAM, on spare RSV0, for the RAM under the top megabyte; the Console card and the bus spy may drive it too.
+5. /ML on RSV1, and the second bus master's /BREQ2 and /BGNT2 on BR0 and BR1; BR2 stays reserved. **This gives up
+   the OO-1's reserved bridged-expansion-bus contacts (BR0-BR2) for SMP:** a bridged expansion bus, if ever wanted,
+   needs contacts of its own. The second bus-master slot is the one beside the CPU card.
+6. Vectored IRQs in native mode only: IVBASE + 4 × ID, entry 15 spurious, fixed priority lowest ID first, no mask
+   in the bridge; IRQWHO for emulation mode.
+7. EMUCTL: IOVIEW, SYSRO and ABORT, 0 at every reset; their use is OODOS E1's.
+8. The common hole dropped as a remap; its RO kept in kind as SYSRO.
+9. SYNC carries VDA AND VPA; VDA and VPA not on the backplane; VPB kept.
+10. BOOTCTL's SHADOW can only be written to 0.
+11. ROMPG0-ROMPG2 reset to pages 1, 2 and 3; ROMCTL's FLWE; a 16-bit flash; the page layout a starting point for
+    the ROM work.
+12. WAIT0-WAIT3 dropped: one fixed I/O wait state, more by /WAIT.
+13. Aperture reads take one built-in wait state, writes none (batch 1's zero-wait hit changed); batch 4 may win it
+    back on the card's RTL.
+14. /WAIT sampled 28 ns before the PHI2 fall; a zero-wait cycle is stretched only by /WAIT held as a level before
+    it. To check on the bench.
+15. ABORTB driven by the bridge alone, for the system area's guard.
+16. DMA: ASPACE and DSPACE at `$n3` and `$nB`, ID `$84`, COUNT kept at 16 bits, no built-in wait state but a
+    flash read's.
+17. The RAM card: eight 1M × 16 8 ns parts (no 8 ns 2M × 16 found, 2026-12-02).
+18. The millisecond mirror (MIRCTL) and the tick hook's divider (TBDIV) carried.
+19. TBSUB in native cycles, 0-10,227.
+20. A SNES mode's way back (a hard reset, or an NMI the bridge takes) left to the SNES mode's design.

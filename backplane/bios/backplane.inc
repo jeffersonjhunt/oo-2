@@ -5,7 +5,7 @@
 ;   - OO-2 (batch 1, 2026-12-02): the memory map and the clock, the first part below. Every name in it is in
 ;     hw/design.md's text. The windows (WIN0-WIN3, VEC, WIN0H-WIN3H, VECH, MAP), the window shadow (SHCTL-SHEXIT),
 ;     the window bits and the OO-1's aperture addresses are deleted.
-;   - OO-2 (batch 2, 2026-12-02, a draft for the owner): the north bridge, the interrupt poll's bits and the DMA
+;   - OO-2 (batch 2, 2026-12-02, the owner's dispositions the same day): the north bridge, the interrupt poll's bits and the DMA
 ;     controller, in the same part, at their OO-2 blocks (IO_BASE + module ID x $1000). Every name in it is in
 ;     hw/design.md's text. The common hole (HOLE), WAIT0-WAIT3 and the OO-1's bridge and controller IDs are deleted.
 ;   - Still the OO-1's: everything after it, the cards. Every card keeps the OO-1's registers, at the OO-1's I/O
@@ -45,7 +45,7 @@ APPLE_ROM       = $0EC000              ; Apple IIe mode: the IIe ROM image, $C00
 ; The emulator's is oo-2.machine's `clock cpu ticks=28`. A plain number, for the tools that read this file.
 HZ              = 10227272
 
-; OO-2 (batch 2, proposed, for the owner): the north bridge (module D), its block at IO_BASE + $D000
+; OO-2 (batch 2, decided 2026-12-02): the north bridge (module D), its block at IO_BASE + $D000
 ; (hw/design.md, "The north bridge"). A module's block: the OO-1's 128 bytes of registers first, the ID byte at
 ; +$7F, the rest the device protocol's (batch 3). Every register takes the I/O wait state. SEC and MS0 latch,
 ; RNGDATA gives up its byte, and IRQWHO, IRQL and IRQH each make a poll cycle when read: read each with an 8-bit
@@ -121,7 +121,7 @@ NB_TB_SYNC      = $10                  ; TBCTL: MSS is in step with the DS3231's
 NB_MIR_MIRE     = $80                  ; MIRCTL: each tick requests the mirror (channel 7, CARD $0D)
 NB_MIR_MLATE    = $40                  ; MIRCTL: a tick came while the last request still waited; write 1 to clear
 
-; OO-2 (batch 2, proposed): the interrupt poll's bits (hw/design.md, "Interrupts"). Each card answers on D(ID):
+; OO-2 (batch 2, decided 2026-12-02): the interrupt poll's bits (hw/design.md, "Interrupts"). Each card answers on D(ID):
 ; IRQL bit n is ID n, IRQH bit n ID 8 + n; 0 = interrupting. The same bits as the OO-1's.
 NB_IRQ_VIA      = $40                  ; IRQL bit 6, ID 6: the serial card (its UARTs, LPT or VIA)
 NB_IRQ_DMA      = $01                  ; IRQH bit 0, ID 8: the DMA controller's terminal counts
@@ -130,7 +130,7 @@ NB_IRQ_SOUND    = $04                  ; IRQH bit 2, ID A: the sound card
 NB_IRQ_USB      = $08                  ; IRQH bit 3, ID B: the USB card
 NB_IRQ_NB       = $20                  ; IRQH bit 5, ID D: the north bridge (TBCTL's MSF)
 
-; OO-2 (batch 2, proposed): the DMA controller (module 8), on the CPU card, its block at IO_BASE + $8000
+; OO-2 (batch 2, decided 2026-12-02): the DMA controller (module 8), on the CPU card, its block at IO_BASE + $8000
 ; (hw/design.md, "DMA"). Revision 3's map: channel n's registers at DMA + $10 n, so channel n's register is
 ; DMA_ADDR + DMA_Bn (or DMA_ADDR,X with X = DMA_Bn); the shared ones in the spare bytes. New: ASPACE and DSPACE,
 ; each side's space (the CPU's view, the RAM under the top megabyte by /TOPRAM, or the flash).

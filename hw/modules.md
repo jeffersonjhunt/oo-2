@@ -3,10 +3,11 @@
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
 > OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
 >
-> **The OO-2's spec, batch 2 (2026-12-02, a draft for the owner):** the pin-out's signals are the OO-2's, as
-> [design.md, "Backplane Signals"](design.md#backplane-signals) proposes them: SYNC carries VDA and VPA both high;
+> **The OO-2's spec, batch 2 (decided by the owner 2026-12-02):** the pin-out's signals are the OO-2's, as
+> [design.md, "Backplane Signals"](design.md#backplane-signals) has them: SYNC carries VDA and VPA both high;
 > the spares become /TOPRAM (RSV0) and /ML (RSV1); BR0 and BR1 become the second bus master's /BREQ2 and /BGNT2, and
-> BR2 stays reserved. The positions are still the owner's. The module ID list's memory rows are the OO-2's.
+> BR2 stays reserved; the OO-1's bridged expansion bus gives up its contacts to SMP. The positions are still the
+> owner's. The module ID list's memory rows are the OO-2's.
 
 ## Chain ##
 
@@ -91,18 +92,18 @@ again at once (B6, review rounds 2 and 3).
 | A46 | GND | | ground, beside OSC |
 | A47 | VPB | OUT | vector pull (the north bridge's vector rule) |
 | A48 | TC | OUT | terminal count, with a transfer's last byte or word (the DMA controller) |
-| A49 | /TOPRAM | OUT (master) | proposed (batch 2): this memory cycle is for the RAM under the top megabyte; the DMA controller pulls it for a channel whose space says so; pulled up |
+| A49 | /TOPRAM | OUT (master) | batch 2: this memory cycle is for the RAM under the top megabyte; the DMA controller pulls it for a channel whose space says so; pulled up |
 | B1 | GND | | ground |
 | B2 | +5V | | power |
 | B3 | +5V | | power |
 | B4 | +5V | | power |
 | B5 | GND | | ground |
-| B6 | /BREQ2 | IN | proposed (batch 2), reserved: the second bus master's request, from the second bus-master slot; pulled up |
-| B7 | /BGNT2 | OUT | proposed (batch 2), reserved: the second bus master's grant |
+| B6 | /BREQ2 | IN | batch 2, reserved: the second bus master's request, from the second bus-master slot; pulled up |
+| B7 | /BGNT2 | OUT | batch 2, reserved: the second bus master's grant |
 | B8 | BR2 | | reserved: routed to every slot, no card connects it |
 | B9 | /DREQ | IN | a card's DMA request; one open-drain line all cards share, pulled up |
 | B10 | GND | | ground |
-| B11 | /ML | OUT | proposed (batch 2), reserved for two CPUs: the CPU's memory lock (MLB), held through a read-modify-write |
+| B11 | /ML | OUT | batch 2, reserved for two CPUs: the CPU's memory lock (MLB), held through a read-modify-write |
 | key | | | |
 | B12 | GND | | ground |
 | B13-B16 | A0-A3 | OUT (master) | address; A0-A6 are also a card's register select |

@@ -2,6 +2,9 @@
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
 > OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+>
+> **Note (batch 2, 2026-12-02):** this file still names registers that batch 2 removed from backplane.inc
+> (`DMA_ID_V3`, `NB_ID_V1`, `NB_ID_V2`, `NB_ROM`, `NB_RO`, `NB_WIN1`); batch 5 (the diagnostics) rewrites it.
 
 Nov 13, 2026 · @Jefferson
 
