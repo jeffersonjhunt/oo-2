@@ -82,16 +82,20 @@ Each line has one of three notes:
 
 - `backplane/bios/backplane.inc`: **redesign**, the starting register map; OODOS 2.x takes the OO-2's from here. **Ported 2026-12-02.**
 - `backplane/bios/` structure: the jump table at `$C800`, the flash blocks' layout, `bios.cfg`: **redesign**, the
-  6502-mode entries and a 65C816's native vectors to decide.
+  6502-mode entries and a 65C816's native vectors to decide. **Redesigned 2026-12-03 (C6's R0 and R1):**
+  [hw/bios.md](hw/bios.md), fresh 65816 code.
 - The BIOS's boot, SD, video and input code (`bios.s`, `sd.s`, `video.s`, `input.s`): **redesign**, ported per
   card.
 - `wozmon.s`, `apple.s`, `flash.s`: **OO-1 only** unless the owner wants them (the monitor could be **as-is**).
-- `backplane/bios/romsum.py` and `romsplit.py`: **as-is**.
+  The OO-2's monitor is its own (`monitor.s`, 2026-12-03): the OO-1 monitor's commands at 24 bits, no code taken.
+- `backplane/bios/romsum.py` and `romsplit.py`: **as-is**. **`romsplit.py` ported 2026-12-03.**
 - `backplane/bios/font/` (the VGA 8x16 font, CC BY-SA 4.0) and `splash/` (the splash generators): **as-is**.
+  **`font/` ported 2026-12-03,** with its licence.
 - `backplane/bios/demo/` and `demo.s`: **OO-1 only**, the video demo.
 - The diagnostics (`diag*.s`, `diag*.inc`, `hw/diag.md`) and `backplane/oohw/`: **redesign**, per card, from the
   same plan. **`hw/diag.md` ported 2026-12-02;** the sources stay behind for the ROM work.
 - `machine/backplane.machine`: **redesign**, as a new `oo-2.machine` for ooe-6502, with its clock as config.
+  **Done 2026-12-03:** [`machine/oo-2.machine`](machine/oo-2.machine), in the kit `oo2/0.1`.
 - `tools/clock_literals.py`: **as-is**, the rule that the clock is one constant.
 - `docs/` (the OO-1 Technical Reference and its check against `backplane.inc`): **redesign**, the same book and
   check for the OO-2.

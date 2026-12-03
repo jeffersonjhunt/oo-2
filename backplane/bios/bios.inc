@@ -1,0 +1,116 @@
+; bios.inc: what the OO-2 BIOS's source files share (hw/design.md, "The banked ROM" and "Boot"; hw/bios.md).
+;
+; The BIOS is a W65C816S program in the CPU card's 2 MB flash. Page 0 is always at ROM_FIXED ($FF0000); pages 1-3
+; are linked into the slots they run in (bios.cfg):
+;
+;   page 0  ROM_FIXED  the core: reset, the copy into bank 0, the jump table, the far call, the console (COM1 and
+;                      the screen), the keys, the interrupts' set-up, and the system area's image ($FFF800 up)
+;   page 1  slot 0     the monitor
+;   page 2  slot 1     the drivers' slot: the video card's console and the card table
+;   page 3  slot 1     the drivers' slot too: the SD card; and the font, which DMA reads from the flash
+;
+; Slot 0 keeps page 1 (the monitor) once the monitor runs; slot 1 shows whichever driver page is called, switched by
+; the far call (FAR below), and given back after; slot 2 isn't used by R1's code. Code in a slot never switches its
+; own slot: a call to another page goes through the far call in page 0, which refuses one that would.
+;
+; Conventions, everywhere in the BIOS: native mode; A, X and Y 8 bits (M and X set) unless a routine says it widens
+; them, and back to 8 bits before it returns; D = BIOS_DP (bank 0's system area), so the BIOS's variables are its
+; direct page; the data bank register is never relied on: memory and I/O are reached by long addresses (`f:`) or
+; long pointers in the direct page (`[ptr]`). A string is 0-ended.
+
+        .p816
+        .smart  off
+
+        .include "backplane.inc"
+
+; The BIOS's version: the banner says it, and BIOS_VERSION gives it. The first kit is oo2/0.1 (the owner, 2026-12-03).
+BIOS_MAJOR      = 0
+BIOS_MINOR      = 1
+.define BIOS_TITLE "OO-2 BIOS 0.1"
+
+; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
+; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
+; it into bank 0 with the shadow still on. So the direct page and the buffers start at 0, the entry code and the IRQ
+; table are in place, and the vectors are the image's.
+BIOS_DP         = $F800                ; $00F800-$00F8FF: the BIOS's direct page (bank 0)
+SYS_CODE        = $00F900              ; $00F900-$00FAFF: the system area's code (the interrupts' entry, the handlers)
+LINE            = $00FB00              ; $00FB00-$00FB7F: the monitor's input line
+LINE_SIZE       = $80
+KEYRING         = $00FB80              ; $00FB80-$00FBBF: the keys, put there by the interrupts
+KEYRING_SIZE    = $40                  ;   a power of two
+SECBUF          = $00FC00              ; $00FC00-$00FDFF: a sector's buffer (the B command's)
+SECTOR_SIZE     = 512
+STACK_TOP       = $00FF7F              ; $00FE00-$00FF7F: the stack, from its top down
+IVTABLE         = $00FF80              ; $00FF80-$00FFBF: the IRQ vector table, IVBASE's reset value
+                                       ; $00FFC0-$00FFDF: free; $00FFE0-$00FFFF: the vectors
+
+; --- the flash pages and their slots ----------------------------------------------------------------------------
+PAGE_MONITOR    = 1                    ; the monitor, in slot 0
+PAGE_CARDS      = 2                    ; the video console and the card table, in slot 1
+PAGE_SD         = 3                    ; the SD card, in slot 1; the font
+FONT_PAGE       = 3                    ; the font's flash page: DMA reads it by DMA_SP_FLASH, no slot
+FONT_SIZE       = 4096                 ; 256 characters of 16 rows
+
+; A far call: JSL far_call, then the target's 24-bit address and its flash page (core.s). The target runs with that
+; page in its slot, returns by RTL, and the slot gets its page back. Pages 1-3 are each linked into one slot, so the
+; link checks that the target's bank is the page's slot.
+.macro FAR target, page
+        .if page = PAGE_MONITOR
+        .assert ^(target) = ^ROM_SLOT0, lderror, "FAR: the monitor's page is linked in slot 0"
+        .elseif page = PAGE_CARDS .or page = PAGE_SD
+        .assert ^(target) = ^ROM_SLOT1, lderror, "FAR: a driver page is linked in slot 1"
+        .else
+        .error "FAR: a page the BIOS doesn't link"
+        .endif
+        jsl     far_call
+        .faraddr target
+        .byte   page
+.endmacro
+
+; Print the 0-ended string at the 24-bit address `addr` on the console (core.s's puts: COM1 and the screen).
+.macro PUTS addr
+        lda     #<(addr)
+        sta     ptr
+        lda     #>(addr)
+        sta     ptr + 1
+        lda     #^(addr)
+        sta     ptr + 2
+        jsl     puts
+.endmacro
+
+; Branches that reach anywhere in the bank: on carry set, and on not equal.
+.macro JCS target
+        bcc     :+
+        jmp     target
+:
+.endmacro
+.macro JNE target
+        beq     :+
+        jmp     target
+:
+.endmacro
+
+; Widths, with ca65 told.
+.macro A16
+        rep     #$20
+        .a16
+.endmacro
+.macro A8
+        sep     #$20
+        .a8
+.endmacro
+.macro AXY16
+        rep     #$30
+        .a16
+        .i16
+.endmacro
+.macro AXY8
+        sep     #$30
+        .a8
+        .i8
+.endmacro
+
+; --- what the files share: core.s's direct page variables and page 0's routines (JSL: the fixed page is always
+; there). Each file's other variables are in its own .zeropage, which the link puts in the one direct page.
+.globalzp ptr, tmp, scr_on, scr_cells, scr_row, scr_col, scr_top, vblk
+.global far_call, puts, putc, puthex, crlf, space, getc, keyhit, ms_start, ms_late, monitor_entry, scr_clear

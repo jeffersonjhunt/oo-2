@@ -8,7 +8,9 @@ the OO-1: the OO-1 is frozen at 1.0, and the OO-2 takes from it only what is cho
 owner's kickoff (2026-12-02, [hw/kickoff.md](hw/kickoff.md)) decided what the OO-2 is: a W65C816S at 10.23 MHz with
 16 MB of RAM, Apple IIe mode kept, the OO-1's bus and cards carried over. The chosen documents are ported ([PORTS.md](PORTS.md)), and the design
 spec is written: [hw/design.md](hw/design.md), with its register map in `backplane/bios/backplane.inc`, decided in six
-batches ([hw/plans/spec.md](hw/plans/spec.md)). The emulator work is next, in ooe-6502, then the ROM.
+batches ([hw/plans/spec.md](hw/plans/spec.md)). The emulator runs the OO-2 (ooe-6502), and the ROM BIOS's first
+stages are here: `backplane/bios/` ([hw/bios.md](hw/bios.md)), the machine file `machine/oo-2.machine`, and the kit
+`oo2/0.1` they make for the emulator (`tools/make_kit.py`).
 
 ## Where its parts come from
 

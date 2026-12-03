@@ -205,6 +205,7 @@ DMA_MOD_NB      = $0D                  ;   the north bridge's: channel 7's inter
 ; block, or a value: a protocol card n's register is IO_BASE + n * IO_BLOCK + DP_name, or DP_name,X with the data
 ; bank at $F8 and X = n * IO_BLOCK. +$000-$07F stay the card's own registers (the ID at +$07F).
 IO_BLOCK        = $1000                ; a module's block: module n's at IO_BASE + n x IO_BLOCK
+IO_ID           = $07F                 ; a module's ID byte, in its block: card type and revision; $FF an empty slot
 DP_MAGIC        = $080                 ; 2 bytes, "DP" ($44 $50): a protocol card; $FF $FF on any other card
 DP_VERSION      = $082                 ; the protocol's version: DP_VERSION_1
 DP_CLASS        = $083                 ; DP_CLASS_*: what kind of device
@@ -566,23 +567,10 @@ VIDEO_F_DRAW    = $01                  ; DP_FEATURES byte 2: the draw commands a
 VIDEO_F_APPLE   = $02                  ;   the Apple II modes
 VIDEO_F_SNES    = $04                  ;   the SNES mode: reserved, 0
 
-; Zero page and low RAM, and who has them:
-;
-;   $00-$09    the boot's copy pointers and C800R's stub (bios.s), Apple II
-;              mode's way in (apple.s): free once the monitor is up
-;   $10-$21    the flash update (flash.s), while it runs
-;   $24-$2B    the Woz Monitor
-;   $30-$7B    the video demo (demo.s)
-;   $E0-$E7    the screen (video.s). ECHO ($C80F) uses them: a program that
-;              prints leaves them alone
-;   $F0-$FB    the SD card (sd.s)
-;   $0100      the stack; Break and BRK start it afresh
-;   $0200-$027F the monitor's input line
-;   $0280-$029A the flash update's path and commit bytes (flash.s)
-;   $0400-$05FF the SD card's sector buffer; the demo's sprite table
-;   $FC000-$FC7FF RAM block 63's first 2 KB, under the I/O hole: the
-;              screen's scroll buffer (video.s), reached only by DMA
-BIOS_ZP         = $E0                  ; the screen (video.s)
+; Bank 0's low RAM and system area, and who has them: the OO-2 BIOS keeps all of its RAM in the system area
+; ($00F800-$00FFFF, BANK0_SYS): its direct page at $00F800, its code, buffers and stack, the IRQ table at IVBASE
+; ($00FF80) and the vectors (bios.inc gives the layout; hw/bios.md, "The layout"). The rest of RAM is the programs'.
+; (The OO-1's zero page and low RAM map, and its BIOS_ZP, went with the OO-1 BIOS: 2026-12-03.)
 
 ; OO-2 (batch 5, decided 2026-12-02): the USB card (module B, hw/design.md, "The USB card"), its block at IO_BASE + $B000:
 ; the keyboard, mice, gamepads, the game port and the speaker.

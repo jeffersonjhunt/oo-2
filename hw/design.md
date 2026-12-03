@@ -1271,7 +1271,7 @@ aperture and the flash by address and space, never through the boot shadow or Ap
 **A module's 4 KB block** (module *n* at `$F80000 + n × $1000`):
 
 - **`+$000-$07F`: the OO-1's 128-byte register block,** each card's registers where the OO-1 had them at
-  `$C000 + n × $80`, and **its ID byte at `+$07F`,** card type and revision, so the ROM probes the 16 blocks for
+  `$C000 + n × $80`, and **its ID byte at `+$07F`** (`IO_ID`), card type and revision, so the ROM probes the 16 blocks for
   fitted cards as before. A card's OO-1 registers kept their offsets, moved by `IO_BASE + n × $1000 - $C000 - n ×
   $80`; batches 4 and 5 set each card's equates, and batch 3 the device protocol's, which every protocol card shares.
 - **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
@@ -4523,8 +4523,9 @@ there.
 
 ### The test API ###
 
-**OO-2 (decided 2026-12-02, batch 6's dispositions).** The OO-2's ROM suites live in oo-2 and drive the emulator through
-`ooe::test_api`, as OODOS's do. What the Rig needs, every piece **additive** (no call changes or goes; the version,
+**OO-2 (decided 2026-12-02, batch 6's dispositions).** The OO-2's ROM suites drive the emulator through
+`ooe::test_api`, as OODOS's do. *(They live in ooe-6502, against the kit `oo2/<version>/`, and oo-2 keeps only
+the ROM's build checks: the owner, 2026-12-03, C6's plan, decision 6.)* What the Rig needs, every piece **additive** (no call changes or goes; the version,
 0.1.0 now, rises to 0.2.0, reported, never checked):
 
 - **Loading:** `load_kit("oo2/0.1")` finds a kit's machine file by its MANIFEST (or the one `.machine` in the
@@ -4548,7 +4549,7 @@ there.
 **OO-2 (decided 2026-12-02, batch 6's dispositions):** what [diag.md](diag.md#what-is-left)'s item 7 asks. As on the OO-1, a fault is
 either a hook inside a model, compiled only into the testhooks variant (`EMU_FAULT_HOOKS`), or an overlay mapped over
 the machine's own devices after it is built (the OO-1's `fault_devices.h`). The overlays move into the test API
-(additive), so oo-2's ROM suites reach them; each fault is one a real board could have, for a stage that should name
+(additive), so the ROM suites reach them; each fault is one a real board could have, for a stage that should name
 it ([the plan](diag.md#stages-and-order)):
 
 | Stage | Fault | Kind |
