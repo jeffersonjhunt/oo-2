@@ -1,5 +1,8 @@
 # OO-1 Video Card — the Hardware
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+
 Nov 20, 2026 · @Jefferson
 
 **Status: draft (2026-11-20).** The owner's answers of 2026-11-20 are decided: a BGA part is fine, no audio, a

@@ -1,11 +1,14 @@
 ### Video card revision 2: bitmap 640 and direct 640 (layer types 6 and 7) ###
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+
 **Proposed (2026-11-20).** Two 640×480 colour layer types for the revision 2 video card, in the TYPE values its
 CONFIG left spare. This record is an addition beside [video-rev2.md](video-rev2.md), whose register map and card
 memory layout stay frozen and which this work does not edit, as [design.md's "16-bit
 transfers"](design.md#16-bit-transfers) is for the port's word grants. The definition programs and drivers use is
 the Technical Reference's [chapter 6, "Bitmap 640 and direct
-640"](../docs/oo1-technical-reference/06-video.md#bitmap-640-and-direct-640); OOLIB's side is in
+640"](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/06-video.md#bitmap-640-and-direct-640); OOLIB's side is in
 [oolib.md, "640×480 colour layers, interface version 13"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oolib.md#the-plan).
 
 #### The owner's decisions ####

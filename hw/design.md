@@ -1,5 +1,8 @@
 # System Design #
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
 **decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
 Card pin-outs and the module ID list are in [modules.md](modules.md), the front panel in [console.md](console.md).
@@ -66,7 +69,7 @@ from the master by the north bridge (revision 4):
 Until the switch the oscillator was the 14.31818 MHz crystal itself, native mode its ÷2, 7.15909 MHz (139.7 ns), and
 Apple II mode its ÷14 with every 65th ÷16; the decisions below that name ÷2 are that design's, kept as the record
 where clock-8mhz.md hasn't replaced them. The emulator counts native mode as 7 OSC clocks in 4 cycles
-(`oo1_clock.h`, now [`machine/oo1_clock.h`](../machine/oo1_clock.h), the hardware's record, held to `HZ` and the machine
+(`oo1_clock.h`, now [`machine/oo1_clock.h`](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/machine/oo1_clock.h), the hardware's record, held to `HZ` and the machine
 file's `clock` lines by `tools/check_clock.py`), the ROM and OODOS by `HZ` (backplane.inc), and a program reads the
 clock from function 80's `FT_INFO`.
 
@@ -1233,7 +1236,7 @@ with up to 16 MB, so the reasoning isn't lost.
    `/BOOT.BIN`) or the monitor (`MONBOOT`: the copy and the greeting, no splash, no SD boot), through two fixed
    jumps at `$FFF4` and `$FFF7`. The switches 16–18 (interactive, loop, full) count only at the reset's and
    `$C812`'s entries; the diagnostics own WAIT3 while they run and leave every wait state 0. The greeting is
-   `BACKPLANE BIOS 0.14`. The [Technical Reference's chapter 15](../docs/oo1-technical-reference/15-diagnostics.md)
+   `BACKPLANE BIOS 0.14`. The [Technical Reference's chapter 15](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/15-diagnostics.md)
    is the diagnostics' reference.
 
 **From the ESP32 (override)**
@@ -1720,7 +1723,7 @@ make them, `tools/sndflash/` holds the image and the sequence's tables, and `too
 emulator's flash (`sound_flash.h`). The 80 KB image left the system flash with BIOS 0.21: blocks 24–28 are erased.
 
 *Earlier:* revision 1's 6510 played a SID version of the scene and revision 2's an ES5503 version, both loaded by the
-ROM. Neither card was built; revision 2's record is [sound-rev2.md](sound-rev2.md), and this file's history has the
+ROM. Neither card was built; revision 2's record is [sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md), and this file's history has the
 players.
 
 
@@ -1735,7 +1738,7 @@ players.
 - **Revision 3 only** (the owner, 2026-11-23): revisions 1 and 2 never existed as hardware. The ROM, OODOS, OOLIB and
   the emulator drive revision 3 alone; the revision 1 and 2 equates were removed at the end of the system's branch,
   and the emulator's revision 1 and 2 host interface in the cleanup pass (2026-11-25). Revision 2's design is kept
-  as a record in [sound-rev2.md](sound-rev2.md).
+  as a record in [sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md).
 - **Two SIDs and a 6510** stay, hidden: the 6510 runs `.sid` tune code, PSID and RSID, at a C64's speed, with the
   card managing it. An **ES5503** with 128 KB of wave RAM plays samples, and a **stream decoder** raw PCM and MP3.
 - **The SIDs go through the codec's ADC** into the card's digital path, so they are mixed, EQ'd, in the vis page and
@@ -1900,7 +1903,7 @@ proposed, as a spec the part meets. This section is the design record, moved her
 (hw/future/sound-device.md, removed in the cleanup pass, 2026-11-25). OODOS's side is [hw/oodos.md, "OODOS
 0.17"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#oodos-017-sound-card-revision-3), OOLIB's [hw/oolib.md, "Sound"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oolib.md#sound), the ROM's
 [hw/diag.md](diag.md#the-rom-bios-021-sound-card-revision-3), the tests [hw/testing.md](https://github.com/jeffersonjhunt/ooe-6502/blob/v1.0/docs/testing.md#sound-card-revision-3s-tests).
-The Technical Reference's [chapter 7](../docs/oo1-technical-reference/07-sound.md) has the registers, the commands,
+The Technical Reference's [chapter 7](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/07-sound.md) has the registers, the commands,
 the events and the errors; the Programmer's Guide's [function
 82](https://github.com/jeffersonjhunt/oodos/blob/v1.0/docs/oodos-programmers-guide/07-function-reference.md#bdos-82) and [chapter
 8](https://github.com/jeffersonjhunt/oodos/blob/v1.0/docs/oodos-programmers-guide/08-game-services.md#sound) what a program sees.
@@ -2043,7 +2046,7 @@ each play, so a tune can be restarted or a song changed without the host sending
 
 On the bus a chunk goes in at a byte a cycle by demand DMA: 176,400 bytes a second is about 2.2% of the 8.18 MHz (2.5% of the 7.16 MHz)
 bus. Under OODOS a chunk goes in pieces of 4 KB with the CPU free between them, so that no millisecond tick is lost
-([chapter 5](../docs/oo1-technical-reference/05-dma.md#under-oodos)): 43 pieces a second for CD audio. Even 2 MB
+([chapter 5](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/05-dma.md#under-oodos)): 43 pieces a second for CD audio. Even 2 MB
 holds 12 s of CD audio, sixteen times revision 2's FIFO, so a program that reads its file in 32 KB chunks has
 seconds in hand at any size.
 
@@ -2125,7 +2128,7 @@ early, dropping what came.
 ##### Events and the interrupt #####
 
 The card pulls /IRQ while ISR AND IEN is nonzero, which reads 0 in IRQH's bit 2
-([chapter 4](../docs/oo1-technical-reference/04-interrupts.md#finding-the-source-irql-and-irqh)). Under OODOS the
+([chapter 4](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/04-interrupts.md#finding-the-source-irql-and-irqh)). Under OODOS the
 handler reads EVT until EVTLEN is 0 and turns each event into the program's event area; a function 82 call reads its
 own REPLY ([Under OODOS](#under-oodos-oodos-017-oolib-interface-18)). An event record is 7–16 bytes, a REPLY 4
 and its results.
@@ -2274,7 +2277,7 @@ voice or oscillator, plays whatever else is playing, and is exact at any pitch. 
 | `$76` | SIDREGS | none | both SIDs' 25 registers as last written, 50 bytes, `SID_VOICES`'s layout |
 | `$77` | LEVELS | none | ten bytes: eight bands and the VU pair, `PB_LEVELS`'s layout, for every source |
 
-The EQ's bands, the vis page's layout and the volume's meaning are revision 2's ([sound-rev2.md](sound-rev2.md)).
+The EQ's bands, the vis page's layout and the volume's meaning are revision 2's ([sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md)).
 With the SIDs in the digital path the EQ, the vis page and the volumes cover them too.
 
 #### The records' layouts ####
@@ -3381,7 +3384,7 @@ same way.
     polls each.
 - **What the BIOS's flash update does differently.** The update is new ([B5](#what-steps-b1-b7-change)): today the
   flash can't be written
-  ([the Technical Reference, chapter 2](../docs/oo1-technical-reference/02-memory-and-banking.md#reprogramming-the-flash)).
+  ([the Technical Reference, chapter 2](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/02-memory-and-banking.md#reprogramming-the-flash)).
   It does everything above per chip, where one SST39SF040 would take one sequence for every byte. Writing a byte at
   offset *o* means the command sequence at the chip of *o*'s parity, then the byte, then that chip's poll. *As built
   (B5, BIOS 0.16, [below](#b5-as-built)):* the flash is written in the emulator, and the update, from the monitor's
@@ -3443,7 +3446,7 @@ DMA.
   erased. The WebUI's Settings row writes the same blocks, as the flash update would, and still power-cycles the
   machine.
 
-**Apple II mode holds as [the Technical Reference, chapter 13](../docs/oo1-technical-reference/13-apple-ii-mode.md)
+**Apple II mode holds as [the Technical Reference, chapter 13](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/13-apple-ii-mode.md)
 describes,** step by step:
 
 | Chapter 13 | On the new bus |
@@ -4096,7 +4099,7 @@ OOLIB's, FARCALL, the BIOS's jump table and OOUI's are as they were; the control
   each selected, CONTROL put back; channels 4–7's `$FF` lands 1s in STATUS bits 4–7, written to clear, which is
   harmless). Every ID check, function 75's included, takes `$82`; `hwname.s` names revision 2 for SYSINFO.
 - **Not built in B2:** a WebUI DMA panel (answer 10: a later item, reading through `peek_channel`); the serial card's
-  DMASTREAM, which is documented only ([the Technical Reference, chapter 9](../docs/oo1-technical-reference/09-serial-and-via.md#com1-com2-and-lpt)):
+  DMASTREAM, which is documented only ([the Technical Reference, chapter 9](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/09-serial-and-via.md#com1-com2-and-lpt)):
   in the emulator `$C324` was then the 6551 stand-in's data register. *(Built with the card, phase 2 step 5.)*
 - **Left for B7: [video-rev2.md](video-rev2.md)'s "DRQ wired to channel 1 (`drq=1` on the machine line)"** is
   frozen, so B2 doesn't edit it (C7). The note B7 adds to video-rev2.md (B0's question 7) is to say the wiring is now
@@ -4192,7 +4195,7 @@ programs use changed, and no ROM or OODOS byte: the BIOS stays 0.15, OODOS 0.10 
   SELECT 3: the system hangs in the interrupt).
 - **Measured** (answer 6), the full diagnostics run once on B3 at 7,159,090 Hz: a quick run 56.5 s, a full run
   165.6 s (`a_full_run_never_writes_the_sd_card`'s 164.4 s), as on B2, so [the Technical
-  Reference, chapter 15](../docs/oo1-technical-reference/15-diagnostics.md)'s figures stand.
+  Reference, chapter 15](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/15-diagnostics.md)'s figures stand.
 - **Left as gaps, recorded:**
   - D1 writes and reads back each channel alone, so it can't see SELECT's top bit lost (channels 4–7 answering as
     0–3) on real hardware; the emulator's isolation case holds the emulator to it. An alias pass in D1 is a later
@@ -4309,7 +4312,7 @@ so no ROM, OODOS.SYS or card was rebuilt or compared, and nothing in the ROM or 
   and `Session::TraceRow`; no machine-file token (a card's width is its class's); no site release of B4's own (answer
   10).
 - **The books:** the Technical Reference's chapters 5 (a new section,
-  [16-bit transfers](../docs/oo1-technical-reference/05-dma.md#16-bit-transfers)), 6, 7, 8, 9, 10, 12 and 14 and its
+  [16-bit transfers](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/05-dma.md#16-bit-transfers)), 6, 7, 8, 9, 10, 12 and 14 and its
   contents; [diag.md](diag.md#b4-16-bit-transfers); `emulator/docs/`
   (EMULATOR_PLAN.md, BUS_TRACE.md).
 

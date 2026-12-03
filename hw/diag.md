@@ -1,5 +1,8 @@
 # DIAG and SYSINFO: the OO-1's diagnostics and system information #
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+
 Nov 13, 2026 · @Jefferson
 
 **Status: built: the ROM's diagnostics since BIOS 0.14, with `DIAG` at `A>` and SYSINFO, released in OODOS 0.10
@@ -269,7 +272,7 @@ finds it as a power-on leaves it but for its clock. A card of another revision i
 *Revision 3's stage replaces revision 2's (2026-11-24):* the host's walks of the card's 64 KB RAM and of wave RAM, the
 6510 program `card6510.s` (its start byte, the mailbox echo, the sum, the SIDs' OSC3 and ENV3) and revision 2's
 registers went with the card's register model; the card tests its own memories (S3) and DMA is checked by the card's
-CRC (S4). `/FULL` adds nothing to stage 10. Revision 1 and 2 cards are no longer driven ([sound-rev2.md](sound-rev2.md)
+CRC (S4). `/FULL` adds nothing to stage 10. Revision 1 and 2 cards are no longer driven ([sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md)
 has revision 2's record).
 
 **Stage 11, storage, read-only** (answer 5: nothing is written to the SD card).
@@ -304,7 +307,7 @@ joystick direction and fire on both ports (the VIA's ports A and B, their DDRs l
 breakpoint, as D2 built it (armed, then RETURN, then the read that halts until CONT; STATUS's HIT, LADDR and LDATA
 checked; BPCTRL 0 and HIT cleared). In the ROM, CC3's ^C can't happen; Break goes to the core's handler, which puts
 BPCTRL back as every way out does. A reset during P3 keeps BPADDR and BPCTRL
-([chapter 12](../docs/oo1-technical-reference/12-front-panel.md#reset)), and the next program to read that address
+([chapter 12](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/12-front-panel.md#reset)), and the next program to read that address
 would halt. **So the BIOS's RESET turns off P3's breakpoint, and only P3's** (review LL1, the owner's option B,
 2026-11-14): when `CONSOLE_ID` reads `$E1` (the switch check's double read, CC5) and BPADDR (R/W, kept through
 /RESET) holds P3's address, `$BD1A5`, it writes BPCTRL 0, first thing, before anything touches RAM. Any other
@@ -1466,7 +1469,7 @@ bit 3 set (the lights stuck on DISPLAY) or a breakpoint armed on an address in D
 program that reads it. So DIAG sets bit 3 of the console mode first (function 109, `C_MODE`: ^C then doesn't end
 the program), saves CTRL and BPCTRL, runs the test, puts CTRL and BPCTRL back (BPCTRL 0, STATUS's HIT cleared),
 and only then puts the console mode back. Break or a reset in between still can't be caught: Break enters the
-monitor, which leaves BPCTRL alone, and a /RESET keeps BPADDR and BPCTRL ([chapter 12](../docs/oo1-technical-reference/12-front-panel.md#reset)),
+monitor, which leaves BPCTRL alone, and a /RESET keeps BPADDR and BPCTRL ([chapter 12](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/12-front-panel.md#reset)),
 so the User's Guide's entry for DIAG says to turn the breakpoint off (`C70B: 00` at the monitor) after a P3 that
 was broken into.
 
@@ -1542,7 +1545,7 @@ block the core chose for its zero page and stack (stage 2), W1 the block under t
   received), `USB_KEY` (bit 7, the strobe; `Y` is `$D9`, and a lower-case `y` `$F9`, taken too) and `CONSOLE_KEYS`.
 - **Why CONT and not START (found in writing it in; CONT decided by the owner, [answer 2](#the-owners-answers)).**
   START can't be read: it isn't a bit in KEYS (those are LOAD ADRS, EXAM, DEP and CONT), it *is* the hard reset,
-  through the north bridge ([chapter 12](../docs/oo1-technical-reference/12-front-panel.md#reset)). Pressed at the
+  through the north bridge ([chapter 12](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/12-front-panel.md#reset)). Pressed at the
   prompt it resets the machine: KEYS, CTRL and the rest are cleared, it leaves Apple II mode if it were on, and the
   boot starts again, which with switch 19 still up is the prompt again, without end. The BIOS can't tell that
   reset from any other (`NB_STATUS` bit 1 only says whether it was a power-on) unless the prompt first wrote a
@@ -1836,7 +1839,7 @@ window written but through OOLIB, no interrupt, vector or DMA channel taken (eve
 
 ### Apple II mode ###
 
-**Unchanged,** as the Technical Reference's [chapter 13](../docs/oo1-technical-reference/13-apple-ii-mode.md) says:
+**Unchanged,** as the Technical Reference's [chapter 13](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/13-apple-ii-mode.md) says:
 
 - `C806R` and `apple.s` don't change.
 - The switch check runs only on the flash's reset path in native mode. In Apple II mode Ctrl-Reset takes the IIe

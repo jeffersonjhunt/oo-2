@@ -1,5 +1,8 @@
 # Parked: an LVGL GPU for OO-2 or OO-3
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](../kickoff.md), the kickoff stands.
+
 Nov 10, 2026 · @Jefferson
 
 **Status: parked (2026-11-10).** For OO-1 the toolkit is a 6502 library on the existing layers instead

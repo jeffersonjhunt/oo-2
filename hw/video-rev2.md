@@ -1,5 +1,8 @@
 # OO-1 Video Card Rev 2 — Private Memory
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+
 Nov 10, 2026 · @Jefferson
 
 **Status: proposed (2026-11-10).** Decided in discussion: 2 MB of card memory, a 64 KB aperture in four 16 KB

@@ -1,5 +1,8 @@
 # OO-1 Video Card — hardware design files
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02,** with this whole folder, as the OO-2's starting point. It describes
+> the OO-1's video card until the OO-2's spec rewrites it; where it differs from [the kickoff](../kickoff.md), the kickoff stands.
+
 Nov 20, 2026 · @Jefferson
 
 The video card's schematics, pin maps and FPGA constraints. The design itself, and the reasons for it, are in

@@ -1,11 +1,14 @@
 ### Video card revision 2: full-resolution sprites ###
 
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
+> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+
 **Proposed (2026-11-20).** Sprites drawn one screen pixel a sprite pixel, at 640×480 positions, on the revision 2
 video card, as an addition that changes nothing any program writes today. This record is an addition beside
 [video-rev2.md](video-rev2.md), whose register map and card memory layout stay frozen and which this work does not
 edit, as [video640.md](video640.md) is for layer types 6 and 7. The definition programs and drivers use is the
-Technical Reference's [chapter 6, "Full-resolution sprites"](../docs/oo1-technical-reference/06-video.md#full-resolution-sprites)
-and its register entry [`$C48E` VIDEO_SPRCTL](../docs/oo1-technical-reference/06-video.md#reg-c48e); OOLIB's side
+Technical Reference's [chapter 6, "Full-resolution sprites"](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/06-video.md#full-resolution-sprites)
+and its register entry [`$C48E` VIDEO_SPRCTL](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/06-video.md#reg-c48e); OOLIB's side
 is in [oolib.md, "Full-resolution sprites, interface version 14"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oolib.md#the-plan).
 
 #### The owner's decisions ####

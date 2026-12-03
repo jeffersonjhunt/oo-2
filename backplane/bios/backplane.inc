@@ -1,3 +1,6 @@
+; Ported from oo-1 v1.0.1 on 2026-12-02 as the OO-2's starting point. It describes the OO-1
+; until the OO-2's spec rewrites it; where it differs from hw/kickoff.md, the kickoff stands.
+;
 ; Backplane I/O addresses (hw/design.md). In native mode module n's registers
 ; are at $C000 + n * $80, in the I/O hole $C000-$C7FF.
 
