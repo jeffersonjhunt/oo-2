@@ -1271,7 +1271,7 @@ aperture and the flash by address and space, never through the boot shadow or Ap
 **A module's 4 KB block** (module *n* at `$F80000 + n × $1000`):
 
 - **`+$000-$07F`: the OO-1's 128-byte register block,** each card's registers where the OO-1 had them at
-  `$C000 + n × $80`, and **its ID byte at `+$07F`,** card type and revision, so the ROM probes the 16 blocks for
+  `$C000 + n × $80`, and **its ID byte at `+$07F`** (`IO_ID`), card type and revision, so the ROM probes the 16 blocks for
   fitted cards as before. A card's OO-1 registers kept their offsets, moved by `IO_BASE + n × $1000 - $C000 - n ×
   $80`; batches 4 and 5 set each card's equates, and batch 3 the device protocol's, which every protocol card shares.
 - **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
