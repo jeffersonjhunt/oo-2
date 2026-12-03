@@ -1,16 +1,46 @@
-; Ported from oo-1 v1.0.1 on 2026-12-02 as the OO-2's starting point. It describes the OO-1
-; until the OO-2's spec rewrites it; where it differs from hw/kickoff.md, the kickoff stands.
+; Ported from oo-1 v1.0.1 on 2026-12-02 as the OO-2's starting point. Where it differs from hw/kickoff.md, the
+; kickoff stands.
 ;
-; Backplane I/O addresses (hw/design.md). In native mode module n's registers
-; are at $C000 + n * $80, in the I/O hole $C000-$C7FF.
+; Which parts are the OO-2's. The register map is rewritten with hw/design.md, batch by batch (hw/plans/spec.md):
+;   - OO-2 (batch 1, 2026-12-02): the memory map and the clock, the first part below. Every name in it is in
+;     hw/design.md's text. The windows (WIN0-WIN3, VEC, WIN0H-WIN3H, VECH, MAP), the window shadow (SHCTL-SHEXIT),
+;     the window bits and the OO-1's aperture addresses are deleted.
+;   - Still the OO-1's: everything after it. The north bridge, DMA and every card keep the OO-1's registers, at the
+;     OO-1's I/O addresses ($C000 + module ID x $80), until their batches place them in the OO-2's I/O region
+;     (IO_BASE) and rewrite them: batch 2 the north bridge and DMA, 3 the device protocol, 4 video and sound, 5 the
+;     rest.
 
-; North bridge (module D): the four 16 KB windows, VEC and the rest.
+; ---------------------------------------------------------------------------------------------------------------
+; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
+; one in native mode. Sizes and bases proposed for the owner where hw/design.md says so.
+RAM_SIZE        = $1000000             ; 16 MB of RAM, the standard; the CPU sees $000000-$EFFFFF of it
+TOPMB           = $F00000              ; the top megabyte: ROM, I/O and the aperture; the RAM under it is DMA's only
+TOPMB_SIZE      = $100000
+VIDEO_APERTURE  = $F00000              ; the video card's flat aperture, 512 KB, on a 512 KB boundary
+VIDEO_APERTURE_SIZE = $80000
+IO_BASE         = $F80000              ; the I/O region: 16 module IDs, 4 KB each (their layout: batches 2 and 3)
+IO_SIZE         = $10000
+TOPMB_FREE      = $F90000              ; reserved: nothing answers (reads $FF, writes lost)
+TOPMB_FREE_SIZE = $30000
+ROM_BASE        = $FC0000              ; the ROM, flash on the CPU card, 256 KB; read with one wait state
+ROM_SIZE        = $40000
+BANK0_SYS       = $F800                ; bank 0's $F800-$FFFF: the system's (vectors at $FFE0-$FFFF, native stack,
+                                       ;   interrupt entry); a 1.x program in bank 0 never touches it
+APPLE_ROM       = $0EC000              ; Apple IIe mode: the IIe ROM image, $C000-$FFFF of bank $0E, write-protected
+                                       ;   (its main and auxiliary memory are banks $00 and $01, as on the OO-1)
+
+; OO-2 (batch 1): the clock (hw/design.md, "CPU and clocks"; hw/clock-8mhz.md). The CPU's clock in native mode,
+; PHI2 in whole Hz: the Si5351A's 71.5909 MHz master / 7, exactly 112,500,000 / 11 Hz. The one copy the ROM and
+; OODOS count time by: a delay loop's count, a cycle count that stands for a millisecond or a frame, derive from it.
+; The emulator's is oo-2.machine's `clock cpu ticks=28`. A plain number, for the tools that read this file.
+HZ              = 10227272
+
+; ---------------------------------------------------------------------------------------------------------------
+; Still the OO-1's from here (see the head). Backplane I/O addresses (hw/design.md): in the OO-1's native mode
+; module n's registers are at $C000 + n * $80, in the I/O hole $C000-$C7FF.
+
+; North bridge (module D). The windows and VEC are deleted (OO-2, batch 1).
 NB              = $C680
-NB_WIN0         = NB + $00             ; CPU $0000-$3FFF
-NB_WIN1         = NB + $01             ; CPU $4000-$7FFF
-NB_WIN2         = NB + $02             ; CPU $8000-$BFFF
-NB_WIN3         = NB + $03             ; CPU $C000-$FFFF
-NB_VEC          = NB + $04             ; $C000-$FFFF while VPB is low
 NB_MODE         = NB + $05
 NB_STATUS       = NB + $06
 NB_RTCCTL       = NB + $07             ; the real-time clock (hw/design.md, "Real-time clock")
@@ -31,21 +61,7 @@ NB_YEAR         = NB + $16
 NB_RTCREG       = NB + $17             ; a DS3231 register number: writing it reads the register...
 NB_RTCDATA      = NB + $18             ; ...into here; writing here writes it. Wait for BUSY clear
 NB_ID           = NB + $7F
-; Step B7 (hw/design.md, "The video aperture moved out of RAM"): A20-A23 for each window (bits 3-0;
-; a window with the ROM bit set ignores its WINnH), for VEC's vector pulls, and MAP.
-NB_WIN0H        = NB + $20             ; W0's A20-A23
-NB_WIN1H        = NB + $21
-NB_WIN2H        = NB + $22
-NB_WIN3H        = NB + $23
-NB_VECH         = NB + $24             ; a vector pull's A20-A23 (VEC's ROM bit clear)
-NB_MAP          = NB + $25             ; bit 0, AP8: bank 8 goes to the video card's aperture ($01 at reset)
-NB_MAP_AP8      = $01
-; The CPU's clock in native mode, PHI2 in whole Hz: OSC (14.31818 MHz) x 4 / 7, 8,181,818 (hw/clock-8mhz.md; the
-; roadmap's phase 2, step 6: 7,159,090, OSC / 2, before it). The one copy the ROM and OODOS count time by: a delay loop's count,
-; a cycle count that stands for a millisecond or a frame, derive from it. The hardware's record is machine/oo1_clock.h's
-; clock::NATIVE_HZ, the same number (tools/check_clock.py). A plain number: docs/tools/check_docs.py reads this file.
-HZ              = 8181818
-NB_ID_V4        = $D4                  ; revision 4, the only one: revision 3's registers, the mirror, the divider, the shadow
+NB_ID_V4        = $D4                  ; revision 4, the only one: revision 3's registers, the mirror, the divider
 ; From revision 3 (hw/design.md, "The north bridge, revision 4"). MS0 and SEC latch when read, and RNGDATA gives
 ; up its byte: read each with a load (LDA, LDX, LDY), never a read-modify-write or a 16-bit read.
 NB_RNGST        = NB + $19             ; the random source: READY CHIP LOCKED FAULT . . . BUSY; write DRAW
@@ -61,20 +77,13 @@ NB_MS2          = NB + $2B
 NB_MS3          = NB + $2C
 NB_TBSUBL       = NB + $2D             ; native cycles since the tick (0 to about HZ / 1000), from MS0's latch
 NB_TBSUBH       = NB + $2E
-; Revision 4 (hw/design.md, "The north bridge, revision 4"): the millisecond mirror on DMA channel 7, the tick hook's
-; divider and the windows' shadow on an IRQ or BRK vector fetch. Every one $00 at any reset (TBDIV $0001).
+; Revision 4 (hw/design.md, "The north bridge, revision 4"): the millisecond mirror on DMA channel 7 and the tick
+; hook's divider (its window shadow is deleted: OO-2, batch 1). Every one $00 at any reset (TBDIV $0001).
 NB_MIRCTL       = NB + $2F             ; MIRE MLATE . . . . . .: each tick asks channel 7 to write MS0-MS3; write 1 to MLATE
 NB_TBDIVL       = NB + $30             ; the tick hook's divider: MSF every n-th tick, never at 0; low byte, held
 NB_TBDIVH       = NB + $31             ;   and high: the write loads n and restarts the count
-NB_SHCTL        = NB + $32             ; the shadow: SHE . . BRK . . . .; BRK read-only, B in the P the last entry pushed
-NB_SHBLK        = NB + $33             ; the W0 an IRQ/BRK vector fetch puts in place (OODOS's: SYS_BLOCK)
-NB_SHW0         = NB + $34             ; W0 as the fetch found it
-NB_SHW1H        = NB + $35             ; WIN1H as the fetch found it (bits 3-0)
-NB_SHEXIT       = NB + $36             ; write: W0 from SHW0, WIN1H from SHW1H (reads $FF)
 NB_MIR_MIRE     = $80                  ; MIRCTL: each tick requests the mirror (channel 7, CARD $0D)
 NB_MIR_MLATE    = $40                  ; MIRCTL: a tick came while the last request still waited; write 1 to clear
-NB_SH_SHE       = $80                  ; SHCTL: an IRQ/BRK vector fetch saves W0 and WIN1H and switches W0 to SHBLK
-NB_SH_BRK       = $10                  ; SHCTL: the last such entry was a BRK (read-only)
 NB_RNG_READY    = $80                  ; RNGST: the pool holds a byte
 NB_RNG_CHIP     = $40                  ; RNGST: a chip answered at power-on
 NB_RNG_LOCKED   = $20                  ; RNGST: its configuration is locked, so the bridge draws from it
@@ -94,9 +103,6 @@ NB_IRQ_USB      = $08                  ; IRQH bit 3, ID B: the USB card
 NB_IRQ_DMA      = $01                  ; IRQH bit 0, ID 8: the DMA controller's terminal counts
 NB_IRQ_SOUND    = $04                  ; IRQH bit 2, ID A: the sound card (the mailbox, the ES5503)
 NB_IRQ_NB       = $20                  ; IRQH bit 5, ID D: the north bridge (TBCTL's MSF)
-NB_ROM          = $80                  ; window bit: flash, not RAM
-NB_RO           = $40                  ; window bit: read-only
-CART_BLOCK      = 32                   ; flash block: ROM B's first 16 KB, the game cartridge's
 IIE_IMAGES      = 4                    ; ROM A blocks 0-3: the IIe ROM images, each 16 KB as at $C000-$FFFF
 IIE_CHARS_BLOCK = 4                    ; and their character sets, 8 KB each: set n at $10000 + n x $2000
 IIE_ID_AT       = $3BB3                ; in an image ($FBB3): IIE_ID if it is a IIe's (apple.s, OODOS's 75)
@@ -330,10 +336,7 @@ VIDEO_PCTL_DRQ  = $01                  ; PCTL: request DMA (/DREQ), served by ch
 VIDEO_PCTL_FROM = $02                  ; PCTL: DMA reads the card (0: DMA writes it)
 VIDEO_PCTL_DOWN = $04                  ; PCTL: PADDR steps down
 VIDEO_MEMSIZE_2MB = 32                 ; MEMSIZE on a 2 MB card
-VIDEO_APERTURE  = $80000               ; the aperture, physical bank 8 (four 16 KB slots), while
-                                       ;   the north bridge's AP8 is set
-VIDEO_APERTURE2 = $E00000              ; the aperture's own address (B7): slot n at $E00000 + n x $4000
-VIDEO_APER_H    = $0E                  ; the WINnH that reaches it, with BLOCK the slot (0-3)
+; VIDEO_APERTURE, the OO-2's 512 KB aperture, is in the OO-2 part at the head (batch 1).
 
 ; Zero page and low RAM, and who has them:
 ;
