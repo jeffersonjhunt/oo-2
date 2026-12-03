@@ -9,11 +9,17 @@
 > (Corrected 2026-12-02, the owner: the two CPUs of the kickoff's 19 are on one CPU card, not two, so the backplane
 > carries nothing for them; batch 2's /ML, /BREQ2 and /BGNT2, which took RSV1, BR0 and BR1 for SMP, are undone.)
 > The positions are still the owner's. The module ID list's memory rows are the OO-2's.
+>
+> **The OO-2's spec, batch 5 (2026-12-02, proposed until the owner's dispositions):** the module ID list is the
+> OO-2's, with each card's ID byte ([design.md](design.md), each card's section); the chain and the notes name the
+> flash, not ROM A and ROM B; the interrupt poll answers on D(ID) across D0-D15, as batch 2's poll registers (IRQL
+> and IRQH) read it; and RSV1 is proposed for **/XGNT,** the CPU card's grant to the Console card or the bus spy
+> ([design.md, "Taking the bus"](design.md#taking-the-bus-the-cpu-cards-grant), batch 5's open point 14).
 
 ## Chain ##
 
-CPU card (CPU, north bridge, clock, DS3231, DMA controller, ROM A) -> RAM card -> the cards (I/O, storage, video,
-sound, USB, Disk II, Console, the cartridge) -> Bus Spy (ESP32)
+CPU card (CPU, north bridge, clock, DS3231, DMA controller, the flash) -> RAM card -> the cards (serial, SD, video,
+sound, USB, Disk II, Console, the OO-AP, later Ethernet) -> Bus Spy (ESP32)
 
 *(2026-11-17, B6: the "LSD (Level Shift Driver)" element is dropped. The bus is 5 V only and every card meets it at
 5 V, so no level shifting is needed between cards; a card with 3.3 V parts, such as the bus spy's ESP32 or an
@@ -30,7 +36,8 @@ RP2350 card, shifts its own levels on the card. The ROM is ROM A, on the CPU car
       note is kept; "V~CC1~" is the bus's 5 V now.)*
   - Each module with registers has an ID (2^4), which the north bridge puts on PS0-PS3. More than one ID can be
     served by a physical card. The ID in most cases sets Chip Enable (CE) or Chip Select (CS) of the target using a
-    decoder. Memory (the RAM card, ROM A and ROM B) has no ID: it answers by its address while /MEM is low.
+    decoder. Memory (the RAM card and the flash) has no ID: it answers by its address while /MEM is low.
+    *(Batch 5: was "the RAM card, ROM A and ROM B", the OO-1's.)*
 
 
 ## Bus Pin Out ##
@@ -69,13 +76,13 @@ again at once (B6, review rounds 2 and 3).
 | A11 | /BOOTSEL | IN | boot from RAM, not ROM (the bus spy); open drain, pulled up |
 | key | | | the key, between 11 and 12 |
 | A12 | GND | | ground |
-| A13-A16 | D0-D3 | IN/OUT | data, the byte lane; weak pull-ups on D0-D15 on the backplane; the interrupt poll answers on D0-D7 (line ID mod 8), the DMA request poll on D(ID) |
+| A13-A16 | D0-D3 | IN/OUT | data, the byte lane; weak pull-ups on D0-D15 on the backplane; both polls, the interrupt poll and the DMA request poll, answer on D(ID) |
 | A17 | GND | | ground |
 | A18-A21 | D4-D7 | IN/OUT | data, the byte lane |
 | A22 | GND | | ground |
-| A23-A26 | D8-D11 | IN/OUT | data, the odd byte of a word cycle; the DMA request poll's IDs 8-B (of the two polls, only the DMA request poll uses D8-D15) |
+| A23-A26 | D8-D11 | IN/OUT | data, the odd byte of a word cycle; both polls' IDs 8-B |
 | A27 | GND | | ground |
-| A28-A31 | D12-D15 | IN/OUT | data, the odd byte of a word cycle; the DMA request poll's IDs C-F |
+| A28-A31 | D12-D15 | IN/OUT | data, the odd byte of a word cycle; both polls' IDs C-F |
 | A32 | GND | | ground |
 | A33 | RWB | OUT (master) | read/write; pulled up, so a cycle no master drives is a read, with /OE high |
 | A34 | /OE | OUT (master) | read strobe; driven by whichever master holds the bus, as it drives RWB; pulled up |
@@ -104,7 +111,7 @@ again at once (B6, review rounds 2 and 3).
 | B8 | BR2 | | reserved, as BR0 |
 | B9 | /DREQ | IN | a card's DMA request; one open-drain line all cards share, pulled up |
 | B10 | GND | | ground |
-| B11 | RSV1 | | spare: routed to every slot, no card connects it |
+| B11 | RSV1 | | spare: routed to every slot, no card connects it. Batch 5 proposes it for **/XGNT** (OUT: the CPU card's grant to the Console card or the bus spy, after a request on RDY; [design.md](design.md#taking-the-bus-the-cpu-cards-grant)) |
 | key | | | |
 | B12 | GND | | ground |
 | B13-B16 | A0-A3 | OUT (master) | address; A0-A6 are also a card's register select |
@@ -174,35 +181,31 @@ and 3).
 
 | ID | Module | Where |
 | --- | --- | --- |
-| 0x0-0x4 | free (once RAM A-D and ROM A; memory is selected by its address on the new bus) | |
-| 0x5 | proposed for the OO-AP (the owner, 2026-11-27; once ROM B): [expansion/ooap-design.md](expansion/ooap-design.md) | a slot or the expansion bus |
-| 0x6 | serial: COM1/COM2, LPT, the VIA | a slot |
-| 0x7 | mass storage (SD) | a slot |
-| 0x8 | the DMA controller (revision 3, ID byte `$83`: a block of registers per channel, since OODOS 0.21) | the CPU card |
-| 0x9 | video | a slot |
-| 0xA | sound (2x SID) | a slot |
-| 0xB | USB, game port and speaker | a slot |
-| 0xC | Disk II controller | a slot |
-| 0xD | the north bridge (registers) | the CPU card |
-| 0xE | Console (the front panel) | a slot |
+| 0x0-0x4 | free (once RAM A-D and ROM A; memory is selected by its address on the new bus); Ethernet takes one when its card is designed | |
+| 0x5 | the OO-AP, the math coprocessor: ID byte `$51`, the device protocol's class 4 (the kickoff's 17; batch 5): [design.md](design.md#the-oo-ap), [expansion/ooap-design.md](expansion/ooap-design.md) | a slot |
+| 0x6 | serial: COM1/COM2, LPT, the VIA; ID byte `$61` | a slot |
+| 0x7 | mass storage (SD); ID byte `$72` (batch 5: the word port) | a slot |
+| 0x8 | the DMA controller, ID byte `$84` (batch 2) | the CPU card |
+| 0x9 | video (the device protocol; batch 4's) | a slot |
+| 0xA | sound, revision 3 (the device protocol; batch 4's) | a slot |
+| 0xB | USB, gamepads, game port and speaker; ID byte `$B2` (batch 5: the gamepads) | a slot |
+| 0xC | Disk II controller; ID byte `$C1` | a slot |
+| 0xD | the north bridge (registers); ID byte `$D5` (batch 2) | the CPU card |
+| 0xE | Console (the front panel); ID byte `$E2` (batch 5: 24-bit addresses) | a slot |
 | 0xF | reserved: the idle bus's ID, the value PS0-PS3's pull-ups give a cycle no master drives; never a card's (B6). Once the clock's, which moved onto the CPU card, 2026-10-30 | |
 | none | the RAM card, 16 MB, by address: `$000000-$EFFFFF` for the CPU, the top megabyte by /TOPRAM; eight 1M × 16 3.3 V SRAMs, 8 ns, behind translators on the 5 V bus ([design.md](design.md#the-ram-card)) | a slot |
 | none | the flash, 2 MB in 32 pages of 64 KB, 16 bits wide: page 0 at `$FF0000`, three slots at `$FC0000-$FEFFFF` ([design.md](design.md#the-roms-page-registers)) | the CPU card |
-| none | the bus spy (a bus master, no registers) | a slot |
+| none | the bus spy (a bus master, no registers; ESP32) | a slot |
 
 - **The new bus (98 pins, 2026-11-14):** memory is selected by its address, so IDs 0x0-0x5 (once RAM A-D, ROM A
-  and B) are free, six IDs for new cards (0x5 since proposed for the OO-AP, 2026-11-27); 0xF is the idle bus's,
-  never a card's (B6):
-  [design.md](design.md#the-new-bus-memory-by-address-dma-by-module-id-one-backplane).
-- **Decided (B0, 2026-11-14):** the video card's aperture moves to `$E00000`, so all 1 MB is RAM. The DMA
-  controller (revision 2, ID `$82`) grants by the module ID in each channel's CARD register, through one channel
-  window chosen by CONTROL's SELECT (revision 3, `$83`, 2026-11-27: a block per channel, SELECT retired), and the serial card (0x6) picks its DMA stream with DMASTREAM. The north bridge
-  (0xD) is revision 2, ID `$D2`, with the wider windows: [design.md](design.md#the-physical-map-on-the-new-bus).
-- **Decided (2026-11-14): one backplane, no expansion chassis.** The backplane has 8 slots (corrected, the
-  owner, 2026-11-22: earlier text said "about 14-15"). A possible expansion bus takes the machine to 15 cards: 13
-  cards with IDs, plus the RAM card and the cartridge; the OO-AP is its likely only
-  device. The CPU card carries the CPU, the north bridge, the clock, the DS3231, the DMA controller and ROM A. It is
-  a passive bus at 8.18 MHz (the design from 2026-11-27, built in the emulator 2026-11-28: [clock-8mhz.md](clock-8mhz.md);
-  22-33 Ω series resistors at the drivers of PHI2, the write strobes and /DMA). BR0-BR2 are
-  reserved, unassigned, for the expansion bus. Slow cards ask for wait states
-  by /WAIT: [design.md](design.md#one-backplane-the-slots-and-the-reserved-pins).
+  and B) were freed; 0x5 is the OO-AP's, 0x0-0x4 stay free (Ethernet's among them); 0xF is the idle bus's, never a
+  card's (B6): [design.md](design.md#the-new-bus-memory-by-address-dma-by-module-id-one-backplane).
+- **On the OO-2** each card's registers are the first 128 bytes of its 4 KB block at `$F80000` + ID × `$1000`, its ID
+  byte at +`$7F`; a protocol card (video, sound, the OO-AP, Ethernet) has the device protocol above them
+  ([design.md](design.md#the-physical-map-on-the-new-bus)). The OO-1's windows and its earlier bridge and DMA
+  revisions are gone (batch 2).
+- **One backplane, no expansion chassis** (decided, 2026-11-14): 8 slots (the owner, 2026-11-22). The CPU card
+  carries the CPU, the north bridge, the clock, the DS3231, the DMA controller and the flash. BR0-BR2 stay reserved,
+  unassigned, for a bridged expansion bus; the OO-AP's discrete build uses none of them, its boards on a private
+  ribbon (batch 5). Slow cards ask for wait states by /WAIT:
+  [design.md](design.md#one-backplane-the-slots-and-the-reserved-pins).
