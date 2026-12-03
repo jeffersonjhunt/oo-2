@@ -19,6 +19,12 @@
 > twenty open points, all decided as recommended; a **proposed** mark is left only where a later batch or design
 > still owns a detail, and names it. The register map that goes with the text is
 > [backplane.inc](../backplane/bios/backplane.inc), whose head says which of its parts are the OO-2's.
+>
+> **Batch 3, "the device protocol" (2026-12-02, a draft for the owner's dispositions):** a new section,
+> [The device protocol](#the-device-protocol), after DMA: one protocol for the smart cards, laid out in
+> `+$080-$FFF` of a card's block, with its `DP_` names in backplane.inc. It is marked **OO-2 (decided)** only where
+> the kickoff decided (13a's list, the cards that take it, 13b-13d); every other choice is marked **OO-2 (proposed,
+> for the owner)** until the owner's dispositions.
 
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
 **decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
@@ -338,11 +344,11 @@ Why each piece is where it is:
   megabyte with no room for I/O, so the region is 256 KB, and the flash behind it is larger and paged
   ([below](#the-banked-rom)). The ROM runs only at boot and in the modes that call it, so its wait state costs little.
 - **64 KB of I/O, 4 KB for each of the 16 module IDs.** The OO-1 gave a card 128 bytes, at `$C000 + ID × $80` in
-  bank 0. The device protocol's command area and event queue (batch 3) may want more, and 4 KB a card leaves room
-  without deciding it. With the data bank register at `$F8`, code reaches every card's registers by 16-bit
+  bank 0. The device protocol's command area and event queue want more, and 4 KB a card leaves room for them
+  ([the device protocol](#the-device-protocol), batch 3, uses 3 KB of it). With the data bank register at `$F8`, code reaches every card's registers by 16-bit
   addresses, `$n000` and up for module *n*. Where each card's registers and its ID byte sit inside its 4 KB is
   [the module decode's](#module-decode) (batch 2: the OO-1's 128 bytes first, the ID byte at `+$7F`) and the device
-  protocol's (batch 3); until then the cards' equates in backplane.inc are the OO-1's.
+  protocol's (batch 3: `+$080-$FFF`); until each card's batch, its equates in backplane.inc are the OO-1's.
 - **192 KB reserved,** in which nothing answers: room for a later card's memory.
   The OO-1's ROM B, the game cartridge at `$F80000`, is dropped (the owner, 2026-12-02): it isn't among the
   kickoff's cards (decision 7). A SNES or other cartridge card, later, takes this range.
@@ -1214,10 +1220,12 @@ aperture and the flash by address and space, never through the boot shadow or Ap
 - **`+$000-$07F`: the OO-1's 128-byte register block,** each card's registers where the OO-1 had them at
   `$C000 + n × $80`, and **its ID byte at `+$07F`,** card type and revision, so the ROM probes the 16 blocks for
   fitted cards as before. A card's equates move by `IO_BASE + n × $1000 - $C000 - n × $80` and nothing else, until
-  the card's batch rewrites them (3 for the device protocol, 4 for video and sound, 5 for the rest).
-- **`+$080-$FFF`: the device protocol's** (**proposed, for batch 3**, which lays it out):
-  room for a command area and an event queue. Nothing answers
-  there yet.
+  the card's batch rewrites them (4 for video and sound, 5 for the rest; batch 3 wrote the device protocol, which
+  every protocol card shares).
+- **`+$080-$FFF`: the device protocol's** (**OO-2 (proposed, for the owner), batch 3**:
+  [the device protocol](#the-protocols-registers) lays it out): its registers at `+$080-$0BF`, the command ring
+  at `+$400-$7FF` and the event ring at `+$800-$FFF`, the rest reserved. A card that doesn't take the protocol
+  answers nothing there, so its `+$080` reads `$FF`, which is how the ROM tells the two kinds apart.
 - **A card decodes A0-A11 in full,** with PS0-PS3 its ID, /MEM, /DMA and /IACK high. An address in its block where it
   has no register reads `$FF` (the data lines' pull-ups) and drops writes. No card aliases its 128 bytes across the
   block, so the block's upper part stays free for the protocol.
@@ -1381,6 +1389,494 @@ the figures at 10.23 MHz, and how a space reaches the bus.
 
 **The OO-1's console card and bus spy** remain bus masters beside it, by BE and RDY (EXAM, DEP, the spy's loads):
 [the bus](#taking-and-giving-back-the-bus).
+
+
+## The device protocol ##
+
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 13a):** one device protocol for the smart cards: the video
+and sound cards, and later the Ethernet card and the OO-AP. It has identification, a memory size register, a command
+area, an event queue, DMA into and out of card memory, and two firmware images in the card's flash, so OODOS 2.x has
+one driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b-13d):** the video card keeps a
+512 KB aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB.
+**OO-2 (proposed, for the owner):** everything else in this section: the layout in a card's block, the records, the
+rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it. Batch 3's
+open points are those choices.
+
+The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
+already drove by commands: a device with features, commands in, events back, data in by DMA, firmware in two flash
+images, MEMSIZE, and "a caller never knows what is inside it". What changes is what a second and third card ask of it:
+the command and event areas become rings in the card's block rather than byte ports, card memory is named by
+handles, data goes out as well as in, and the common commands, events and errors are shared by every card, each
+card's own beside them.
+
+### Which cards take it ###
+
+| Card | The protocol | Why |
+|---|---|---|
+| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes (batch 4) |
+| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records (batch 4) |
+| Ethernet | **yes, when it is designed** (13a, the kickoff's 18) | socket-like commands, received data and connections as events, buffers in card memory |
+| The OO-AP | **yes** (13a, the kickoff's 17) | its job ring becomes the protocol's command ring and its vector memory handles; its scalar registers stay registers, in its first 128 bytes, for speed (batch 5) |
+| SD (mass storage) | **no** (proposed) | an IDE-style card: a sector, a count, a command and a byte stream. One command at a time is what a disk driver wants; the ROM boots from it with a few register writes; a ring would add a step to every sector and buy nothing |
+| USB | **no** (proposed) | keys, the mouse and the game port are a few live registers and a small event FIFO; Apple IIe mode reads its game port and speaker as registers |
+| Serial | **no** (proposed) | two UARTs and a printer port, laid out as a PC's, for software that expects them |
+| The console | **no** (proposed) | a bus master and a front panel: its registers are read by people and the monitor, never queued |
+| The Disk II | **no** | the IIe's own card, for Apple IIe mode, whose software drives it by its soft switches |
+
+**The rule proposed:** a card takes the protocol when it has memory of its own that the host fills, work that runs
+on the card for longer than a bus cycle, and firmware that changes. A card that is a handful of registers stays a
+handful of registers. Nothing stops a later revision of a simple card from taking the protocol: the ROM and OODOS
+find out by the protocol's magic ([discovery](#identification-and-discovery)).
+
+### The protocol's registers ###
+
+A protocol card's 4 KB block ([module decode](#module-decode)) is laid out as below. Offsets are from the block's
+start, `IO_BASE + n × $1000` for module *n*; backplane.inc gives them as offsets (`DP_STATUS` is `$0A1`), so code
+adds the block, or, with the data bank register at `$F8` and X at `$n000`, reaches them as `DP_STATUS,X`.
+
+| Offset | Size | What |
+|---|---|---|
+| `+$000-$07F` | 128 bytes | **the card's own registers,** the OO-1's place for them, with the ID byte at `+$07F` (batch 2). The video card's display registers and the OO-AP's scalar registers stay here; a card with nothing but the protocol has only its ID here |
+| `+$080-$0BF` | 64 bytes | **the protocol's registers** (below) |
+| `+$0C0-$0FF` | 64 bytes | reserved: a second queue's registers ([multiple clients](#multiple-clients)) |
+| `+$100-$3FF` | 768 bytes | reserved for the protocol's growth: reads 0, writes ignored |
+| `+$400-$7FF` (`DP_CMDRING`) | 1 KB | **the command ring:** the host writes records, the card reads them. Reads give back what was written |
+| `+$800-$FFF` (`DP_EVTRING`) | 2 KB | **the event ring:** the card writes records, the host reads them. Writes are ignored |
+
+The ring sizes are sound revision 3's FIFOs' (1 KB of commands, 2 KB of events), which carried every command and
+event the OO-1's sound needed with room to spare.
+
+**The protocol's registers** (`+$080-$0BF`). Multi-byte registers are little-endian. A reserved byte or bit reads 0
+and ignores writes.
+
+| Offset | Name | Access | What |
+|---|---|---|---|
+| `$080-$081` | DP_MAGIC | read | `$44 $50`, "DP": this card takes the protocol. A card without it reads `$FF $FF` here, as every unanswered address does |
+| `$082` | DP_VERSION | read | the protocol's version the card implements: 1 |
+| `$083` | DP_CLASS | read | what kind of device: 1 video, 2 sound, 3 network, 4 a coprocessor (the OO-AP); 0 none of these |
+| `$084-$085` | DP_VENDOR | read | who designed the card: `$4F4F` ("OO") for the OO-2's own |
+| `$086-$087` | DP_DEVICE | read | the vendor's number for the card's design, given by its batch |
+| `$088` | DP_HWREV | read | the board's revision |
+| `$089` | DP_QUEUES | read | the command and event queues the card has, a bit each: `$01` (one) in version 1 |
+| `$08A-$08B` | DP_FWVER | read | the running firmware's version, major then minor |
+| `$08C-$08D` | DP_FWBUILD | read | its build |
+| `$08E` | DP_FWSLOT | read | bit 0 the image running (0 A, 1 B); bit 6 PENDING, the other image is marked to boot next; bit 7 FELLBACK, the image marked to boot failed and this one came up instead |
+| `$090-$091` | DP_MEMSIZE | read | card memory, in 64 KB units: 128 for 8 MB (the kickoff's 13d). Software reads it and never assumes a size |
+| `$094-$097` | DP_TIME | read | the card's millisecond count, 32 bits, the one events are stamped with. Reading `$094` latches the other three |
+| `$098-$09F` | DP_FEATURES | read | 64 feature bits: bytes 0-1 the protocol's, bytes 2-7 the class's ([features](#features)) |
+| `$0A0` | DP_CTRL | read/write | bit 0 DRQ: DP_DATA asks for DMA while a transfer is open and it can move a byte. Bit 1 XABORT, a strobe: the open transfer ends at once. Bit 6 FWRESTART, a strobe: the firmware starts again. Bit 7 RESET, a strobe: as /RESET ([reset](#reset-and-apple-iie-mode)). Strobes read 0 |
+| `$0A1` | DP_STATUS | read | bit 0 READY: the firmware is up and serving the rings. Bit 1 EVT: an event waits. Bit 2 XFER: a transfer is open. Bit 3 DATA: DP_DATA can move a byte now. Bit 4 EVLOST: events are being dropped. Bit 5 CMDERR: the command ring is stopped, DP_ERROR says why. Bit 6 FWBUSY: the card is writing its flash. Bit 7: the card is interrupting |
+| `$0A2` | DP_ERROR | read | why the command ring stopped (CMDERR): an [error code](#the-protocols-errors) |
+| `$0A3` | DP_IEN | read/write | the interrupts on, DP_ISR's bits. 0 at reset |
+| `$0A4` | DP_ISR | read; write 1 to clear | bit 0 EVT, a level: set while the event ring isn't empty. Bit 1 XDONE: a transfer took or gave its last byte. Bit 2 CMDROOM: the card took a command after the host had found the ring full. Bit 3 READY: the firmware came up. Bit 4 CMDERR: the ring stopped. Bit 7 OWN, a level: the card's own registers (its first 128 bytes) are interrupting. Bits 1-4 are set whether DP_IEN has them or not, and cleared by writing 1; EVT and OWN are cleared at their source |
+| `$0A5` | DP_XDIR | read | the open transfer's direction: 0 none, 1 to the card, 2 from the card |
+| `$0A6` | DP_XTAG | read | the tag of the command that opened it |
+| `$0A8-$0AB` | DP_XLEFT | read | the bytes it still wants or has, 32 bits. Reading `$0A8` latches the rest |
+| `$0AC-$0AD` | DP_DATA | read/write | the open transfer's data: a byte at `$0AC`, or a word at `$0AC` and `$0AD` in order, so a 16-bit access moves two bytes. A DMA grant names the card and moves a byte, or a word with WIDE, here. A byte with no transfer open, or no room, is dropped; a read with nothing to give reads `$FF` |
+| `$0B0-$0B1` | DP_CMDHEAD | read/write | the host's: where its next command record will go, a byte offset into the command ring. **Writing its high byte is the doorbell:** the records up to it are the card's |
+| `$0B2-$0B3` | DP_CMDTAIL | read | the card's: the next record it will take. Reading `$0B2` latches `$0B3` |
+| `$0B4-$0B5` | DP_EVTHEAD | read | the card's: where its next event record will go. Reading `$0B4` latches `$0B5` |
+| `$0B6-$0B7` | DP_EVTTAIL | read/write | the host's: the next record it will read. Writing its high byte gives the records before it back to the card |
+| the rest of `$080-$0BF` | | | reserved |
+
+- **Byte cycles.** The W65C816S reads and writes a byte a cycle, so a 16-bit access is two cycles. The card's
+  counters can't tear: reading a live register's low byte latches its high bytes, and a host register takes its new
+  value when its high byte is written. A 16-bit store (`STA`, `STX`, `STY`) writes the low byte first and fits.
+  **Never use a read-modify-write instruction** on DP_CMDHEAD or DP_EVTTAIL: in 16-bit mode it writes the high byte
+  first.
+- **Answered at once.** Every register and both rings answer within the I/O wait state, or with /WAIT where the
+  card's front end needs it ([wait states](#wait-states-and-the-read-budget)); nothing makes the host wait on the
+  firmware in a bus cycle. The rings are memory on the card that both the bus and the firmware reach, which an FPGA's
+  block RAM or a small dual-ported SRAM gives.
+- **The front end outlives the firmware.** The ID byte and the protocol's registers answer while the firmware
+  restarts or is being replaced, with READY clear, so a probe never mistakes a restarting card for an empty slot.
+  This is a spec the hardware meets: an FPGA that reloads itself keeps its bus logic, or the bus side is a part of
+  its own.
+
+**backplane.inc** gives the protocol's names, every one an offset or a value, never an address, since a block is
+any module's: the registers `DP_MAGIC`, `DP_VERSION`, `DP_CLASS`, `DP_VENDOR`, `DP_DEVICE`, `DP_HWREV`, `DP_QUEUES`,
+`DP_FWVER`, `DP_FWBUILD`, `DP_FWSLOT`, `DP_MEMSIZE`, `DP_TIME`, `DP_FEATURES`, `DP_CTRL`, `DP_STATUS`, `DP_ERROR`,
+`DP_IEN`, `DP_ISR`, `DP_XDIR`, `DP_XTAG`, `DP_XLEFT`, `DP_DATA`, `DP_CMDHEAD`, `DP_CMDTAIL`, `DP_EVTHEAD`,
+`DP_EVTTAIL`, and the rings `DP_CMDRING` and `DP_EVTRING`, `DP_CMD_SIZE` and `DP_EVT_SIZE` bytes, with a module's
+block `IO_BLOCK` bytes. The values: `DP_MAGIC_V`, `DP_VERSION_1`, `DP_VENDOR_OO`, `DP_CLASS_VIDEO`, `DP_CLASS_SOUND`,
+`DP_CLASS_NET`, `DP_CLASS_MATH`, `DP_FW_B`, `DP_FW_PENDING`, `DP_FW_FELLBACK`, `DP_CTRL_DRQ`, `DP_CTRL_XABORT`,
+`DP_CTRL_FWRESTART`, `DP_CTRL_RESET`, `DP_ST_READY`, `DP_ST_EVT`, `DP_ST_XFER`, `DP_ST_DATA`, `DP_ST_EVLOST`,
+`DP_ST_CMDERR`, `DP_ST_FWBUSY`, `DP_ST_IRQ`, `DP_IRQ_EVT`, `DP_IRQ_XDONE`, `DP_IRQ_CMDROOM`, `DP_IRQ_READY`,
+`DP_IRQ_CMDERR`, `DP_IRQ_OWN`, `DP_X_NONE`, `DP_X_IN`, `DP_X_OUT`; the records' fields `DP_CR_OP`, `DP_CR_LEN`,
+`DP_CR_TAG`, `DP_CR_FLAGS`, `DP_CR_ARGS` (the command header, `DP_CR_HDR` bytes) and `DP_ER_KIND`, `DP_ER_LEN`,
+`DP_ER_TAG`, `DP_ER_STATUS`, `DP_ER_STAMP`, `DP_ER_DATA` (the event header, `DP_ER_HDR` bytes), `DP_ALIGN`,
+`DP_REC_MAX`, `DP_WRAP`, `DP_CF_QUIET`, `DP_CF_FENCE`; the commands `DP_NOP`, `DP_IDENTIFY`, `DP_STOP`,
+`DP_FREEALL`, `DP_EVENTS`, `DP_SELFTEST`, `DP_CHECKSUM`, `DP_FW_BEGIN`, `DP_FW_COMMIT`, `DP_MEM_ALLOC`, `DP_MEM_FREE`,
+`DP_MEM_INFO`, `DP_MEM_WRITE`, `DP_MEM_READ`, `DP_MEM_COPY`, `DP_MEM_FILL`, `DP_MEM_HOST`, `DP_MEM_UNMAP`, with
+`DP_MA_CLEAR`, `DP_MA_MAPPABLE` and `DP_IDENT_LEN`; the events `DP_EV_REPLY`, `DP_EV_XFERDONE`, `DP_EV_FWRESULT`,
+`DP_EV_LOST`; the errors, each `DP_` and its name below: `DP_E_UNKNOWN`, `DP_E_PARAM`, `DP_E_HANDLE`,
+`DP_E_MEMORY`, `DP_E_BUSY`, `DP_E_DATA`, `DP_E_XFER`, `DP_E_STATE`, `DP_E_NOTREADY`, `DP_E_FIRMWARE`, `DP_E_LENGTH`,
+`DP_E_RANGE`, `DP_E_APERTURE`, `DP_E_RING`, `DP_E_ABORTED`; the features `DP_F_FWUPDATE`,
+`DP_F_READ`, `DP_F_WIDE`, `DP_F_APERTURE`, `DP_F_SELFTEST` (DP_FEATURES's byte 0).
+
+### Commands ###
+
+#### The command record ####
+
+A command is a 4-byte header and its arguments:
+
+| Byte | What |
+|---|---|
+| +0 | the opcode (`$FF` is never one: it is the ring's [wrap marker](#the-rings)) |
+| +1 | LEN, the bytes of arguments after the header, 0-252 |
+| +2 | a tag, the host's own, 1-255, given back in the reply and in any event the command causes; 0 means none |
+| +3 | flags: bit 0 QUIET, no reply unless the command fails; bit 1 FENCE, the command waits until every command before it has finished, not only started; bits 2-7 reserved, 0 |
+| +4… | LEN bytes of arguments, little-endian |
+
+A record takes 4 + LEN bytes rounded up to a multiple of 4, so every record starts on a 4-byte boundary and the
+largest is 256 bytes. Bulk data never goes in a record: it goes by a [transfer](#data-transfers-and-dma).
+
+**The opcodes:** `$00-$1F` the protocol's (below, the same on every card), `$20-$EF` the class's (each card's batch
+numbers them, grouped by feature in the high nibble, as sound revision 3's were), `$F0-$FE` reserved.
+
+#### The protocol's commands ####
+
+| Op | Name | Arguments | The reply's results |
+|---|---|---|---|
+| `$00` | NOP | none | none: with FENCE, a marker that every command before it has finished |
+| `$01` | IDENTIFY | none | 64 bytes ([below](#identification-and-discovery)) |
+| `$02` | STOP | none | none: everything the card is doing stops (sound's STOPALL; video's drawing); memory is kept |
+| `$03` | FREEALL | none | none: STOP, then every handle freed |
+| `$04` | EVENTS | +0-1 a mask, bit n wanting event kinds `$n0-$nF` | none. Kinds `$00-$1F` are always sent, whatever the mask; the class's left out are counted, not queued |
+| `$05` | SELFTEST | +0-3 what to test, the class's bits | +0-3 the bits tested (those asked that the card has), +4-7 those that failed |
+| `$06` | CHECKSUM | +0-1 a handle, +2-5 an offset, +6-9 a length (0: to the end) | +0-3 the CRC-32 of those bytes, +4-7 the bytes it covers |
+| `$08` | FW_BEGIN | +0-3 the image's length | none; a transfer to the card opens ([firmware](#firmware)) |
+| `$09` | FW_COMMIT | none | none; an FWRESULT event follows |
+| `$10` | MEM_ALLOC | +0-1 a handle, the host's choice, 1-65,535; +2-5 the size in bytes; +6 flags: bit 0 CLEAR (zeroed), bit 1 MAPPABLE (it may be given an aperture address); +7 reserved, 0 | +0-3 the size given (the request rounded up to the card's unit) |
+| `$11` | MEM_FREE | +0-1 a handle | none |
+| `$12` | MEM_INFO | none | +0-3 the bytes allocatable in all, +4-7 those free, +8-11 the largest free run, +12-13 the handles in use, +14-15 the most the card can hold |
+| `$13` | MEM_WRITE | +0-1 a handle, +2-5 an offset into it, +6-9 a length | none; a transfer to the card opens |
+| `$14` | MEM_READ | +0-1 a handle, +2-5 an offset, +6-9 a length | none; a transfer from the card opens |
+| `$15` | MEM_COPY | +0-1 the source handle, +2-5 its offset, +6-7 the destination handle, +8-11 its offset, +12-15 the length | none, once copied (overlapping runs copy as if through a buffer) |
+| `$16` | MEM_FILL | +0-1 a handle, +2-5 an offset, +6-9 a length, +10 the unit (1 or 2 bytes), +11-12 the value | none, once filled |
+| `$17` | MEM_HOST | +0-1 a handle | +0-2 the handle's address in the aperture, +3-6 the bytes it shows ([surfaces](#surfaces-and-the-aperture)) |
+| `$18` | MEM_UNMAP | +0-1 a handle | none: the handle no longer has an aperture address |
+
+The numbers in `$07`, `$0A-$0F` and `$19-$1F` are kept for the protocol's later commands. There is no command to
+abort a transfer: CTRL's XABORT does it at once, since a command would wait in the ring behind the very transfer it
+was sent to end.
+
+#### The rings ####
+
+Both rings work the same way, one side writing and the other reading:
+
+- **The writer** puts a record at its head and then moves the head past it: for commands, the host writes the record
+  into DP_CMDRING and then DP_CMDHEAD; for events, the card writes into DP_EVTRING and then moves DP_EVTHEAD. A record
+  is never seen half written: the head moves only once the whole record is in.
+- **The reader** takes records from its tail up to the head and then moves the tail: the card moves DP_CMDTAIL as it
+  takes each command (its bytes copied out, so the room is the host's again at once); the host writes DP_EVTTAIL when
+  it has read its events.
+- **Empty and full:** the ring is empty when head and tail are equal, so it is never filled completely: the room is
+  the ring's size, less head minus tail (modulo the size), less 4.
+- **The wrap:** a record never runs past the ring's end. If the next record won't fit before the end, the writer puts
+  `$FF` at the head (a wrap marker, 4 bytes, always room since records are 4-aligned) and the record at offset 0.
+  The reader that meets `$FF` goes on at offset 0. So a record is always one run of bytes, and the host can copy a
+  record in or out with one `MVN`.
+- **A ring error.** A command record that runs past DP_CMDHEAD, or a LEN that can't be, stops the card taking
+  commands: DP_STATUS's CMDERR and DP_ISR's CMDERR are set, DP_ERROR is `E_RING`, and nothing more is taken until
+  CTRL's RESET. That is a host's bug, not a card's state, so it is never quietly skipped.
+
+**The cost.** A 16-byte command copied in by `MVN` is about 130 cycles with the I/O wait state, and the doorbell a
+16-bit store: about 14 µs in all. A reply read back and the tail moved is about the same. Bulk data goes by DMA.
+
+#### Completion, ordering and what the host waits on ####
+
+- **Order.** The card takes commands in the ring's order and runs each as if the one before had finished: a command
+  sees every effect of the commands before it. A card may overlap work inside itself (draw while it parses the next
+  command) only where nothing could tell.
+- **Every command gets exactly one REPLY,** in the order the commands were given, when it has run, with its tag and a
+  status: 0 done, or an [error](#the-protocols-errors). With QUIET the reply comes only for an error. A command
+  that starts something lasting (a transfer opened, a tune played) replies when the thing has started; its end, if
+  anything reports it, is an event carrying the command's tag (XFERDONE for a transfer, the class's for the rest).
+- **Replies are never lost.** The card takes a command only when the event ring has room for its reply, so a full
+  event ring stops the command ring, not the replies. Only the class's own events can be dropped ([events](#events)).
+- **How many can be outstanding:** as many as the command ring holds, about 60 of 16 bytes. A host that wants a
+  bound waits for replies; the protocol sets none.
+- **Transfers in order.** One transfer is open at a time on a card (DP_DATA is one port, and a DMA grant names the
+  card, not a stream). A command that would open a second waits until the first has closed, and the commands behind
+  it wait with it; a command that names a handle whose transfer is open waits for it too. CTRL's XABORT doesn't wait.
+- **What the host waits on:** never a bus cycle. It waits for room in the command ring (DP_CMDTAIL, or DP_ISR's
+  CMDROOM), for a reply or an event (DP_EVTHEAD, DP_STATUS's EVT, or the interrupt), for a transfer's end (XDONE, the
+  DMA channel's terminal count, then XFERDONE), and for READY after a restart. Each wait has a time-out in the host's
+  driver.
+
+### Events ###
+
+#### The event record ####
+
+An event is an 8-byte header and a payload:
+
+| Byte | What |
+|---|---|
+| +0 | the kind (`$FF` the wrap marker) |
+| +1 | LEN, the payload's bytes after the header, 0-248 |
+| +2 | the tag of the command it answers or was caused by; 0 for one no command caused |
+| +3 | the status: 0, or an [error](#the-protocols-errors) (a REPLY's result; an XFERDONE's) |
+| +4-7 | the card's millisecond count when it happened (DP_TIME's) |
+| +8… | LEN bytes of payload, little-endian: a REPLY's results, or the event's object (a handle, a stream, a voice) and its data |
+
+A record takes 8 + LEN bytes rounded up to a multiple of 4.
+
+**The kinds:** `$00-$1F` the protocol's, `$20-$EF` the class's (grouped in the high nibble as its commands are, so
+that a class's group of commands and its events share a number), `$F0-$FE` reserved. The protocol's:
+
+| Kind | Name | Tag | Status | Payload |
+|---|---|---|---|---|
+| `$01` | REPLY | the command's | its result | the command's results |
+| `$10` | XFERDONE | the command that opened the transfer | 0, `E_DATA` (what came was checked and refused), `E_ABORTED` | +0-3 the bytes moved; then any results the opening command's class defines |
+| `$11` | FWRESULT | FW_COMMIT's | 0 (written and marked to boot) or `E_FIRMWARE` | +0-1 the image's version (major, minor), +2-3 its build |
+| `$12` | LOST | 0 | 0 | +0-1 the events dropped since the last LOST |
+
+#### The interrupt ####
+
+The card pulls /IRQ while DP_ISR AND DP_IEN is not 0, or while its own registers interrupt with theirs enabled (which
+shows as DP_ISR's OWN). In native mode the north bridge's poll finds it and the CPU enters the card's entry at IVBASE
++ 4 × ID ([vectored IRQs](#vectored-irqs)). The handler reads DP_ISR, drains the event ring to its head when EVT is
+set, clears the edge bits it has served by writing them back, and turns to the card's own registers when OWN is set.
+
+**EVT is a level,** as sound revision 3's was: set while DP_EVTHEAD and DP_EVTTAIL differ, so an event that arrives
+between the handler's last read and its return keeps the line low and is served at once, never lost.
+
+#### Overflow ####
+
+- **Replies never overflow** ([above](#completion-ordering-and-what-the-host-waits-on)).
+- **The class's events** are coalesced where a repeat says nothing new (one data request outstanding a stream, one
+  count a threshold), and every count in a status reply is exact, so a dropped event is found by asking.
+- **When the ring is full** the card drops the class's events, counts them and sets DP_STATUS's EVLOST. When room
+  comes back, its next record is a LOST event with the count, and EVLOST clears. So the host learns of the loss in
+  order, at the place it happened.
+
+### Data: transfers and DMA ###
+
+**OO-2 (decided 2026-12-02, the kickoff's 13a and batch 2's DMA):** data goes into and out of card memory by DMA, on
+the controller at `DMA` ([DMA](#dma)): a channel whose CARD names the card's module, the card asking on /DREQ and
+answering its own data line in the poll, fly-by grants on DP_DATA.
+
+- **Opening.** MEM_WRITE, MEM_READ, FW_BEGIN and the class's loads open a transfer of an exact length: DP_STATUS's
+  XFER, DP_XDIR, DP_XTAG and DP_XLEFT say so. Its bytes go through DP_DATA, by DMA or by the CPU.
+- **By DMA.** The host arms a channel: CARD the card's module (with WIDE if DP_FEATURES says DP_DATA takes words),
+  demand mode, memory to card for a write or card to memory for a read, ADDR the host's buffer, COUNT the piece. It
+  sets DP_CTRL's DRQ. The card pulls /DREQ only while a transfer is open and DP_DATA can move a byte, so the demand
+  transfer pauses by itself when the card is full (or has nothing yet) and nothing asks between transfers. The host
+  may arm the channel before the command's reply: no request comes until the transfer is open.
+- **Pieces.** COUNT is 16 bits, so a transfer longer than 64 KB goes in pieces, the channel re-armed at each terminal
+  count; the card's transfer stays open across them. The piece rule ([transfers](#transfers)) sizes them under
+  OODOS.
+- **By the CPU.** A loop reads DP_STATUS's DATA and moves bytes or words through DP_DATA: enough for the ROM and the
+  monitor.
+- **The end.** When DP_XLEFT reaches 0, DP_ISR's XDONE is set; once the card has checked what came (a firmware
+  image's CRC, a sound file's header), XFERDONE carries the result with the opening command's tag. CTRL's XABORT
+  ends a transfer early: XFERDONE with `E_ABORTED` and the bytes moved; what a class keeps of a part-written object
+  is its own rule (sound revision 3's was "the slot is left empty").
+- **The channels** are OODOS's to give: the controller's reset CARD values keep channel 1 for the video card and 2
+  for the sound card ([DMA registers](#dma-registers)); the OO-AP's is 4 under OODOS 1.x's plan; the Ethernet card's
+  is chosen with it.
+
+#### Handles, not addresses ####
+
+A command names card memory by a **handle** and an offset into it, never by a card address. The card allocates
+where it likes, can move what it holds, and keeps its layout private: the rule sound revision 3 set ("a caller never
+knows what is inside it"), carried to every card.
+
+- **The host names its handles,** 1-65,535, in MEM_ALLOC (or a class's command that makes a typed object), as sound
+  revision 3's host named its slots. So the host can queue an allocation, the write that fills it and the command
+  that uses it, all at once, without waiting for a reply to learn a name. A name in use is refused with `E_HANDLE`.
+- **An offset and a length** are checked against the handle's size: past it is `E_RANGE`.
+- **A handle is the card's, not a program's:** OODOS owns the card and its names; how it gives handles to programs
+  is OODOS 2.x's.
+
+#### Surfaces and the aperture ####
+
+**OO-2 (decided 2026-12-02, the kickoff's 13b):** the video card's aperture is flat, 512 KB, in the top megabyte
+(`VIDEO_APERTURE`), and a contract on surfaces. **OO-2 (proposed, for the owner):** how the protocol carries it.
+
+- **A surface is a handle with an aperture address.** The video card makes a surface by a class command that gives
+  it a width, a height and a format (batch 4), or by MEM_ALLOC with MAPPABLE; it is a handle like any other, so
+  MEM_WRITE, MEM_COPY, MEM_FILL, CHECKSUM and the draw commands all take it.
+- **MEM_HOST gives it to the host.** Its reply comes once every command before it that touches the handle has
+  finished, and gives the handle's address in the aperture and the bytes it shows. From then the host may read and
+  write those bytes through the aperture, and only those.
+- **Naming it hands it back.** The first command after that which names the handle hands the surface to the card;
+  the host doesn't write it again until another MEM_HOST. So a program draws into a surface by stores, then asks the
+  card to blit it, then waits for MEM_HOST before storing into it again.
+- **Ordering across the two paths.** The card applies every aperture write it has taken before it takes a command
+  whose doorbell came after it: both reach the same card, in the bus's order. So a program needs no fence between its
+  stores and its command.
+- **The aperture is the card's to map.** Which part of the 8 MB a surface's bytes are, and whether a surface keeps
+  its aperture address across MEM_UNMAP and MEM_HOST, is the card's; a program keeps no address past the MEM_HOST
+  that gave it. 512 KB of aperture against 8 MB of surfaces means not every surface can be mapped at once:
+  `E_APERTURE` says there is no room, and MEM_UNMAP makes some.
+- **A card without an aperture** (the sound card, the kickoff's 13c) has DP_FEATURES's APERTURE clear and refuses
+  MEM_HOST with `E_UNKNOWN`; MAPPABLE is refused with `E_PARAM`.
+
+### Managing card memory ###
+
+- **The size:** DP_MEMSIZE in 64 KB units, 128 for the video and sound cards' 8 MB (the kickoff's 13d), with no
+  smaller versions; software reads it all the same. Part of it is the card's own (scan-out's buffers, a stream's
+  decoder, the firmware's tables), so MEM_INFO's free bytes, not MEMSIZE, say what can be allocated.
+- **Allocation:** MEM_ALLOC and MEM_FREE, with the class's typed objects drawn from the same memory; the unit, the
+  alignment and the placement are the card's. A failed allocation is `E_MEMORY`, whatever the reason (no room, or no
+  run large enough).
+- **What lasts:** /RESET and CTRL's RESET keep card memory and its handles, as sound revision 3's store and the
+  storage card's mounts last; OODOS's cold boot sends FREEALL, so a session starts empty. FWRESTART and power-on
+  empty it.
+
+### Firmware ###
+
+**OO-2 (decided 2026-12-02, the kickoff's 13a):** two firmware images in the card's flash. **OO-2 (proposed, for
+the owner):** how they are used, from sound revision 3's way ([Flash and the update](#flash-and-the-update)).
+
+- **A and B.** The card's flash holds two images and a small record of which is marked to boot. Power-on and
+  FWRESTART boot the marked one. DP_FWSLOT says which is running.
+- **The update** goes through the protocol: FW_BEGIN opens a transfer of the image's length, the image goes in by
+  DP_DATA (by DMA or the CPU), and FW_COMMIT has the card check it (its header's magic, vendor, device and lengths,
+  and both CRCs) and write it into the slot not running. FWRESULT says whether it was written and marked. The next
+  FWRESTART or power-on boots it.
+- **On trial, then kept.** A newly marked image boots on trial. Once it has come up and passed its own checks it
+  sets READY and marks itself good; if it fails to come up (the card's watchdog, or a check failed), the card boots
+  the other image, sets DP_FWSLOT's FELLBACK and marks the new one bad. So a bad image never leaves a card that
+  doesn't start, and the host learns of it. A card whose images are both bad is recovered by the hardware's own path
+  (a programming header), not by software.
+- **The image** starts with a 32-byte header, as sound revision 3's did, now with the vendor and device:
+
+  | Bytes | What |
+  |---|---|
+  | +0-3 | the magic, `OOFW` in ASCII |
+  | +4-5 | the vendor (DP_VENDOR's) |
+  | +6-7 | the device (DP_DEVICE's) |
+  | +8 | the header's version, 1 |
+  | +9 | reserved, 0 |
+  | +10-11 | the image's version, major then minor, as DP_FWVER will read |
+  | +12-13 | its build |
+  | +14-15 | reserved, 0 |
+  | +16-19 | the body's length |
+  | +20-23 | the body's CRC-32 |
+  | +24-27 | reserved, 0 |
+  | +28-31 | the CRC-32 of +0-27 |
+
+  The CRC-32 is the common one (polynomial `$04C11DB7`, reflected, from `$FFFFFFFF`, inverted at the end), as sound
+  revision 3's.
+- **What the host may assume during an update.** Until FWRESULT, the card goes on running its image and serving
+  every command, the class's work included (a tune plays on); only FW_BEGIN and FW_COMMIT are refused (`E_BUSY`)
+  while DP_STATUS's FWBUSY is set. A power cut or FWRESTART before FWRESULT drops the update: the old image stays the
+  one that boots, and the host sends it again. After FWRESTART, READY is clear until the image is up (DP_ISR's READY
+  then), the rings and card memory are empty and every handle is gone; the front end's registers answer throughout.
+- **The version** is in DP_FWVER and DP_FWBUILD, and in IDENTIFY's reply with the other image's, so the ROM,
+  SYSINFO and the diagnostics show both.
+
+### Reset and Apple IIe mode ###
+
+- **Power-on:** the firmware boots and sets READY (and DP_ISR's READY) within 250 ms, a spec the hardware meets; the
+  ROM waits up to 1 s for it before it calls the card absent.
+- **/RESET and CTRL's RESET:** the open transfer is abandoned, both rings are emptied (every head and tail 0),
+  DP_CTRL, DP_IEN and DP_ISR are 0, the class's work stops (STOP's), and the event mask is all ones. The firmware
+  keeps running (READY stays), and card memory and its handles are kept. A command half written is simply never
+  published: no doorbell, no command.
+- **FWRESTART:** as /RESET, and the firmware starts again from the image marked to boot, card memory emptied.
+- **Apple IIe mode:** the protocol cards are idle and their blocks unreachable, as on the OO-1: entering the mode
+  pulses /RESET, and the DMA controller is held idle. The video card's Apple II modes are its own registers' (batch
+  4), not the protocol's.
+
+### The protocol's errors ###
+
+One list for a REPLY's status, an XFERDONE's and DP_ERROR: `$01-$3F` the protocol's, `$40-$7F` the class's, `$80-$FF`
+reserved. The protocol's keep sound revision 3's numbers where they mean the same:
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | | done |
+| 1 | `E_UNKNOWN` | not a command the card knows: the record is skipped by its LEN and nothing is done |
+| 2 | `E_PARAM` | an argument out of range |
+| 3 | `E_HANDLE` | no such handle, or (MEM_ALLOC) the name is in use |
+| 4 | `E_MEMORY` | not enough card memory |
+| 5 | `E_BUSY` | what it needs is in use |
+| 6 | `E_DATA` | the data isn't what it should be |
+| 7 | `E_XFER` | a transfer is open, or none is, where the command needs the other |
+| 8 | `E_STATE` | not in the state the command needs |
+| 9 | `E_NOTREADY` | the firmware isn't up |
+| 11 | `E_FIRMWARE` | an update's image is bad: its magic, vendor, device, a length or a CRC |
+| 12 | `E_LENGTH` | LEN is wrong for the command: shorter than its fixed part, or longer than this card's version knows |
+| 13 | `E_RANGE` | an offset or a length runs past the handle's end |
+| 14 | `E_APERTURE` | no room in the aperture: unmap a surface first |
+| 15 | `E_RING` | the command ring is malformed (DP_ERROR only) |
+| 16 | `E_ABORTED` | the transfer was ended by XABORT (XFERDONE only) |
+
+Code 10, sound revision 3's JAM, isn't reused: batch 4 moves the 6510's jam into the sound card's own codes.
+
+### Identification and discovery ###
+
+- **The ROM, and OODOS,** probe each module's ID byte at `+$07F` (not `0x8`, `0xD` or `0xF`): `$FF` is an empty
+  slot. Then DP_MAGIC: "DP" is a protocol card, `$FF $FF` a register card, driven by its own registers. A protocol
+  card's DP_VERSION, DP_CLASS, DP_VENDOR and DP_DEVICE choose its driver; DP_FWVER and DP_MEMSIZE are there to show;
+  then the host waits for READY and sends IDENTIFY for the rest.
+- **IDENTIFY's reply** (64 bytes): +0-1 the vendor, +2-3 the device, +4 the class, +5 the board's revision, +6 the
+  protocol's version, +7 the queues, +8-9 the running image's version, +10-11 its build, +12 DP_FWSLOT, +13 the
+  other image's state (0 none, 1 good, 2 bad, 3 on trial), +14-15 the other image's version, +16-17 MEMSIZE, +18-19
+  reserved, +20-27 DP_FEATURES, +28-31 the free card memory in bytes, +32-55 the card's name in ASCII, NUL-padded,
+  +56-63 its serial number, 8 bytes (0 if it has none). A class's fuller report is a class command (sound revision
+  3's own IDENTIFY, for one).
+
+<a id="features"></a>
+
+**The features** (DP_FEATURES, 64 bits): bytes 0-1 the protocol's, the same on every card:
+
+| Bit | Name | Meaning |
+|---|---|---|
+| 0 | FWUPDATE | FW_BEGIN and FW_COMMIT work |
+| 1 | READ | MEM_READ works: data comes out of the card |
+| 2 | WIDE | DP_DATA takes words from a WIDE grant |
+| 3 | APERTURE | the card has an aperture: MEM_HOST and MAPPABLE work |
+| 4 | SELFTEST | SELFTEST tests something |
+| 5-15 | | reserved, 0 |
+
+Bytes 2-7 are the class's, each card's batch numbering them. **Room for later additions** is a bit each, 0 until
+the firmware has it, so a driver tests the bit, not the version. Proposed for batch 4: the sound card's byte 2 is
+revision 3's FEATURES byte as it was (two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its byte
+3 revision 3's FEATURES2 with **MOD playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside
+them; the video card's has **the draw commands**, **the Apple II modes** and **a SNES mode, reserved**.
+
+### Versioning ###
+
+DP_VERSION is the protocol's version, 1 now. The protocol grows and never breaks, in the house's way (the OO-1's
+"interfaces only grow", which the books held OODOS 1.0 to):
+
+- **Every existing command keeps its opcode, its arguments and its results; every event kind its layout.** An
+  addition (a command, an event kind, a feature bit, a meaning given to a reserved byte) raises DP_VERSION, or for a
+  class's addition, sets a feature bit.
+- **A reserved byte or bit is 0 both ways** until it is given a meaning.
+- **An unknown command** is answered `E_UNKNOWN` and skipped by its LEN; the ring goes on.
+- **Unknown event kinds** are skipped by their LEN, and feature bits a host doesn't know are ignored.
+- **A command may grow at its end.** A card reads missing trailing arguments as 0, and 0 always means the earlier
+  behaviour; arguments longer than the card's version knows are refused (`E_LENGTH`), so a newer host's request is
+  never half done. A reply may grow at its end, and a host ignores bytes past those it knows.
+- **A host detects an addition** by DP_VERSION (`>=`, never `=`) or by a feature bit, never by refusing a card for
+  its version.
+
+### Multiple clients ###
+
+**OODOS owns the cards,** as OODOS 1.x owned the sound card: a program asks OODOS, and OODOS keeps the one ring
+pair. Inside one CPU that is enough. A program's call and an interrupt handler both send commands: the driver keeps
+the reserve, write and doorbell of a record together (interrupts off for those few instructions), and splits the
+tags (OODOS 1.x's sound driver gave the program 1-127 and the handler `$80` up), so a record is never interleaved
+and a reply always finds its waiter.
+
+**A second CPU** (the kickoff's 19) would want a ring pair of its own, so that neither CPU has to lock the other out
+of the first. **Reserved, not designed:** DP_QUEUES's other bits, `+$0C0-$0FF` for a second pair's registers and
+`+$100-$3FF` for its rings. Until a second CPU is designed, every card has one pair, and DP_QUEUES reads `$01`.
+
+### The emulator's side ###
+
+ooe-6502 implements the protocol once, as a base for the card models: the registers and the rings, the doorbells,
+the REPLY and event rules (room kept for replies, LOST), DP_DATA's transfers and /DREQ, the interrupt, the handles
+and their allocator, the firmware's two slots and the update's path, and RESET, FWRESTART and READY. A card model
+adds its class's commands and events and its own 128 bytes. Sound revision 3's model (`sound_card3`, the front end,
+and `sound_fw`, the firmware) is most of it already, split along that line. Batch 6 details it.
+
 
 
 ## Video ##

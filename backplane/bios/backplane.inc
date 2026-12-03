@@ -8,9 +8,11 @@
 ;   - OO-2 (batch 2, 2026-12-02, the owner's dispositions the same day): the north bridge, the interrupt poll's bits and the DMA
 ;     controller, in the same part, at their OO-2 blocks (IO_BASE + module ID x $1000). Every name in it is in
 ;     hw/design.md's text. The common hole (HOLE), WAIT0-WAIT3 and the OO-1's bridge and controller IDs are deleted.
+;   - OO-2 (batch 3, proposed for the owner, 2026-12-02): the device protocol's offsets and values (DP_), in the
+;     same part, after DMA. Every name in it is in hw/design.md's text.
 ;   - Still the OO-1's: everything after it, the cards. Every card keeps the OO-1's registers, at the OO-1's I/O
 ;     addresses ($C000 + module ID x $80), until its batch places them in its OO-2 block (IO_BASE + ID x $1000, the
-;     OO-1's 128 bytes first) and rewrites them: 3 the device protocol, 4 video and sound, 5 the rest.
+;     OO-1's 128 bytes first) and rewrites them: 4 video and sound (onto the device protocol), 5 the rest.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -190,6 +192,140 @@ DMA_MOD_SD      = $07                  ; CARD: the module channel 0 serves at re
 DMA_MOD_VIDEO   = $09                  ;   channel 1's, the video card
 DMA_MOD_SOUND   = $0A                  ;   channel 2's, the sound card (channels 3-7: DMA_NONE)
 DMA_MOD_NB      = $0D                  ;   the north bridge's: channel 7's internal line (the mirror)
+
+; OO-2 (batch 3, proposed for the owner, 2026-12-02): the device protocol (hw/design.md, "The device protocol"),
+; for the smart cards (video, sound, and later Ethernet and the OO-AP). Every name is an offset into a card's 4 KB
+; block, or a value: a protocol card n's register is IO_BASE + n * IO_BLOCK + DP_name, or DP_name,X with the data
+; bank at $F8 and X = n * IO_BLOCK. +$000-$07F stay the card's own registers (the ID at +$07F).
+IO_BLOCK        = $1000                ; a module's block: module n's at IO_BASE + n x IO_BLOCK
+DP_MAGIC        = $080                 ; 2 bytes, "DP" ($44 $50): a protocol card; $FF $FF on any other card
+DP_VERSION      = $082                 ; the protocol's version: DP_VERSION_1
+DP_CLASS        = $083                 ; DP_CLASS_*: what kind of device
+DP_VENDOR       = $084                 ; 2 bytes: who designed the card (DP_VENDOR_OO)
+DP_DEVICE       = $086                 ; 2 bytes: the vendor's number for the design
+DP_HWREV        = $088                 ; the board's revision
+DP_QUEUES       = $089                 ; the queue pairs, a bit each: $01 in version 1
+DP_FWVER        = $08A                 ; 2 bytes: the running firmware's version, major then minor
+DP_FWBUILD      = $08C                 ; 2 bytes: its build
+DP_FWSLOT       = $08E                 ; DP_FW_*: which image runs, one pending, a fallback
+DP_MEMSIZE      = $090                 ; 2 bytes: card memory in 64 KB units (128: 8 MB)
+DP_TIME         = $094                 ; 4 bytes: the card's ms count; reading +0 latches +1-3
+DP_FEATURES     = $098                 ; 8 bytes: bytes 0-1 the protocol's (DP_F_*), 2-7 the class's
+DP_CTRL         = $0A0                 ; DP_CTRL_*
+DP_STATUS       = $0A1                 ; DP_ST_*
+DP_ERROR        = $0A2                 ; why the command ring stopped (DP_ST_CMDERR): a DP_E_* code
+DP_IEN          = $0A3                 ; DP_IRQ_*: the interrupts on
+DP_ISR          = $0A4                 ; DP_IRQ_*: pending; write 1s to clear XDONE-CMDERR (EVT, OWN levels)
+DP_XDIR         = $0A5                 ; the open transfer's direction: DP_X_*
+DP_XTAG         = $0A6                 ; the tag of the command that opened it
+DP_XLEFT        = $0A8                 ; 4 bytes: what it still wants or has; reading +0 latches +1-3
+DP_DATA         = $0AC                 ; 2 bytes: the transfer's data, a byte at +0 or a word at +0-1; DMA's port
+DP_CMDHEAD      = $0B0                 ; 2 bytes, the host's: writing the high byte is the doorbell
+DP_CMDTAIL      = $0B2                 ; 2 bytes, the card's: reading +0 latches +1
+DP_EVTHEAD      = $0B4                 ; 2 bytes, the card's: reading +0 latches +1
+DP_EVTTAIL      = $0B6                 ; 2 bytes, the host's: writing the high byte gives the room back
+DP_CMDRING      = $400                 ; the command ring, written by the host
+DP_CMD_SIZE     = $400                 ;   1 KB
+DP_EVTRING      = $800                 ; the event ring, written by the card
+DP_EVT_SIZE     = $800                 ;   2 KB
+                                       ; (+$0C0-$0FF a second queue's registers and +$100-$3FF reserved: read 0)
+
+DP_MAGIC_V      = $5044                ; DP_MAGIC read as a word
+DP_VERSION_1    = 1
+DP_VENDOR_OO    = $4F4F                ; "OO": the OO-2's own cards
+DP_CLASS_VIDEO  = 1
+DP_CLASS_SOUND  = 2
+DP_CLASS_NET    = 3
+DP_CLASS_MATH   = 4                    ; a coprocessor: the OO-AP
+DP_FW_B         = $01                  ; FWSLOT: image B runs (0: A)
+DP_FW_PENDING   = $40                  ; FWSLOT: the other image is marked to boot next
+DP_FW_FELLBACK  = $80                  ; FWSLOT: the marked image failed; this one came up instead
+DP_CTRL_DRQ     = $01                  ; CTRL: DP_DATA asks for DMA while a transfer is open and it can move a byte
+DP_CTRL_XABORT  = $02                  ; CTRL, a strobe: the open transfer ends now
+DP_CTRL_FWRESTART = $40                ; CTRL, a strobe: the firmware starts again (card memory emptied)
+DP_CTRL_RESET   = $80                  ; CTRL, a strobe: as /RESET (rings emptied, memory kept)
+DP_ST_READY     = $01                  ; STATUS: the firmware is up
+DP_ST_EVT       = $02                  ; STATUS: an event waits
+DP_ST_XFER      = $04                  ; STATUS: a transfer is open
+DP_ST_DATA      = $08                  ; STATUS: DP_DATA can move a byte now
+DP_ST_EVLOST    = $10                  ; STATUS: events are being dropped
+DP_ST_CMDERR    = $20                  ; STATUS: the command ring is stopped (DP_ERROR)
+DP_ST_FWBUSY    = $40                  ; STATUS: the card is writing its flash
+DP_ST_IRQ       = $80                  ; STATUS: the card is interrupting
+DP_IRQ_EVT      = $01                  ; IEN, ISR: events waiting (a level)
+DP_IRQ_XDONE    = $02                  ; IEN, ISR: a transfer's last byte
+DP_IRQ_CMDROOM  = $04                  ; IEN, ISR: room in the command ring after it was full
+DP_IRQ_READY    = $08                  ; IEN, ISR: the firmware came up
+DP_IRQ_CMDERR   = $10                  ; IEN, ISR: the command ring stopped
+DP_IRQ_OWN      = $80                  ; IEN, ISR: the card's own registers interrupt (a level)
+DP_X_NONE       = 0                    ; XDIR: no transfer
+DP_X_IN         = 1                    ; XDIR: to the card (DMA memory to card)
+DP_X_OUT        = 2                    ; XDIR: from the card (DMA card to memory)
+
+DP_CR_OP        = 0                    ; a command record: the opcode
+DP_CR_LEN       = 1                    ;   the arguments' bytes, 0-252
+DP_CR_TAG       = 2                    ;   the host's tag, 1-255 (0 none)
+DP_CR_FLAGS     = 3                    ;   DP_CF_*
+DP_CR_ARGS      = 4                    ;   the arguments
+DP_CR_HDR       = 4
+DP_ER_KIND      = 0                    ; an event record: the kind
+DP_ER_LEN       = 1                    ;   the payload's bytes, 0-248
+DP_ER_TAG       = 2                    ;   the command's tag (0 none)
+DP_ER_STATUS    = 3                    ;   0 or a DP_E_* code
+DP_ER_STAMP     = 4                    ;   4 bytes: DP_TIME when it happened
+DP_ER_DATA      = 8                    ;   the payload
+DP_ER_HDR       = 8
+DP_ALIGN        = 4                    ; every record starts on a 4-byte boundary
+DP_REC_MAX      = 256                  ; the longest record, header included
+DP_WRAP         = $FF                  ; at a record's +0: the rest of the ring is unused, go on at 0
+DP_CF_QUIET     = $01                  ; FLAGS: no reply unless it fails
+DP_CF_FENCE     = $02                  ; FLAGS: wait until every command before has finished
+
+DP_NOP          = $00                  ; the protocol's commands, $00-$1F ($20-$EF the class's)
+DP_IDENTIFY     = $01                  ;   reply: DP_IDENT_LEN bytes
+DP_STOP         = $02
+DP_FREEALL      = $03
+DP_EVENTS       = $04                  ;   +0-1 the event groups wanted
+DP_SELFTEST     = $05
+DP_CHECKSUM     = $06                  ;   a handle's bytes' CRC-32
+DP_FW_BEGIN     = $08                  ;   +0-3 the image's length: a transfer opens
+DP_FW_COMMIT    = $09                  ;   DP_EV_FWRESULT follows
+DP_MEM_ALLOC    = $10                  ;   +0-1 the handle, +2-5 the size, +6 DP_MA_*
+DP_MEM_FREE     = $11
+DP_MEM_INFO     = $12
+DP_MEM_WRITE    = $13                  ;   +0-1 the handle, +2-5 the offset, +6-9 the length: a transfer opens
+DP_MEM_READ     = $14                  ;   the same, out of the card
+DP_MEM_COPY     = $15
+DP_MEM_FILL     = $16
+DP_MEM_HOST     = $17                  ;   reply: the handle's aperture address and size; the host's until named
+DP_MEM_UNMAP    = $18
+DP_MA_CLEAR     = $01                  ; MEM_ALLOC: zeroed
+DP_MA_MAPPABLE  = $02                  ; MEM_ALLOC: it may be given an aperture address (a surface)
+DP_IDENT_LEN    = 64
+DP_EV_REPLY     = $01                  ; the protocol's events, $00-$1F ($20-$EF the class's)
+DP_EV_XFERDONE  = $10
+DP_EV_FWRESULT  = $11
+DP_EV_LOST      = $12
+DP_E_UNKNOWN    = 1                    ; errors: $01-$3F the protocol's, $40-$7F the class's
+DP_E_PARAM      = 2
+DP_E_HANDLE     = 3
+DP_E_MEMORY     = 4
+DP_E_BUSY       = 5
+DP_E_DATA       = 6
+DP_E_XFER       = 7
+DP_E_STATE      = 8
+DP_E_NOTREADY   = 9
+DP_E_FIRMWARE   = 11                   ; (10, sound revision 3's E_JAM, isn't reused)
+DP_E_LENGTH     = 12
+DP_E_RANGE      = 13
+DP_E_APERTURE   = 14
+DP_E_RING       = 15
+DP_E_ABORTED    = 16
+DP_F_FWUPDATE   = $01                  ; DP_FEATURES byte 0: the update works
+DP_F_READ       = $02                  ;   MEM_READ works
+DP_F_WIDE       = $04                  ;   DP_DATA takes words
+DP_F_APERTURE   = $08                  ;   MEM_HOST and DP_MA_MAPPABLE work
+DP_F_SELFTEST   = $10                  ;   SELFTEST tests something
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; Still the OO-1's from here (see the head): the cards. In the OO-1's native mode module n's registers were at
