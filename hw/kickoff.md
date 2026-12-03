@@ -119,9 +119,11 @@ None of these is in the first OO-2 except MOD playback (16), which is. Each says
     - **A GUI with OpenSTEP's look and feel,** on OOUI's bitmap back end: its look and behaviour, with our own
       artwork, no copied images or fonts.
     - **Two 65816s (SMP).** The W65C816S's memory-lock pin, held through read-modify-write instructions, lets a bus
-      arbiter keep the bus for one CPU's lock. **Now:** the bus reserves a pin for /ML and a second bus-master slot.
-      Later: per-CPU interrupt routing, and mailbox and lock registers in the north bridge. The emulator's scheduler
-      already allows a second CPU domain.
+      arbiter keep the bus for one CPU's lock. The two CPUs are on one CPU card: a dual-CPU card replaces the single
+      one. **Now:** the backplane needs nothing for them, because the arbitration between the two, the lock and the
+      per-CPU interrupts are the CPU card's; the north bridge reserves its `$40-$4F` for the per-CPU interrupt
+      routing, mailboxes and locks. The emulator's scheduler already allows a second CPU domain. (Corrected
+      2026-12-02, the owner: one card, not two.)
 
 ## What comes next
 

@@ -1,6 +1,6 @@
 # Plan: the OO-2's design spec
 
-**Status: answered (2026-12-02); batch 1 merged; batch 2 decided (spec/batch2, the owner's dispositions below).**
+**Status: answered (2026-12-02); batches 1 and 2 merged; batch 3 decided (spec/batch3, the owner's dispositions below).**
 The kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
 ([PORTS.md](../../PORTS.md)). This plan says how the spec is written from them: where it lives, in what order, and
 how each part is reviewed. The questions are at the end, each with a recommendation; the owner's answers are recorded
@@ -127,6 +127,10 @@ which is replaced.
 5. /ML on RSV1, and the second bus master's /BREQ2 and /BGNT2 on BR0 and BR1; BR2 stays reserved. **This gives up
    the OO-1's reserved bridged-expansion-bus contacts (BR0-BR2) for SMP:** a bridged expansion bus, if ever wanted,
    needs contacts of its own. The second bus-master slot is the one beside the CPU card.
+   **Corrected 2026-12-02, the owner:** the dual CPUs (the kickoff's 19) are on one card, a dual-CPU card replacing
+   the single CPU card, so point 5 is reversed: no SMP contacts, BR0-BR2 reserved for the bridged expansion bus
+   again, RSV1 spare. The arbitration, the lock and the per-CPU interrupts are the CPU card's; the north bridge keeps
+   `$40-$4F`.
 6. Vectored IRQs in native mode only: IVBASE + 4 × ID, entry 15 spurious, fixed priority lowest ID first, no mask
    in the bridge; IRQWHO for emulation mode.
 7. EMUCTL: IOVIEW, SYSRO and ABORT, 0 at every reset; their use is OODOS E1's.
@@ -147,3 +151,38 @@ which is replaced.
 18. The millisecond mirror (MIRCTL) and the tick hook's divider (TBDIV) carried.
 19. TBSUB in native cycles, 0-10,227.
 20. A SNES mode's way back (a hard reset, or an NMI the bridge takes) left to the SNES mode's design.
+
+## Batch 3's dispositions (2026-12-02)
+
+**The owner, 2026-12-02,** on batch 3's twenty-two open points (spec/batch3): every one as recommended.
+
+1. Video, sound, Ethernet and the OO-AP take the protocol; SD, USB, serial, the console and the Disk II stay
+   register cards.
+2. The rings live in the card's block, with a doorbell, not in host RAM fetched by DMA.
+3. The block: the card's own registers at `+$000-$07F`, the protocol's at `+$080-$0BF`, a second queue reserved at
+   `+$0C0-$0FF` and `+$100-$3FF`, the command ring (1 KB) at `+$400`, the event ring (2 KB) at `+$800`.
+4. Identification: DP_MAGIC "DP", DP_VERSION, DP_CLASS, DP_VENDOR `$4F4F` and DP_DEVICE, 64 feature bits.
+5. The command record: a 4-byte header (opcode, LEN, tag 1-255, QUIET and FENCE); opcodes `$00-$1F` common,
+   `$20-$EF` the class's, `$FF` the wrap.
+6. Ordering: one REPLY each, in order, room kept for it; one transfer open per card, a second one waits; XABORT a
+   CTRL strobe.
+7. The event record: an 8-byte header with the card's ms stamp; LOST in order when events drop.
+8. Handles chosen by the host, 16 bits; offsets checked (`E_RANGE`).
+9. Surfaces: handles with an aperture address; MEM_HOST hands one to the host, naming it hands it back; `E_APERTURE`.
+10. /RESET and CTRL's RESET keep card memory and handles; FREEALL at OODOS's cold boot; FWRESTART empties it.
+11. Firmware: an on-trial boot with fallback (FELLBACK), the `OOFW` header, the card working on during an update,
+    the bus front end answering through a restart.
+12. READY within 250 ms of power-on; the ROM waits up to 1 s.
+13. Video's registers name surfaces by handle; the protocol's transfers replace PADDR/PSTEP (batch 4 decides the
+    details).
+14. Sound's typed loads become handles, its numbers kept in the class's ranges, JAM in its own codes (batch 4).
+15. The OO-AP: scalar registers kept, jobs through the ring, vector memory as handles, its top-megabyte range dropped
+    (batch 5).
+16. Errors: `$01-$3F` the protocol's (sound's numbers kept, 10 not reused), `$40-$7F` the class's; a too-long command
+    refused (`E_LENGTH`), a short one read with 0s.
+17. Versioning: grow-only, in the house's way.
+18. Multiple clients: OODOS owns the cards with one queue pair; a second CPU's pair reserved, not designed.
+19. The class feature bits for sound and video (MOD, SNES reserved) proposed for batch 4.
+20. The `DP_` names, offsets and values, and `IO_BLOCK`.
+21. DMA channels: video 1, sound 2, the OO-AP 4 under OODOS, Ethernet's with its card.
+22. The emulator implements the protocol once, as a base for the card models (batch 6).
