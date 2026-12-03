@@ -2,6 +2,11 @@
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
 > OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+>
+> **The OO-2's spec, batch 2 (2026-12-02, a draft for the owner):** the pin-out's signals are the OO-2's, as
+> [design.md, "Backplane Signals"](design.md#backplane-signals) proposes them: SYNC carries VDA and VPA both high;
+> the spares become /TOPRAM (RSV0) and /ML (RSV1); BR0 and BR1 become the second bus master's /BREQ2 and /BGNT2, and
+> BR2 stays reserved. The positions are still the owner's. The module ID list's memory rows are the OO-2's.
 
 ## Chain ##
 
@@ -80,24 +85,24 @@ again at once (B6, review rounds 2 and 3).
 | A40 | RDY | IN/OUT | ready; open drain, pulled up; the DMA controller's and the Console card's only (a slow card uses /WAIT) |
 | A41 | BE | IN/OUT | bus enable; open drain, pulled up; low floats the CPU (its address, data and RWB) and the north bridge's address drivers, and the DMA controller, the Console card or the bus spy then drives the bus; the DMA controller (on the CPU card), the Console card and the bus spy pull it |
 | A42 | /WAIT | IN | a slow card's wait states; open drain, pulled up (about 470 Ω for 8.18 MHz: [clock-8mhz.md](clock-8mhz.md#the-backplane-at-818-mhz)); the north bridge turns it into RDY for the CPU, and the DMA controller stretches its grant by it |
-| A43 | SYNC | OUT | opcode fetch (single step, the bus spy) |
+| A43 | SYNC | OUT | opcode fetch: the W65C816S's VDA and VPA both high (single step, the bus spy) |
 | A44 | GND | | ground, beside OSC |
 | A45 | OSC | OUT | the 14.31818 MHz master clock |
 | A46 | GND | | ground, beside OSC |
 | A47 | VPB | OUT | vector pull (the north bridge's vector rule) |
 | A48 | TC | OUT | terminal count, with a transfer's last byte or word (the DMA controller) |
-| A49 | RSV0 | | spare: routed to every slot, no card connects it |
+| A49 | /TOPRAM | OUT (master) | proposed (batch 2): this memory cycle is for the RAM under the top megabyte; the DMA controller pulls it for a channel whose space says so; pulled up |
 | B1 | GND | | ground |
 | B2 | +5V | | power |
 | B3 | +5V | | power |
 | B4 | +5V | | power |
 | B5 | GND | | ground |
-| B6 | BR0 | | reserved for a future bridged bus: routed to every slot, no card connects it |
-| B7 | BR1 | | reserved, as BR0 |
-| B8 | BR2 | | reserved, as BR0 |
+| B6 | /BREQ2 | IN | proposed (batch 2), reserved: the second bus master's request, from the second bus-master slot; pulled up |
+| B7 | /BGNT2 | OUT | proposed (batch 2), reserved: the second bus master's grant |
+| B8 | BR2 | | reserved: routed to every slot, no card connects it |
 | B9 | /DREQ | IN | a card's DMA request; one open-drain line all cards share, pulled up |
 | B10 | GND | | ground |
-| B11 | RSV1 | | spare, as RSV0 |
+| B11 | /ML | OUT | proposed (batch 2), reserved for two CPUs: the CPU's memory lock (MLB), held through a read-modify-write |
 | key | | | |
 | B12 | GND | | ground |
 | B13-B16 | A0-A3 | OUT (master) | address; A0-A6 are also a card's register select |
@@ -117,26 +122,27 @@ again at once (B6, review rounds 2 and 3).
 | B48 | /IACK | OUT | the north bridge's interrupt poll (with /DMA low too: the DMA controller's request poll); pulled up |
 | B49 | /DMA | OUT | the DMA controller's poll and grant cycles; in a grant the card named on PS0-PS3 moves its data register; pulled up |
 
-**The counts.** 67 lines (64 signals and BR0-BR2), 6 +5V, 23 GND and 2 spares: 98 contacts, 49 a side.
+**The counts.** 69 lines (68 signals and BR2), 6 +5V and 23 GND: 98 contacts, 49 a side, none spare (batch 2;
+the OO-1's draft had 67 lines and 2 spares).
 
 | | Side A | Side B | Total |
 |---|---|---|---|
-| lines (with BR0-BR2) | 33 | 34 | 67 |
+| lines (with BR2) | 34 | 35 | 69 |
 | +5V | 3 | 3 | 6 |
 | GND | 12 | 11 | 23 |
-| spare (RSV0, RSV1) | 1 | 1 | 2 |
+| spare | 0 | 0 | 0 |
 | contacts | 49 | 49 | 98 |
 
 **The draft's rules.**
 - Power, then the slow lines, in the short segment (1-11): GND, three +5V and GND on each side, then /RESET, /NMI,
-  /IRQ, AMODE and /BOOTSEL on side A, and BR0-BR2 and /DREQ on side B. RDY, BE and /WAIT, open drain but acting
+  /IRQ, AMODE and /BOOTSEL on side A, and /BREQ2, /BGNT2, BR2 and /DREQ on side B. RDY, BE and /WAIT, open drain but acting
   within a cycle, sit beside PHI2.
 - Data on side A and address on side B, D0-D15 and A0-A23 in order, so a card routes straight.
 - At most four lines between two grounds, on both sides. Every routed line counts, the spares and BR0-BR2 too, so a
   later use of them keeps the rule; a +5V contact doesn't count as a return, and neither does the key (each side
   has a ground at 10 and at 12).
 - A ground on either side of PHI2 and of OSC, as the 62-pin bus had beside PHI2.
-- What is left is spare: RSV0 and RSV1, routed to every slot, unconnected.
+- What was left was spare, RSV0 and RSV1; batch 2 gives them to /TOPRAM and /ML.
 - **The six +5V contacts** carry a slot's whole current. Whether six are enough stands on the chosen connector's
   current rating per contact and the owner's budget for each of the 8 slots.
 
@@ -156,8 +162,8 @@ and 3).
 
 **From the 62-pin bus.** Every 62-pin signal carries over but DRQ0-DRQ3 and /DACK0-/DACK3 (8 lines, replaced by
 /DREQ and /DMA) and +24 V (5 V only). New: D8-D15, A20-A23, /MEM, /DMA, /DREQ, /WAIT, /WORD and BR0-BR2. The
-62-pin table is no longer here: it is in design.md,
-[the 62-pin bus, the first design's](design.md#the-62-pin-bus-the-first-designs). Signal details are in
+62-pin table is no longer here: it is in the OO-1's design.md,
+[the 62-pin bus, the first design's](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#the-62-pin-bus-the-first-designs). Signal details are in
 [design.md](design.md#backplane-signals) and
 [the new bus](design.md#the-new-bus-memory-by-address-dma-by-module-id-one-backplane).
 
@@ -178,9 +184,8 @@ and 3).
 | 0xD | the north bridge (registers) | the CPU card |
 | 0xE | Console (the front panel) | a slot |
 | 0xF | reserved: the idle bus's ID, the value PS0-PS3's pull-ups give a cycle no master drives; never a card's (B6). Once the clock's, which moved onto the CPU card, 2026-10-30 | |
-| none | the RAM card, 1 MB at `$000000-$0FFFFF`, by address; RAM A-D name its four 256 KB quarters; 3.3 V SRAM, 8 ns, behind translators on the 5 V bus ([clock-8mhz.md](clock-8mhz.md#the-ram-card-33-v-sram)) | a slot |
-| none | ROM A, 512 KB at `$F00000`: two 256 KB chips side by side, even and odd bytes, that can be written; the BIOS, and the IIe images in blocks 0-5 (since B5, proposed) | the CPU card |
-| none | ROM B, the game cartridge, 512 KB at `$F80000`, two chips as ROM A, erased | a slot |
+| none | the RAM card, 16 MB, by address: `$000000-$EFFFFF` for the CPU, the top megabyte by /TOPRAM; eight 1M × 16 3.3 V SRAMs, 8 ns, behind translators on the 5 V bus ([design.md](design.md#the-ram-card)) | a slot |
+| none | the flash, 2 MB in 32 pages of 64 KB, 16 bits wide: page 0 at `$FF0000`, three slots at `$FC0000-$FEFFFF` ([design.md](design.md#the-roms-page-registers)) | the CPU card |
 | none | the bus spy (a bus master, no registers) | a slot |
 
 - **The new bus (98 pins, 2026-11-14):** memory is selected by its address, so IDs 0x0-0x5 (once RAM A-D, ROM A

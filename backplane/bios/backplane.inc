@@ -5,10 +5,12 @@
 ;   - OO-2 (batch 1, 2026-12-02): the memory map and the clock, the first part below. Every name in it is in
 ;     hw/design.md's text. The windows (WIN0-WIN3, VEC, WIN0H-WIN3H, VECH, MAP), the window shadow (SHCTL-SHEXIT),
 ;     the window bits and the OO-1's aperture addresses are deleted.
-;   - Still the OO-1's: everything after it. The north bridge, DMA and every card keep the OO-1's registers, at the
-;     OO-1's I/O addresses ($C000 + module ID x $80), until their batches place them in the OO-2's I/O region
-;     (IO_BASE) and rewrite them: batch 2 the north bridge and DMA, 3 the device protocol, 4 video and sound, 5 the
-;     rest.
+;   - OO-2 (batch 2, 2026-12-02, a draft for the owner): the north bridge, the interrupt poll's bits and the DMA
+;     controller, in the same part, at their OO-2 blocks (IO_BASE + module ID x $1000). Every name in it is in
+;     hw/design.md's text. The common hole (HOLE), WAIT0-WAIT3 and the OO-1's bridge and controller IDs are deleted.
+;   - Still the OO-1's: everything after it, the cards. Every card keeps the OO-1's registers, at the OO-1's I/O
+;     addresses ($C000 + module ID x $80), until its batch places them in its OO-2 block (IO_BASE + ID x $1000, the
+;     OO-1's 128 bytes first) and rewrites them: 3 the device protocol, 4 video and sound, 5 the rest.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -43,23 +45,27 @@ APPLE_ROM       = $0EC000              ; Apple IIe mode: the IIe ROM image, $C00
 ; The emulator's is oo-2.machine's `clock cpu ticks=28`. A plain number, for the tools that read this file.
 HZ              = 10227272
 
-; ---------------------------------------------------------------------------------------------------------------
-; Still the OO-1's from here (see the head). Backplane I/O addresses (hw/design.md): in the OO-1's native mode
-; module n's registers are at $C000 + n * $80, in the I/O hole $C000-$C7FF.
-
-; North bridge (module D). The windows and VEC are deleted (OO-2, batch 1).
-NB              = $C680
-NB_MODE         = NB + $05
-NB_STATUS       = NB + $06
-NB_RTCCTL       = NB + $07             ; the real-time clock (hw/design.md, "Real-time clock")
-NB_IRQL         = NB + $08
-NB_IRQH         = NB + $09
-NB_WAIT0        = NB + $0A             ; WAIT0-3: 2 bits a module ID, IDs 0-3 in WAIT0; storage only, reserved
-                                       ;   for a turbo (B2: every wait state comes by /WAIT)
-NB_WAIT1        = NB + $0B
-NB_WAIT2        = NB + $0C
-NB_WAIT3        = NB + $0D
-NB_SEC          = NB + $10             ; SEC-YEAR: the DS3231's $00-$06, BCD; reading SEC latches all seven
+; OO-2 (batch 2, proposed, for the owner): the north bridge (module D), its block at IO_BASE + $D000
+; (hw/design.md, "The north bridge"). A module's block: the OO-1's 128 bytes of registers first, the ID byte at
+; +$7F, the rest the device protocol's (batch 3). Every register takes the I/O wait state. SEC and MS0 latch,
+; RNGDATA gives up its byte, and IRQWHO, IRQL and IRQH each make a poll cycle when read: read each with an 8-bit
+; load (LDA, LDX, LDY), never a read-modify-write or a 16-bit read.
+NB              = IO_BASE + $D000      ; $F8D000
+NB_IVBASEL      = NB + $00             ; the IRQ vector table in bank 0: 16 entries of 4 bytes; bits 5-0 read 0
+NB_IVBASEH      = NB + $01             ;   and high; reset $FF80 (the system area)
+NB_IRQWHO       = NB + $02             ; read: the poll's answer, the interrupting ID first in priority (bits 3-0)
+NB_EMUCTL       = NB + $03             ; IOVIEW SYSRO ABORT . . . . .: emulation-mode code's view; $00 at every reset
+NB_BOOTCTL      = NB + $04             ; bit 0 SHADOW: the boot shadow; write 0 to turn it off (1 is ignored)
+NB_MODE         = NB + $05             ; bit 0 APPLE; bit 2 SNES, reserved (reads 0)
+NB_STATUS       = NB + $06             ; BOOTSEL POWERON; bits 7-4 the revision
+NB_RTCCTL       = NB + $07             ; the real-time clock: TICK TIE(0) ALARM . . LOST SET BUSY
+NB_IRQL         = NB + $08             ; the interrupt poll, IDs 0-7: bit n 0 while ID n interrupts
+NB_IRQH         = NB + $09             ;   IDs 8-F
+NB_ROMPG0       = NB + $0A             ; the flash page slot 0 ($FC0000) shows, 0-31; reset 1
+NB_ROMPG1       = NB + $0B             ;   slot 1's ($FD0000); reset 2
+NB_ROMPG2       = NB + $0C             ;   slot 2's ($FE0000); reset 3
+NB_ROMCTL       = NB + $0D             ; bit 0 FLWE: CPU writes reach the flash; reset 0
+NB_SEC          = NB + $10             ; SEC-YEAR: the DS3231's $00-$06, BCD; reading SEC latches all seven and MSS
 NB_MIN          = NB + $11
 NB_HOUR         = NB + $12
 NB_DAY          = NB + $13             ; day of the week, 1-7
@@ -68,30 +74,40 @@ NB_MONTH        = NB + $15             ; bit 7: the century
 NB_YEAR         = NB + $16
 NB_RTCREG       = NB + $17             ; a DS3231 register number: writing it reads the register...
 NB_RTCDATA      = NB + $18             ; ...into here; writing here writes it. Wait for BUSY clear
-NB_ID           = NB + $7F
-NB_ID_V4        = $D4                  ; revision 4, the only one: revision 3's registers, the mirror, the divider
-; From revision 3 (hw/design.md, "The north bridge, revision 4"). MS0 and SEC latch when read, and RNGDATA gives
-; up its byte: read each with a load (LDA, LDX, LDY), never a read-modify-write or a 16-bit read.
 NB_RNGST        = NB + $19             ; the random source: READY CHIP LOCKED FAULT . . . BUSY; write DRAW
 NB_RNGCNT       = NB + $1A             ; the bytes in the pool, 0-32
 NB_RNGDATA      = NB + $1B             ; the pool's next byte, taken by the read ($00 when empty)
 NB_MSSL         = NB + $1C             ; ms into the DS3231's second, 0-999: low byte, from SEC's latch
 NB_MSSH         = NB + $1D             ;   and high
-NB_HOLE         = NB + $26             ; the common hole: EN RO BLOCK(6); $00 at every reset (OODOS's: $BE)
 NB_TBCTL        = NB + $28             ; the timebase: MSF OVR MSIE SYNC; write 1 to MSF, OVR to clear
 NB_MS0          = NB + $29             ; the millisecond counter, low byte, live: reading it latches MS1-MS3, TBSUB
 NB_MS1          = NB + $2A
 NB_MS2          = NB + $2B
 NB_MS3          = NB + $2C
-NB_TBSUBL       = NB + $2D             ; native cycles since the tick (0 to about HZ / 1000), from MS0's latch
+NB_TBSUBL       = NB + $2D             ; native cycles since the tick, 0-10,227, from MS0's latch
 NB_TBSUBH       = NB + $2E
-; Revision 4 (hw/design.md, "The north bridge, revision 4"): the millisecond mirror on DMA channel 7 and the tick
-; hook's divider (its window shadow is deleted: OO-2, batch 1). Every one $00 at any reset (TBDIV $0001).
-NB_MIRCTL       = NB + $2F             ; MIRE MLATE . . . . . .: each tick asks channel 7 to write MS0-MS3; write 1 to MLATE
+NB_MIRCTL       = NB + $2F             ; MIRE MLATE . . . . . .: each tick asks channel 7 to write MS0-MS3
 NB_TBDIVL       = NB + $30             ; the tick hook's divider: MSF every n-th tick, never at 0; low byte, held
 NB_TBDIVH       = NB + $31             ;   and high: the write loads n and restarts the count
-NB_MIR_MIRE     = $80                  ; MIRCTL: each tick requests the mirror (channel 7, CARD $0D)
-NB_MIR_MLATE    = $40                  ; MIRCTL: a tick came while the last request still waited; write 1 to clear
+NB_ID           = NB + $7F
+NB_ID_V5        = $D5                  ; module D, revision 5: the OO-2's north bridge
+
+NB_IV_ENTRY     = 4                    ; IVBASE + NB_IV_ENTRY x ID: an ID's entry in the IRQ vector table
+NB_IV_SPURIOUS  = $0F                  ; the entry given when no card answers the poll (ID F, never a card's)
+NB_IRQWHO_NONE  = $80                  ; IRQWHO: no card interrupting
+NB_EMU_IOVIEW   = $80                  ; EMUCTL: emulation mode's $00C000-$00C7FF is the OO-1's I/O layout
+NB_EMU_SYSRO    = $40                  ; EMUCTL: emulation mode's writes to $00F800-$00FFFF are dropped
+NB_EMU_ABORT    = $20                  ; EMUCTL: a write SYSRO drops pulls ABORTB too
+NB_BOOT_SHADOW  = $01                  ; BOOTCTL: the boot shadow is on
+NB_MODE_APPLE   = $01                  ; MODE: enter Apple IIe mode (only a hard reset leaves)
+NB_STATUS_BOOTSEL = $01                ; STATUS: started from RAM (the bus spy loaded it)
+NB_STATUS_POWERON = $02                ; STATUS: the last reset was the power-on one
+NB_ROM_FLWE     = $01                  ; ROMCTL: CPU writes to the ROM's region reach the flash
+NB_RTC_TICK     = $80                  ; RTCCTL: the second's read happened; write 1 to clear
+NB_RTC_ALARM    = $20                  ; RTCCTL: the DS3231 flagged an alarm (A1F or A2F)
+NB_RTC_LOST     = $04                  ; RTCCTL: the DS3231's oscillator stopped (OSF): set the time
+NB_RTC_SET      = $02                  ; RTCCTL: write 1 to send SEC-YEAR to the DS3231 (reads 0)
+NB_RTC_BUSY     = $01                  ; RTCCTL: the bridge is talking to the DS3231
 NB_RNG_READY    = $80                  ; RNGST: the pool holds a byte
 NB_RNG_CHIP     = $40                  ; RNGST: a chip answered at power-on
 NB_RNG_LOCKED   = $20                  ; RNGST: its configuration is locked, so the bridge draws from it
@@ -100,27 +116,91 @@ NB_RNG_BUSY     = $01                  ; RNGST read: a draw under way
 NB_RNG_DRAW     = $01                  ; RNGST write: clear FAULT, empty the pool and draw 32 fresh bytes
 NB_TB_MSF       = $80                  ; TBCTL: a tick since the last acknowledge; write 1 to clear
 NB_TB_OVR       = $40                  ; TBCTL: a tick came while MSF was set; write 1 to clear
-NB_TB_MSIE      = $20                  ; TBCTL: MSF interrupts (IRQH bit 5, ID $D); takes the value written
+NB_TB_MSIE      = $20                  ; TBCTL: MSF interrupts (ID $D, IRQH bit 5)
 NB_TB_SYNC      = $10                  ; TBCTL: MSS is in step with the DS3231's second (read-only)
-NB_HOLE_EN      = $80                  ; HOLE: native CPU cycles to $F800-$FFFF go to the block's top 2 KB
-NB_HOLE_RO      = $40                  ; HOLE: CPU writes into the hole are dropped
+NB_MIR_MIRE     = $80                  ; MIRCTL: each tick requests the mirror (channel 7, CARD $0D)
+NB_MIR_MLATE    = $40                  ; MIRCTL: a tick came while the last request still waited; write 1 to clear
 
-NB_IRQ_VIA      = $40                  ; IRQL bit 6, ID 6: the serial card (its UARTs, LPT or VIA); 0 = interrupting
-NB_IRQ_VIDEO    = $02                  ; IRQH bit 1, ID 9: the video card
-NB_IRQ_USB      = $08                  ; IRQH bit 3, ID B: the USB card
+; OO-2 (batch 2, proposed): the interrupt poll's bits (hw/design.md, "Interrupts"). Each card answers on D(ID):
+; IRQL bit n is ID n, IRQH bit n ID 8 + n; 0 = interrupting. The same bits as the OO-1's.
+NB_IRQ_VIA      = $40                  ; IRQL bit 6, ID 6: the serial card (its UARTs, LPT or VIA)
 NB_IRQ_DMA      = $01                  ; IRQH bit 0, ID 8: the DMA controller's terminal counts
-NB_IRQ_SOUND    = $04                  ; IRQH bit 2, ID A: the sound card (the mailbox, the ES5503)
+NB_IRQ_VIDEO    = $02                  ; IRQH bit 1, ID 9: the video card
+NB_IRQ_SOUND    = $04                  ; IRQH bit 2, ID A: the sound card
+NB_IRQ_USB      = $08                  ; IRQH bit 3, ID B: the USB card
 NB_IRQ_NB       = $20                  ; IRQH bit 5, ID D: the north bridge (TBCTL's MSF)
+
+; OO-2 (batch 2, proposed): the DMA controller (module 8), on the CPU card, its block at IO_BASE + $8000
+; (hw/design.md, "DMA"). Revision 3's map: channel n's registers at DMA + $10 n, so channel n's register is
+; DMA_ADDR + DMA_Bn (or DMA_ADDR,X with X = DMA_Bn); the shared ones in the spare bytes. New: ASPACE and DSPACE,
+; each side's space (the CPU's view, the RAM under the top megabyte by /TOPRAM, or the flash).
+DMA             = IO_BASE + $8000      ; $F88000
+DMA_ADDR        = DMA + $00            ; channel 0's address (the source), 24 bits; + DMA_Bn for channel n
+DMA_ASPACE      = DMA + $03            ; ADDR's space: DMA_SP_RAM, DMA_SP_FLASH; 0 the CPU's view
+DMA_COUNT       = DMA + $04            ; bytes to move, 0 = 65,536; reads what is left
+DMA_MODE        = DMA + $06
+DMA_CTRL        = DMA + $07
+DMA_DEST        = DMA + $08            ; memory to memory: the destination, 24 bits
+DMA_DSPACE      = DMA + $0B            ; DEST's space: DMA_SP_RAM (DMA never writes the flash)
+DMA_CARD        = DMA + $0C            ; bits 3-0 the module the channel serves (DMA_NONE: none), bit 4 WIDE
+DMA_STATUS      = DMA + $0D            ; bit n: channel n's terminal count; write 1s to clear
+DMA_ABORT       = DMA + $0E            ; bit n stops channel n
+DMA_REQ         = DMA + $0F            ; bit n: channel n's module asked at the last poll
+DMA_IEN         = DMA + $1D            ; bit n: channel n's terminal count interrupts (/IRQ while STATUS AND IEN)
+DMA_ACTIVE      = DMA + $1E            ; bit n: channel n's ENABLE (read only)
+DMA_CONTROL     = DMA + $7E            ; master enable (bit 0), BURST (bits 4-6)
+DMA_ID          = DMA + $7F
+DMA_ID_V4       = $84                  ; module 8, revision 4: the OO-2's controller
+DMA_BLOCK       = $10                  ; a channel's block
+DMA_B0          = $00                  ; + a register's name: channel n's
+DMA_B1          = $10
+DMA_B2          = $20
+DMA_B3          = $30
+DMA_B4          = $40
+DMA_B5          = $50
+DMA_B6          = $60
+DMA_B7          = $70
+
+DMA_SP_RAM      = $01                  ; ASPACE, DSPACE: the top megabyte's addresses are the RAM under it
+DMA_SP_FLASH    = $02                  ; ASPACE: a 21-bit offset into the flash, the page in bits 20-16
+DMA_DEMAND_IN   = $01                  ; MODE: demand mode, card to memory
+DMA_DEMAND_OUT  = $05                  ; MODE: demand mode, memory to card
+DMA_BLOCK_IN    = $02                  ; MODE: block, card to memory (once a request or REQ starts it)
+DMA_BLOCK_OUT   = $06                  ; MODE: block, memory to card
+DMA_M2M         = $0A                  ; MODE: memory to memory, block (the CPU waits)
+DMA_MIRROR      = $42                  ; MODE: block, card to memory, AUTO: channel 7's millisecond mirror
+DMA_DEC         = $10                  ; MODE: the addresses step down, not up
+DMA_HOLD        = $20                  ; MODE: the source address holds still (a fill)
+DMA_ENABLE      = $01                  ; CTRL
+DMA_GO          = $03                  ; CTRL: ENABLE + REQ
+DMA_ON          = $71                  ; CONTROL: master enable, no burst limit
+DMA_MASTER      = $01                  ; CONTROL: master enable
+DMA_CH0         = $01                  ; ABORT, STATUS, REQ, IEN, ACTIVE: channel 0, the SD card's
+DMA_CH1         = $02                  ; channel 1, the video card's port
+DMA_CH2         = $04                  ; channel 2, the sound card's
+DMA_CH3         = $08                  ; channel 3, memory to memory
+DMA_CH4         = $10                  ; channels 4-7: free (7 the mirror's when MIRCTL asks)
+DMA_CH5         = $20
+DMA_CH6         = $40
+DMA_CH7         = $80
+DMA_ALL         = $FF                  ; ABORT, STATUS, IEN: every channel
+DMA_NONE        = $08                  ; CARD: no module (the controller's own ID, which never asks)
+DMA_WIDE        = $10                  ; CARD: 16-bit transfers
+DMA_MOD_SD      = $07                  ; CARD: the module channel 0 serves at reset, the SD card
+DMA_MOD_VIDEO   = $09                  ;   channel 1's, the video card
+DMA_MOD_SOUND   = $0A                  ;   channel 2's, the sound card (channels 3-7: DMA_NONE)
+DMA_MOD_NB      = $0D                  ;   the north bridge's: channel 7's internal line (the mirror)
+
+; ---------------------------------------------------------------------------------------------------------------
+; Still the OO-1's from here (see the head): the cards. In the OO-1's native mode module n's registers were at
+; $C000 + n * $80, in the I/O hole $C000-$C7FF; on the OO-2 the same 128 bytes are the first of module n's block
+; at IO_BASE + n * $1000 (hw/design.md, "Module decode"), where each card's batch moves them.
+
+; The Apple IIe ROM images in the OO-1's ROM A (Apple IIe mode: batch 5).
 IIE_IMAGES      = 4                    ; ROM A blocks 0-3: the IIe ROM images, each 16 KB as at $C000-$FFFF
 IIE_CHARS_BLOCK = 4                    ; and their character sets, 8 KB each: set n at $10000 + n x $2000
 IIE_ID_AT       = $3BB3                ; in an image ($FBB3): IIE_ID if it is a IIe's (apple.s, OODOS's 75)
 IIE_ID          = $06
-NB_STATUS_BOOTSEL = $01                ; booted from RAM (the bus spy loaded it)
-NB_RTC_TICK     = $80                  ; RTCCTL: the second's read happened; write 1 to clear
-NB_RTC_ALARM    = $20                  ; RTCCTL: the DS3231 flagged an alarm (A1F or A2F)
-NB_RTC_LOST     = $04                  ; RTCCTL: the DS3231's oscillator stopped (OSF): set the time
-NB_RTC_SET      = $02                  ; RTCCTL: write 1 to send SEC-YEAR to the DS3231 (reads 0)
-NB_RTC_BUSY     = $01                  ; RTCCTL: the bridge is talking to the DS3231
 
 ; The serial card (module 6, hw/design.md, "the serial and parallel card"):
 ; a TL16C552A, two 16550-class UARTs at COM1 and COM2, each its eight
@@ -232,58 +312,6 @@ VIA_ACR_T1FREE  = $40                  ; ACR: timer 1 free-running, interrupting
 VIA_IRQ_T1      = $40                  ; IFR, IER: timer 1
 VIA_IRQ_OTHERS  = $3F                  ; IFR, IER: timer 2, CB1, CB2, the shift register, CA1, CA2
 VIA_IER_SET     = $80                  ; IER: write 1 to turn on the bits that are 1 (0: turn them off)
-
-; DMA controller (module 8), revision 3 (option A; hw/design.md, "The DMA controller, revision
-; 3"). Each channel has its own block of registers at $C400 + $10 n: channel n's register is
-; DMA_ADDR + DMA_Bn (or DMA_ADDR,X with X = DMA_Bn). No SELECT: nothing is saved around a channel's set-up,
-; in main code or an interrupt. The shared registers sit in the blocks' spare bytes. Channel 0 serves
-; the SD card, 1 the video card's port, 2 the sound card; channel 3 does the memory-to-memory copies;
-; channel 7 is the north bridge's millisecond mirror.
-DMA             = $C400
-DMA_ADDR        = DMA + $00            ; channel 0's address (the source), 24 bits; + DMA_Bn for channel n
-DMA_COUNT       = DMA + $04            ; bytes to move, 0 = 65,536; reads what is left
-DMA_MODE        = DMA + $06
-DMA_CTRL        = DMA + $07
-DMA_DEST        = DMA + $08            ; memory to memory: the destination, 24 bits
-DMA_CARD        = DMA + $0C            ; bits 3-0 the module the channel serves (DMA_NONE: none), bit 4 WIDE
-DMA_STATUS      = DMA + $0D            ; bit n: channel n's terminal count; write 1s to clear
-DMA_ABORT       = DMA + $0E            ; bit n stops channel n
-DMA_REQ         = DMA + $0F            ; bit n: channel n's module asked at the last poll
-DMA_IEN         = DMA + $1D            ; bit n: channel n's terminal count interrupts (/IRQ while STATUS AND IEN)
-DMA_ACTIVE      = DMA + $1E            ; bit n: channel n's ENABLE (read only)
-DMA_CONTROL     = DMA + $7E            ; master enable (bit 0), BURST (bits 4-6)
-DMA_ID          = DMA + $7F
-DMA_BLOCK       = $10                  ; a channel's block
-DMA_B0          = $00        ; + a register's name: channel n's
-DMA_B1          = $10
-DMA_B2          = $20
-DMA_B3          = $30
-DMA_B4          = $40
-DMA_B5          = $50
-DMA_B6          = $60
-DMA_B7          = $70
-
-DMA_MIRROR      = $42                  ; MODE: block, card to memory, AUTO: channel 7's millisecond mirror
-DMA_M2M         = $0A                  ; MODE: memory to memory, block (the CPU waits)
-DMA_GO          = $03                  ; CTRL: ENABLE + REQ
-DMA_ON          = $71                  ; CONTROL: master enable, no burst limit
-DMA_MASTER      = $01                  ; CONTROL: master enable
-DMA_ID_V3       = $83
-DMA_CH0         = $01                  ; ABORT, STATUS, REQ, IEN, ACTIVE: channel 0, the SD card's
-DMA_CH1         = $02                  ; channel 1, the video card's port (OODOS's vertical-blank copies)
-DMA_CH2         = $04                  ; channel 2, the sound card's
-DMA_CH3         = $08                  ; channel 3, memory to memory
-DMA_CH4         = $10                  ; channels 4-7: free for later drivers (live since B3)
-DMA_CH5         = $20
-DMA_CH6         = $40
-DMA_CH7         = $80
-DMA_ALL         = $FF                  ; ABORT, STATUS, IEN: every channel
-DMA_NONE        = $08                  ; CARD: no module (the controller's own ID, which never asks)
-DMA_WIDE        = $10                  ; CARD: 16-bit transfers (B4)
-DMA_MOD_SD      = $07                  ; CARD: the module channel 0 serves at reset, the SD card
-DMA_MOD_VIDEO   = $09                  ;   channel 1's, the video card
-DMA_MOD_SOUND   = $0A                  ;   channel 2's, the sound card (channels 3-7: DMA_NONE)
-DMA_MOD_NB      = $0D                  ;   the north bridge's: channel 7's internal line (the mirror)
 
 ; Video card (module 9, revision 2, ID $92, hw/video-rev2.md, proposed): VGA 640x480
 ; from 2 MB of its own memory, through the aperture and the port.
@@ -406,9 +434,6 @@ USB_IRQ_DEVICE  = $08                  ;   a device plugged in or out
 USB_IRQ_ALL     = $0F
 USB_ID_V1       = $B1
 
-NB_MODE_APPLE   = $01                  ; MODE: enter Apple II mode (only a hard reset leaves)
-DMA_HOLD        = $20                  ; MODE: the source address holds still (a fill)
-DMA_DEC         = $10                  ; MODE: the addresses step down, not up
 
 ; Mass storage card (module 7): an SD card behind an RP2350 (sd.s).
 SD              = $C380
@@ -440,12 +465,6 @@ SD_NOT_FOUND    = 8                    ; ERROR
 SD_ID_V1        = $71
 SD_ZP           = $F0                  ; $F0-$FB: sd.s
 
-; DMA modes for a card's channel (channel 0, storage's, among them).
-DMA_DEMAND_IN   = $01                  ; MODE: demand mode, card to memory
-DMA_DEMAND_OUT  = $05                  ; MODE: demand mode, memory to card
-DMA_BLOCK_IN    = $02                  ; MODE: block, card to memory (once DRQ or REQ starts it)
-DMA_BLOCK_OUT   = $06                  ; MODE: block, memory to card
-DMA_ENABLE      = $01                  ; CTRL
 
 ; The sound card (module A), revision 3: the card as a device (hw/design.md, "Sound card revision 3"). A program writes
 ; command records to CMD and reads event records from EVT; data goes in through DATA, by DMA channel 2.

@@ -135,7 +135,7 @@ splash's wave image; 29 the video demo; 30 the font; 31 the BIOS, with 7,632 byt
 **Decided (2026-11-14, the owner, [P2-3](#plan2-questions)): the diagnostics take blocks 21, 22 and 23; 0–20 stay erased
 (336 KB).** The BIOS's blocks (24–31) and its jump table stay where they are. `bios.cfg`'s `PAD` becomes
 `$0000–$53FFF` (21 blocks), followed by three areas, `DIAG21`, `DIAG22` and `DIAG23`, each at `$8000`, `$4000`
-long, so `bios.rom` stays 512 KB with nothing else moved. *Since B5 (2026-11-16, [design.md](design.md#b5-as-built)):*
+long, so `bios.rom` stays 512 KB with nothing else moved. *Since B5 (2026-11-16, [design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b5-as-built)):*
 blocks 0–5 are the Apple IIe images and their character sets, written only by the BIOS's flash update; 6–20 stay
 erased, and the diagnostics' blocks are unchanged.
 
@@ -519,7 +519,7 @@ Disk II or module F would then slow those accesses during stages 0–2, harmless
 and turbo's own use of WAIT3 could clash with the flag.)
 **Later entries:** with `$C815` taken the table has no spare left, so any entry after it goes through one
 dispatching entry (a number in a register), which the table's next growth would add (LL5). *Built in B5 (BIOS 0.16,
-2026-11-16, [design.md](design.md#b5-as-built)):* `$C818`, the ninth and last entry, with a two-byte token like
+2026-11-16, [design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b5-as-built)):* `$C818`, the ninth and last entry, with a two-byte token like
 `$C815`'s, Y = `$5A` and X = `$A0` + the function, A its argument; `$A1` is Apple II mode with image A, `$A0` the
 flash update (the menu's alone in B5), `$A2–$AF` reserved.
 
@@ -777,7 +777,7 @@ alone reads 7,161,054 and 7,160,746 and fails both checks. Each SYSINFO run of i
 4 s more of the machine's time (two more seconds of each measurement); test_oodos_sysinfo is 17 s alone. The cards
 are made again (SYSINFO.COM changed), and the utilities' build now depends on backplane/oohw, which it didn't.
 
-*B5 (2026-11-16, the owner's answers to two build stops; [design.md](design.md#b5-as-built)):* the middle of three
+*B5 (2026-11-16, the owner's answers to two build stops; [design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b5-as-built)):* the middle of three
 didn't hold on BIOS 0.16's layout. OODOS's millisecond handler (timer 1, 230–370 cycles a run) has a period of 7,159
 cycles, which slides about 90 cycles a second against the clock chip's second, so on some layouts it sat at every
 second's change for the whole measurement. The old pass read timer 2 at its start and the watched byte 115 cycles
@@ -1071,7 +1071,7 @@ on the round's tip (`53ec6af`) first:
 
 #### B2: DMA revision 2 ####
 
-**Proposed, emulated (2026-11-15).** The bus work's step B2 ([hw/design.md, B2: as built](design.md#b2-as-built))
+**Proposed, emulated (2026-11-15).** The bus work's step B2 ([hw/design.md, B2: as built](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b2-as-built))
 moves the ROM's DMA tests to revision 2's layout, BIOS 0.15 with them (`BIOS_VMIN` 15; `DG_VERSION` stays 1, so
 `DG_LINKED` refuses 0.14's diagnostics beside the new BIOS). B2 rewrites blocks 31, 29, 23, 22 and 21, so the flash
 is written whole.
@@ -1112,7 +1112,7 @@ is written whole.
 
 #### B4: 16-bit transfers ####
 
-**Proposed (2026-11-16).** The bus work's step B4 ([hw/design.md, B4: as built](design.md#b4-as-built)) makes CARD's
+**Proposed (2026-11-16).** The bus work's step B4 ([hw/design.md, B4: as built](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b4-as-built)) makes CARD's
 WIDE live in the emulator: a word a transfer, on D0–D15, where the card takes words. It changes no ROM byte: the
 BIOS stays 0.15, and no diagnostic sets WIDE, so every figure above holds (D4 4,096 cycles, SD4 5,829 KB a second).
 
@@ -1696,7 +1696,7 @@ against the aperture (both paths must agree) rather than tested separately.
 
 <a id="b7-dg_aper-and-the-64-blocks"></a>
 **B7: `DG_APER` and the 64 blocks** (*proposed, 2026-11-17*, BIOS 0.17; the owner's answers to B7's questions 6
-and 7, [design.md, B7: as built](design.md#b7-as-built)). On a revision 2 north bridge (ID `$D2`) the core's GO
+and 7, [design.md, B7: as built](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#b7-as-built)). On a revision 2 north bridge (ID `$D2`) the core's GO
 writes MAP 0 whatever video card is fitted, and `DG_APER` is read from MAP's AP8 after that write, so it is 0: the
 RAM stages test all 64 blocks, bank 8 among them, on every machine, the bank `DM_BANK8` now hands to programs. The
 video stages reach the aperture at its own place, `$E00000`: `APW1` maps slot *n* with WIN1H `$0E` and block *n*,
@@ -2169,7 +2169,7 @@ diagnostics (SR2 counts both timers across a loop; NB5's `HW_CLOCK` uses timer 2
 free-running), and RTCCTL's TICK only as a polled flag (the launcher's prompt, NB4). All keep working on revision 3.
 The changes, beside the random source's (NB9, `$D3` in stage 7, `hwname.s`, the "revision 2 or more" sweep):
 
-- **Break** writes TBCTL `$C0` ([above](design.md#power-on-resets-apple-ii-mode-and-break)).
+- **Break** writes TBCTL `$C0` ([above](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#power-on-resets-apple-ii-mode-and-break)).
 - **NB10, the timebase** (after NB9), on `$D3` only, else SKIP: MSF sets within 1.1 ms of being cleared, and a read
   doesn't clear it; with MSIE, IRQH bit 5 reads 0 while MSF is set and 1 once it is cleared (polled with I set),
   then MSIE off; MS0-MS3 step by 1,000 ± 1 across one of the DS3231's seconds (two SEC changes) and never go

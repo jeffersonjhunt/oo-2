@@ -11,12 +11,12 @@ questions 1-6 have proposed defaults. The register details below are **proposed*
 [design.md](design.md) when it is updated. The UI toolkit that rides on this card is [ooui.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/ooui.md).
 
 **Note (B7, proposed, the owner's decision of 2026-11-14).** This file stays frozen: the register map and card
-memory layout below stand unchanged. The bus work (steps B1–B7 in [design.md](design.md#what-steps-b1-b7-change))
+memory layout below stand unchanged. The bus work (steps B1–B7 in [design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#what-steps-b1-b7-change))
 changed the machine around the card, so read the lines named here with this note.
 
 - **Where the aperture answers** (lines 124–125, 249, 259 and 275–278). The card answers its 64 KB at physical
   `$E00000–$E0FFFF`, slot *n* at `$E00000 + n × $4000`. A window *x* reaches slot *n* with its own WIN*x*H at `$0E`
-  and its BLOCK at *n* ([design.md](design.md#the-video-aperture-moved-out-of-ram)). The RAM card fills the whole
+  and its BLOCK at *n* ([design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#the-video-aperture-moved-out-of-ram)). The RAM card fills the whole
   1 MB, bank 8 included. While the north bridge's AP8 (MAP, bit 0) is set, as it is from reset, the CPU card sends
   bank 8 (`$80000–$8FFFF`: blocks 32–35 in a window whose WIN*x*H is 0, and the DMA controller's memory cycles
   there) to the aperture, so software written to this file's bank 8 runs as described. With AP8 clear, bank 8 is
