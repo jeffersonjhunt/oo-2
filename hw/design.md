@@ -27,15 +27,16 @@
 > all decided as recommended; a **proposed** mark is left only where batch 4, 5 or 6 still owns a detail, and names
 > it.
 >
-> **Batch 4, "the big cards" (2026-12-02, a draft for the owner's dispositions):** [Video](#video) and
-> [Sound](#sound) are rewritten for the OO-2: the video card on the device protocol (8 MB, surfaces as handles, the
-> 512 KB aperture's contract, its registers naming handles, its draw and rectangle commands, the Apple II modes, a
-> SNES mode reserved, the splash loaded from the system flash) and the sound card, revision 3, on the protocol (typed
-> loads as handles, MOD playback by the firmware's mixer, an SNES sound core reserved). The OO-1's records they
-> replace (video revisions 1 and 2's layouts, the slots and the port, sound revision 3's register map, its device
-> group, its decisions' history and OODOS 0.17's driver) are deleted: oo-1 v1.0.1 keeps them. Marked **OO-2 (decided
-> 2026-12-02)** where the kickoff or a disposition decides, **OO-2 (proposed, for the owner)** where batch 4 chose;
-> the choices are its open points. The ROM's page table and Boot's step 5 change with it (the splash's samples).
+> **Batch 4, "the big cards" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-4s-dispositions-2026-12-02)):** [Video](#video) and [Sound](#sound) are rewritten for
+> the OO-2: the video card on the device protocol (8 MB, surfaces as handles, the 512 KB aperture's contract, its registers
+> naming handles, its draw and rectangle commands, the Apple II modes, a SNES mode reserved, the splash loaded from the
+> system flash) and the sound card, revision 3, on the protocol (typed loads as handles, MOD playback by the firmware's
+> mixer, an SNES sound core reserved). The OO-1's records they replace (video revisions 1 and 2's layouts, the slots and
+> the port, sound revision 3's register map, its device group, its decisions' history and OODOS 0.17's driver) are
+> deleted: oo-1 v1.0.1 keeps them. Its choices were its twenty-four open points, all decided as recommended; a
+> **proposed** mark is left only where a later batch or the ROM work still owns a detail, and names it. The ROM's page
+> table and Boot's step 5 change with it (the splash's samples).
 
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
 **decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
@@ -373,7 +374,7 @@ Why each piece is where it is:
 the OO-1's 16 KB, so 256 KB of fixed ROM wouldn't hold it all. But each of the large pieces is used in one mode
 only: the Apple IIe ROM images and their character sets when Apple IIe mode starts (copied into bank `$0E`), the
 diagnostics in diagnostics mode, and the boot splash's image at boot. So the ROM is paged, and nothing is cut.
-*(OO-2 (proposed, for the owner, batch 4): the splash's image, not its samples, which stay in the sound card's
+*(OO-2 (decided 2026-12-02, batch 4's dispositions): the splash's image, not its samples, which stay in the sound card's
 flash as revision 3 decided: [the splash's sound](#the-splashs-sound).)*
 
 - **The flash** on the CPU card is **2 MB** (`FLASH_SIZE`): **32 pages of 64 KB** (`FLASH_PAGE_SIZE`).
@@ -720,8 +721,8 @@ point; proposed in its detail, for the ROM work,** which may move anything insid
 | 4 | the Apple IIe ROM images 0-3, 16 KB each, written by the flash update from the user's files |
 | 5 | their character sets, 8 KB each, and the font |
 | 6-7 | the diagnostics |
-| 8 | the boot splash's image (32 KB), loaded into the video card by DMA ([the splash](#boot-splash)). *OO-2 (proposed, for the owner, batch 4): was "8-11, the boot splash's samples", which stay in the sound card's own flash* |
-| 9-11 | free, erased (batch 4) |
+| 8 | the boot splash's image (32 KB), loaded into the video card by DMA ([the splash](#boot-splash)). *OO-2 (decided 2026-12-02, batch 4's dispositions): was "8-11, the boot splash's samples", which stay in the sound card's own flash* |
+| 9-11 | free, erased (batch 4's dispositions) |
 | 12-31 | free, erased: 1.25 MB for later (a SNES mode's support, the network boot, OODOS in ROM) |
 
 #### Emulation mode: the OO-1's I/O view and the system area's guard ####
@@ -1279,9 +1280,9 @@ does after the steps below is the ROM work's (roadmap C6).
    ROM, so it reads by the ROM's addresses and writes by bank 0's. A DMA copy from a flash page does the same with
    no CPU time ([DMA](#dma)).
 4. **The shadow off:** BOOTCTL written 0. Every vector now comes from RAM.
-5. **The rest,** the ROM work's: the cards found by their ID bytes, the screen, the splash (its image by DMA from
-   its flash page into the video card; its sound from the sound card's own flash: batch 4's, proposed), the monitor,
-   and the boot from the SD card, as the OO-1's ROM did them.
+5. **The rest,** the ROM work's: the cards found by their ID bytes, the screen, the splash (its image by DMA from its
+   flash page into the video card; its sound from the sound card's own flash: decided 2026-12-02, batch 4's
+   dispositions), the monitor, and the boot from the SD card, as the OO-1's ROM did them.
 
 The ROM never needs to run from RAM: the system runs from RAM, and the ROM's code runs in place at one wait state a
 cycle (the fixed page always; the slots as their pages are switched in). With the RAM card out or failed, the ROM
@@ -1416,9 +1417,9 @@ driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b
 aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB. **OO-2 (decided
 2026-12-02, batch 3's dispositions):** everything else in this section: the layout in a card's block, the records, the
 rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it (its open
-points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the video card's
-registers and surfaces' formats and the sound card's objects (batch 4), the OO-AP's port (batch 5), the class feature
-bits (batch 4) and the emulator's base (batch 6).
+points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the OO-AP's port
+(batch 5) and the emulator's base (batch 6). The video card's registers and surfaces' formats, the sound card's
+objects and the class feature bits were batch 4's, decided 2026-12-02 (batch 4's dispositions).
 
 The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
 already drove by commands: a device with features, commands in, events back, data in by DMA, firmware in two flash
@@ -1431,8 +1432,8 @@ card's own beside them.
 
 | Card | The protocol | Why |
 |---|---|---|
-| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes; **proposed, for batch 4:** they name surfaces by handle, latched at vertical blank, not card addresses, and the protocol's transfers (with a rectangle write of the card's own) replace the PADDR/PSTEP port |
-| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records. **Proposed, for batch 4:** its typed loads (tunes, samples, music, streams) become handles in the same memory, its command and event numbers kept in the class's ranges, JAM in its own error codes |
+| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes; **decided 2026-12-02 (batch 4's dispositions, [Video](#video)):** they name surfaces by handle, latched at vertical blank, not card addresses, and the protocol's transfers (with a rectangle write of the card's own) replace the PADDR/PSTEP port |
+| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records. **Decided 2026-12-02 (batch 4's dispositions, [Sound](#sound)):** its typed loads (tunes, samples, music, streams) become handles in the same memory, its command and event numbers kept in the class's ranges, JAM in its own error codes |
 | Ethernet | **yes, when it is designed** (13a, the kickoff's 18) | socket-like commands, received data and connections as events, buffers in card memory |
 | The OO-AP | **yes** (13a, the kickoff's 17) | **proposed, for batch 5:** its job ring becomes the protocol's command ring and its vector memory handles (HOSTIN and HOSTOUT become MEM_WRITE and MEM_READ, its microcode overlays a command of its own, its memory range in the top megabyte dropped); its scalar registers stay registers, in its first 128 bytes, for speed |
 | SD (mass storage) | **no** (batch 3's 1) | an IDE-style card: a sector, a count, a command and a byte stream. One command at a time is what a disk driver wants; the ROM boots from it with a few register writes; a ring would add a step to every sector and buy nothing |
@@ -1712,7 +1713,8 @@ knows what is inside it"), carried to every card.
 
 **OO-2 (decided 2026-12-02, the kickoff's 13b):** the video card's aperture is flat, 512 KB, in the top megabyte
 (`VIDEO_APERTURE`), and a contract on surfaces. **OO-2 (decided 2026-12-02, batch 3's dispositions):** how the protocol
-carries it (its point 9); the surfaces' formats are **proposed, for batch 4**.
+carries it (its point 9); the surfaces' formats are **decided 2026-12-02, batch 4's dispositions** ([the video
+card's](#card-memory-and-surfaces)).
 
 - **A surface is a handle with an aperture address.** The video card makes a surface by a class command that gives
   it a width, a height and a format (batch 4), or by MEM_ALLOC with MAPPABLE; it is a handle like any other, so
@@ -1855,10 +1857,11 @@ Code 10, sound revision 3's JAM, isn't reused: batch 4 moves the 6510's jam into
 | 5-15 | | reserved, 0 |
 
 Bytes 2-7 are the class's, each card's batch numbering them. **Room for later additions** is a bit each, 0 until the
-firmware has it, so a driver tests the bit, not the version. **Proposed, for batch 4** (batch 3's 19): the sound card's
-byte 2 is revision 3's FEATURES byte as it was (two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its
-byte 3 revision 3's FEATURES2 with **MOD playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside
-them; the video card's has **the draw commands**, **the Apple II modes** and **a SNES mode, reserved**.
+firmware has it, so a driver tests the bit, not the version. **Decided 2026-12-02, batch 4's dispositions** (batch 3's
+19; [sound](#features-and-errors), [video](#video)): the sound card's byte 2 is revision 3's FEATURES byte as it was
+(two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its byte 3 revision 3's FEATURES2 with **MOD
+playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside them; the video card's has **the draw
+commands**, **the Apple II modes** and **a SNES mode, reserved**.
 
 ### Versioning ###
 
@@ -1905,13 +1908,14 @@ details it (batch 3's 22).
 
 **OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 7, 13a, 13b, 13d and 15):** the video card carries over with
 revision 2's register model; it takes [the device protocol](#the-device-protocol) for its draw commands (fill, blit,
-text, copy, read-back), its memory and its firmware; it has **8 MB** of card memory, with no smaller version; it keeps
-a flat **512 KB aperture**, `VIDEO_APERTURE`, which is a contract on surfaces, not on the card's layout; its Apple II
-modes stay, watching main RAM; and a SNES mode is reserved in its mode registers. **OO-2 (decided 2026-12-02, batch
-2's 13 and batch 3's 9, 13 and 21):** an aperture read takes one built-in wait state and a write none; a surface is a
-handle with an aperture address, given to the host by MEM_HOST; the display registers name surfaces by handle, not by
-card address; the protocol's transfers replace revision 2's port; DMA channel 1 is the card's. **OO-2 (proposed, for
-the owner):** everything else in this section. Batch 4's open points are those choices.
+text, copy, read-back), its memory and its firmware; it has **8 MB** of card memory, with no smaller version; it keeps a
+flat **512 KB aperture**, `VIDEO_APERTURE`, which is a contract on surfaces, not on the card's layout; its Apple II
+modes stay, watching main RAM; and a SNES mode is reserved in its mode registers. **OO-2 (decided 2026-12-02, batch 2's
+13 and batch 3's 9, 13 and 21):** an aperture read takes one built-in wait state and a write none; a surface is a handle
+with an aperture address, given to the host by MEM_HOST; the display registers name surfaces by handle, not by card
+address; the protocol's transfers replace revision 2's port; DMA channel 1 is the card's. **OO-2 (decided 2026-12-02,
+batch 4's dispositions):** everything else in this section. Batch 4's open points were those choices, all decided as
+recommended.
 
 **What carries, and what changes.** Kept from the OO-1's card: the one VGA timing; two layers of eight types, 64
 sprites, a 256-entry palette and a border, with every rule the OO-1 decided for drawing them; the latching at vertical
@@ -2005,9 +2009,9 @@ the handle up at each latch.
 
 **OO-2 (decided 2026-12-02, the kickoff's 13b and batch 3's 9):** 512 KB at `VIDEO_APERTURE` (`$F00000-$F7FFFF`,
 `VIDEO_APERTURE_SIZE`), flat, and a contract on surfaces: a program asks for a surface, MEM_HOST gives the host its
-address in the aperture and the bytes it shows, the host writes only inside surfaces it holds, and naming the handle
-in a command hands it back ([surfaces and the aperture](#surfaces-and-the-aperture)). **OO-2 (proposed, for the
-owner):** what the card does behind it.
+address in the aperture and the bytes it shows, the host writes only inside surfaces it holds, and naming the handle in
+a command hands it back ([surfaces and the aperture](#surfaces-and-the-aperture)). **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** what the card does behind it.
 
 - **One run of card memory.** The aperture shows 512 KB of card memory in one run, from the card's base register,
   APBASE: aperture offset *o* is card memory APBASE × 64 KB + *o*. The card places every surface it gives an
@@ -2061,8 +2065,8 @@ and nothing in the software depends on it either way.
 
 ### Video registers ###
 
-**OO-2 (proposed, for the owner).** The card's own registers are the first 128 bytes of its block, at revision 2's
-offsets where revision 2 had them; the protocol's are at `+$080` up ([the protocol's
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's own registers are the first 128 bytes of its block, at
+revision 2's offsets where revision 2 had them; the protocol's are at `+$080` up ([the protocol's
 registers](#the-protocols-registers)). Offsets are from `VIDEO`. A 16-bit register is little-endian and takes its new
 value when its high byte is written, the protocol's rule, so a 16-bit store fits.
 
@@ -2128,8 +2132,9 @@ CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`, `VIDEO_BITMAP256`, `VIDEO
 
 ### The layers, the sprites and the palette ###
 
-**OO-2 (proposed, for the owner):** the OO-1's revision 2 rules, carried, with handles for addresses. Everything here
-not marked as changed is the OO-1's decision (2026-10-24, and video640.md's and sprites640.md's of 2026-11-20).
+**OO-2 (decided 2026-12-02, batch 4's dispositions):** the OO-1's revision 2 rules, carried, with handles for addresses.
+Everything here not marked as changed is the OO-1's decision (2026-10-24, and video640.md's and sprites640.md's of
+2026-11-20).
 
 **The layer types** (CONFIG's TYPE). The card draws two background layers and the sprites:
 
@@ -2203,8 +2208,8 @@ change only the definition, if a board ever needs them.
 
 ### Commands ###
 
-**OO-2 (proposed, for the owner).** The card's own commands, in the class's range (`$20-$EF`), grouped by the high
-nibble. Arguments are little-endian; x and y are pixels, from the surface's top left.
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's own commands, in the class's range (`$20-$EF`),
+grouped by the high nibble. Arguments are little-endian; x and y are pixels, from the surface's top left.
 
 | Op | Name | Arguments | The reply's results |
 |---|---|---|---|
@@ -2274,8 +2279,8 @@ features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES` (DP_FEATURES's byte 2).
 ### Apple II modes ###
 
 **OO-2 (decided 2026-12-02, the kickoff's 4 and 13b, batch 1's 8):** the card's Apple II modes stay, and the card
-watches main RAM for them, as on the OO-1; Apple IIe mode's memory is in the OO-1's banks. **OO-2 (proposed, for the
-owner):** how the card does it on the OO-2.
+watches main RAM for them, as on the OO-1; Apple IIe mode's memory is in the OO-1's banks. **OO-2 (decided 2026-12-02,
+batch 4's dispositions):** how the card does it on the OO-2.
 
 - **What it watches.** While AMODE is high the card watches every bus cycle, as on the OO-1:
   - **memory writes** with A16-A23 `$00` (main) or `$01` (auxiliary) and /TOPRAM high, into its own copy of the text
@@ -2307,9 +2312,9 @@ owner):** how the card does it on the OO-2.
 
 ### The SNES mode, reserved ###
 
-**OO-2 (decided 2026-12-02, the kickoff's 15):** a SNES mode is reserved in the video card's mode registers; the
-picture chip (tile layers, sprites, Mode 7) would be a mode of the card's FPGA, later. **OO-2 (proposed, for the
-owner):** what is reserved, and what such a mode would need. Nothing here is designed.
+**OO-2 (decided 2026-12-02, the kickoff's 15):** a SNES mode is reserved in the video card's mode registers; the picture
+chip (tile layers, sprites, Mode 7) would be a mode of the card's FPGA, later. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** what is reserved, and what such a mode would need. Nothing here is designed.
 
 - **Reserved now:** VMODE's value 1; DP_FEATURES's byte 2 bit 2, SNES; the surface formats `$80-$8F`; the commands
   and events `$80-$8F`.
@@ -2327,10 +2332,10 @@ owner):** what is reserved, and what such a mode would need. Nothing here is des
 
 ### Boot splash ###
 
-**OO-2 (proposed, for the owner):** the OO-1's splash, drawn by the card as before, **its image loaded by DMA from the
-system flash** (batch 2's page layout, its page 8) into a handle the ROM names, rather than kept in a ROM inside the
-card. The logo builds itself in 5 s at power-on and keeps going while the boot carries on behind it; the sound card
-plays its sound alongside ([below](#the-splashs-sound)).
+**OO-2 (decided 2026-12-02, batch 4's dispositions):** the OO-1's splash, drawn by the card as before, **its image
+loaded by DMA from the system flash** (batch 2's page layout, its page 8) into a handle the ROM names, rather than kept
+in a ROM inside the card. The logo builds itself in 5 s at power-on and keeps going while the boot carries on behind it;
+the sound card plays its sound alongside ([below](#the-splashs-sound)).
 
 **What it shows** (carried). The two Os and the ≡ of the icon scream in from the left as a pack, 8 frames apart, then
 DIGITAL MANUFACTURING from the right, each at up to 160 pixels a frame, motion-blurred, overshooting home by 9 pixels,
@@ -2388,15 +2393,15 @@ starts). `splashgen.py`'s `Rom.render_frame()` is the reference, and the emulato
 **Why from the system flash.** The logo is then the ROM's, changed by a ROM update and not a card's firmware update;
 the card's firmware carries no picture; and batch 2's page layout already has a place for it. The cost is the READY
 wait before the first frame, which the ROM waits for anyway, and 3 ms of DMA. The other way, the image in the card's
-own flash, as the sound card keeps the boot sound, is batch 4's open point 10's alternative.
+own flash, as the sound card keeps the boot sound, was batch 4's open point 10's alternative, not taken.
 
 #### The splash's sound ####
 
-**OO-2 (proposed, for the owner): carried** from the OO-1's decision (2026-11-23, the owner's answer 12 on the sound
-device): the sound card's firmware plays it, from the card's own flash, on the firmware's own clock: the same samples
-and the same sequence as the OO-1's. The ROM loads nothing for it: it strobes the sound card's DP_CTRL RESET, waits
-for READY (else the splash runs silent), and at the vertical blank the splash's frame 0 begins on sends one record,
-BOOTSOUND ([the sound card](#the-beep-the-bell-and-the-built-in-sounds)). Break stops it early, as it stops any
+**OO-2 (decided 2026-12-02, batch 4's dispositions): carried** from the OO-1's decision (2026-11-23, the owner's answer
+12 on the sound device): the sound card's firmware plays it, from the card's own flash, on the firmware's own clock: the
+same samples and the same sequence as the OO-1's. The ROM loads nothing for it: it strobes the sound card's DP_CTRL
+RESET, waits for READY (else the splash runs silent), and at the vertical blank the splash's frame 0 begins on sends one
+record, BOOTSOUND ([the sound card](#the-beep-the-bell-and-the-built-in-sounds)). Break stops it early, as it stops any
 sound.
 
 **The scene.** Four MotoGP bikes scream past, one for each part of the logo, each panning on its own and changing
@@ -2426,8 +2431,8 @@ revision 3, on [the device protocol](#the-device-protocol); it stays commands an
 **8 MB** of card memory, with no smaller version; its first OO-2 firmware plays **Amiga MOD files** (four channels of
 8-bit samples, by a command like playing a `.sid`); and a SNES sound core is reserved in its command set. **OO-2 (decided 2026-12-02, batch 3's 14, 16 and 21):** its typed loads become handles in card memory, its command and
 event numbers are kept in the class's ranges, the 6510's JAM moves into the class's own errors; DMA channel 2 is the
-card's. **OO-2
-(proposed, for the owner):** everything else in this section. Batch 4's open points are those choices.
+card's. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** everything else in this section. Batch 4's open points were those choices, all decided as recommended.
 
 <a id="sound-card-revision-3"></a>
 
@@ -2465,9 +2470,9 @@ the KERNAL's interrupt path).
 
 ### The registers ###
 
-**OO-2 (proposed, for the owner).** Every register revision 3 had is now the protocol's, so the card's own 128 bytes
-hold only its ID at `+$07F`; the rest of `+$000-$07E` reads `$FF` (in a SNES mode, `+$000-$003` would be the console's
-sound ports: [below](#the-snes-sound-reserved)).
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** Every register revision 3 had is now the protocol's, so the
+card's own 128 bytes hold only its ID at `+$07F`; the rest of `+$000-$07E` reads `$FF` (in a SNES mode, `+$000-$003`
+would be the console's sound ports: [below](#the-snes-sound-reserved)).
 
 | Revision 3 (`$C500` + ) | On the OO-2 |
 |---|---|
@@ -2490,7 +2495,7 @@ protocol's registers are its `DP_` names, from `SOUND`.
 ### Card memory: typed handles ###
 
 **OO-2 (decided 2026-12-02, the kickoff's 13d and batch 3's 14):** the store is 8 MB, and its typed loads are handles
-in it. **OO-2 (proposed, for the owner):** the rest.
+in it. **OO-2 (decided 2026-12-02, batch 4's dispositions):** the rest.
 
 - **The objects.** A load names a handle, the host's choice (1-65,535, as MEM_ALLOC's), and makes a typed object under
   it: **a tune** (TUNE_LOAD: a `.sid` file as it came), **a sample** (SAMPLE_LOAD), **a music block** (MUSIC_LOAD),
@@ -2530,9 +2535,9 @@ pieces with the CPU free between them, so no tick is lost.
 ### Commands ###
 
 **OO-2 (decided 2026-12-02, batch 3's 5 and 14):** the protocol's `$00-$1F` are its own, the class's `$20-$EF` grouped
-by the high nibble; revision 3's numbers are kept in the class's range. **OO-2 (proposed, for the owner):** the moves
-and the arguments. Arguments are little-endian, from the record's `+4` (the protocol's header first), so revision 3's
-"+3" is "+0" here.
+by the high nibble; revision 3's numbers are kept in the class's range. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** the moves and the arguments. Arguments are little-endian, from the record's `+4` (the protocol's header
+first), so revision 3's "+3" is "+0" here.
 
 **Revision 3's device commands (`$0x`)** are where the protocol already has their meaning:
 
@@ -2636,11 +2641,11 @@ flags `SOUND_MOD_LOOP`, `SOUND_MOD_NTSC`, `SOUND_MOD_SMOOTH`; MIX's MOD source `
 
 ### Events ###
 
-**OO-2 (proposed, for the owner).** Revision 3's events in the protocol's record: the kind at `+0` keeps its number;
-the object that was revision 3's `+2` is the payload's first bytes (a handle in 2 bytes, a voice or a logical voice in
-1); the card's ms stamp is the header's; the tag is that of the command that started what the event reports (TUNE_PLAY's
-for a tune's events, PLAY's for a voice's), or 0. XFERDONE and FWRESULT are the protocol's, at revision 3's numbers
-(`$10`, `$11`), and LOST is new.
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** Revision 3's events in the protocol's record: the kind at `+0`
+keeps its number; the object that was revision 3's `+2` is the payload's first bytes (a handle in 2 bytes, a voice or a
+logical voice in 1); the card's ms stamp is the header's; the tag is that of the command that started what the event
+reports (TUNE_PLAY's for a tune's events, PLAY's for a voice's), or 0. XFERDONE and FWRESULT are the protocol's, at
+revision 3's numbers (`$10`, `$11`), and LOST is new.
 
 | Kind | Name | Tag | Status | Payload |
 |---|---|---|---|---|
@@ -2678,8 +2683,8 @@ for a tune's events, PLAY's for a voice's), or 0. XFERDONE and FWRESULT are the 
 
 ### Features and errors ###
 
-**OO-2 (decided 2026-12-02, batch 3's 16):** JAM in the class's own errors. **OO-2 (proposed, for the owner):** the
-numbers, and the feature bytes as batch 3's 19 proposed them for this batch.
+**OO-2 (decided 2026-12-02, batch 3's 16):** JAM in the class's own errors. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** the numbers, and the feature bytes as batch 3's 19 proposed them (batch 4's 19).
 
 **The class's errors** (`$40-$7F`). Revision 3's codes 1-9 and 11 are the protocol's, with the same numbers and
 meanings (its `E_SLOT`, 3, is the protocol's `E_HANDLE`); 10 isn't reused.
@@ -2717,7 +2722,8 @@ are reserved, 0.
 
 **OO-2 (decided 2026-12-02, the kickoff's 16):** Amiga MOD files in the first OO-2 firmware: four channels of 8-bit
 samples played from the 8 MB store, by the ES5503 or the firmware's mixer, by a command like playing a `.sid`; later
-tracker formats take the same path. **OO-2 (proposed, for the owner): by the firmware's mixer, not the ES5503.**
+tracker formats take the same path. **OO-2 (decided 2026-12-02, batch 4's dispositions): by the firmware's mixer, not
+the ES5503.**
 
 **Why the mixer.**
 
@@ -2816,18 +2822,19 @@ Carried from revision 3, with a stream named by its handle:
 
 ### The beep, the bell and the built-in sounds ###
 
-**OO-2 (proposed, for the owner): carried** from revision 3 (the owner, 2026-11-21): **the beep is the card's** tone
-generator, and **the console's bell** a sound of its own in the card's flash. No card, no sound, not even a beep. The
-USB card's speaker stays, for Apple IIe mode and the diagnostics. The card's flash holds the built-in sounds beside its
-two firmware images: the boot sound (BOOTSOUND, [the splash's sound](#the-splashs-sound)), the bell (BELL) and a small
-default sound bank. The ROM's console rings the bell on BEL; the ROM's BEEP and STOP entries, in its new jump table,
-are the ROM work's, as BIOS 0.21's `$C818` entries were the OO-1's.
+**OO-2 (decided 2026-12-02, batch 4's dispositions): carried** from revision 3 (the owner, 2026-11-21): **the beep is
+the card's** tone generator, and **the console's bell** a sound of its own in the card's flash. No card, no sound, not
+even a beep. The USB card's speaker stays, for Apple IIe mode and the diagnostics. The card's flash holds the built-in
+sounds beside its two firmware images: the boot sound (BOOTSOUND, [the splash's sound](#the-splashs-sound)), the bell
+(BELL) and a small default sound bank. The ROM's console rings the bell on BEL; the ROM's BEEP and STOP entries, in its
+new jump table, are the ROM work's, as BIOS 0.21's `$C818` entries were the OO-1's.
 
 ### The SNES sound, reserved ###
 
 **OO-2 (decided 2026-12-02, the kickoff's 15):** the SNES's sound chips (the SPC700 with its 64 KB and its DSP) would be
 a core in the sound card's firmware, as the 6510 and the SIDs are now, and the sound card's command set reserves a
-place. **OO-2 (proposed, for the owner):** what is reserved, and what it would need. Nothing here is designed.
+place. **OO-2 (decided 2026-12-02, batch 4's dispositions):** what is reserved, and what it would need. Nothing here is
+designed.
 
 - **Reserved now:** the commands and events `$90-$9F`; DP_FEATURES's byte 3 bit 4, SNES; in a SNES mode, the card's
   `+$000-$003`.
@@ -2918,9 +2925,9 @@ inside the firmware. What the firmware promises beyond the tables:
 
 ### The records' layouts ###
 
-**OO-2 (proposed, for the owner):** revision 3's layouts (approved 2026-11-23), with handles where they had slots.
-Every multi-byte field is little-endian; "ms" is the card's own millisecond count (DP_TIME's); "µs" lengths are 32
-bits.
+**OO-2 (decided 2026-12-02, batch 4's dispositions):** revision 3's layouts (approved 2026-11-23), with handles where
+they had slots. Every multi-byte field is little-endian; "ms" is the card's own millisecond count (DP_TIME's); "µs"
+lengths are 32 bits.
 
 #### The replies' results ####
 
@@ -3835,8 +3842,9 @@ aperture's read wait state, and /WAIT's timing below.
   with no wait states and pulls /WAIT on a miss. At 10.23 MHz a miss can't be signalled in time on a zero-wait cycle
   (by the estimate the card knows about 75 ns in, against the 70 ns sample point). So the bridge inserts one wait
   state on every aperture read, a hit answered within it and a miss stretched by /WAIT, as the kickoff's own table
-  for 13b has it ("writes buffered, reads with wait states"); writes stay at none. **Proposed, for batch 4:** the video
-  card's batch may win the zero-wait read back with a faster tag check, measured on its RTL.
+  for 13b has it ("writes buffered, reads with wait states"); writes stay at none. **Decided 2026-12-02 (batch 4's
+  dispositions, its 13):** the zero-wait read is not promised; the one wait state stays, and [Video](#the-aperture)
+  says what a later card would need to win it back, measured on its RTL.
 - **The CPU's RDY pin.** The W65C816S drives RDY low itself while it waits after WAI. The CPU card keeps the CPU's
   pin apart from the backplane's RDY (an open-drain buffer each way), so a WAI never reads as a master's halt and the
   CPU's pin is never driven against.

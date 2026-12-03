@@ -1,7 +1,7 @@
 # OO-1 Video Card Rev 2 — Private Memory (retired)
 
-> **Ported from oo-1 v1.0.1 on 2026-12-02,** and **retired by batch 4 of the OO-2's spec (2026-12-02, a draft for
-> the owner's dispositions).**
+> **Ported from oo-1 v1.0.1 on 2026-12-02,** and **retired by batch 4 of the OO-2's spec (2026-12-02; the owner's
+> dispositions the same day, its 22).**
 
 This was the OO-1's record of its video card revision 2 (2026-11-10): 2 MB of card memory, a 64 KB aperture in four
 16 KB slots, a data port (PADDR, PDATA, PSTEP, PCTL) with DMA, and a frozen card-memory layout. Its two additions of

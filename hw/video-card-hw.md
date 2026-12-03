@@ -2,23 +2,25 @@
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point.
 >
-> **Rewritten for the OO-2 by batch 4 of the spec (2026-12-02, a draft for the owner's dispositions).** What the card
+> **Rewritten for the OO-2 by batch 4 of the spec (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-4s-dispositions-2026-12-02)).** What the card
 > does is [design.md's Video](design.md#video); this file is how a card could do it. The OO-1's card it started
 > from (2 MB of SRAM, then the SDRAM with the interleave; the 64 KB aperture with four slots; the port; the splash
 > ROM in block RAM) is the OO-1's record: oo-1 v1.0.1 keeps it. Marks: **decided** where the owner decided (the
-> answers of 2026-11-20 and 2026-11-27, carried, the kickoff and batch 2); **OO-2 (proposed, for the owner)**
-> where batch 4 chose.
+> answers of 2026-11-20 and 2026-11-27, carried, the kickoff and batch 2); **OO-2 (decided
+> 2026-12-02, batch 4's dispositions)** where batch 4 chose; **proposed** where the OO-1's proposals for the board
+> and the prototype stand, for the hardware work.
 
 Nov 20, 2026, rewritten Dec 2, 2026 · @Jefferson
 
-**Status: draft.** The spec says *what* the card does, not which part does it (the owner's rule for the sound card,
+**Status: decided (batch 4's dispositions, 2026-12-02), but the board and the prototype, still proposed.** The spec says *what* the card does, not which part does it (the owner's rule for the sound card,
 2026-11-21, and the kickoff's for the OO-2), and design.md's Video names no part. **The parts named here are the
 OO-1's choices of 2026-11-20, carried as an example build, not as the spec:** the Lattice ECP5 LFE5U-25F on Muse
 Lab's iCESugar-Pro module, its ISSI IS42S16160B SDRAM, the TI TFP410, the ADV7123, the TPD12S016, the Si5351A and the
 74LVC16T245, 74LVC245 and 74LVC07A. Where the owner decided a part on 2026-11-20 (the video DAC, DVI with no audio,
 the Si5351A fitted, the ECP5 family shared with the OO-AP, SDRAM for card memory) the decision is carried as a
-decision about the example build, and the spec stays free of it. Batch 4's open point 14 asks the owner to confirm
-that reading.
+decision about the example build, and the spec stays free of it. **Decided 2026-12-02 (batch 4's dispositions,
+its 14):** that reading, and the LFE5U-45F planned for the OO-2's card ([below](#the-candidates)).
 
 ## Summary
 
@@ -93,7 +95,7 @@ fits it: one 32 MB part gives 8 MB to software and 24 MB to the card.
 **Decided (the owner, 2026-11-27, for the OO-1's 8.18 MHz, carried):** the aperture is answered from a read cache in
 block RAM that pulls /WAIT on a miss, with posted writes combined into bursts and no CPU window in the SDRAM's
 schedule. **Decided (batch 2, 2026-12-02):** at 10.23 MHz every aperture read takes one built-in wait state, a hit
-answered within it. **OO-2 (proposed, for the owner):** the 512 KB run and APBASE. This was clock-8mhz.md's section
+answered within it. **OO-2 (decided 2026-12-02, batch 4's dispositions):** the 512 KB run and APBASE. This was clock-8mhz.md's section
 "the video card: the aperture cache and /WAIT", moved here by batch 4; the OO-1's interleave it replaced (the
 Apple II's way of sharing DRAM by time, in step with PHI2) doesn't fit a 97.8 ns cycle, and is the OO-1's record.
 
@@ -173,7 +175,7 @@ Invisible to software; the emulator reads card memory directly.
 
 ## The protocol's front end
 
-**OO-2 (proposed, for the owner).** The card's block (`$F89000-$F89FFF`) is answered from block RAM by logic, never
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's block (`$F89000-$F89FFF`) is answered from block RAM by logic, never
 by the processor: the card's own registers (`+$000-$07F`), the protocol's (`+$080-$0BF`), the command ring (`+$400`,
 1 KB) and the event ring (`+$800`, 2 KB), with the rest reading `$FF`. The block RAM is dual-ported: the bus on one
 port, the card's processor and draw engine on the other.
@@ -203,14 +205,14 @@ clear, the rings still readable, never a hung bus). An ECP5's reconfiguration ta
 ms: during it the card's address decode, its /WAIT and its poll bits are gone, and a cycle to the aperture or the
 block would read the bus's pull-ups or, worse, find /WAIT floating.
 
-**OO-2 (proposed, for the owner): FWRESTART restarts the program, not the bitstream.** The program reloads from the
+**OO-2 (decided 2026-12-02, batch 4's dispositions): FWRESTART restarts the program, not the bitstream.** The program reloads from the
 image in flash into the soft core's memory and starts again, with the bitstream and its front end running throughout
 (READY clear until the program is up). A new bitstream is loaded only at power-on, by the FPGA's own configuration
 from the flash (which image, by the protocol's on-trial and fallback rule, chosen by a small loader at the start of
 the flash, as the ECP5's multi-boot allows). So an update of the bitstream takes effect at the next power cycle; FW_COMMIT
 says so (its FWRESULT notes "power cycle needed"), and the program alone can be updated with a restart. The other way,
 a small CPLD in front (the address decode, /WAIT held high, the polls answered "not me", every read `$FF`) while the
-FPGA reconfigures, costs a part and its pins, and is batch 4's open point 15's alternative.
+FPGA reconfigures, costs a part and its pins, and was batch 4's open point 15's alternative, not taken.
 
 ## The FPGA (example build)
 
@@ -252,8 +254,9 @@ FPGA reconfigures, costs a part and its pins, and is batch 4's open point 15's a
 
 **Why the ECP5** (the OO-1's reason, carried): plenty of pins, block RAM and speed, with a mature open toolchain that
 runs in the container that builds the emulator. **BGA (decided, the owner, 2026-11-20): acceptable.** **The OO-AP
-(decided, the owner, 2026-11-20): the same family.** The logic estimate above suggests the 45F for the OO-2's card
-(batch 4's open point 14).
+(decided, the owner, 2026-11-20): the same family.** **The 45F for the OO-2's card (decided 2026-12-02,
+batch 4's dispositions, its 14):** the logic estimate above leaves the 25F tight, and the 45F has the same package
+and pins, so the module's 25F serves the prototype and the card plans on the 45F.
 
 ### The RTL and the emulator
 
@@ -407,7 +410,6 @@ sets of bus parts and five carrier boards: **about $280-340.**
 1. **The card's form:** the module on the OO carrier as the card itself (proposed), or the carrier only for the
    prototype and a chip-down card after?
 2. **What software sees:** closed by the kickoff's 13d: 8 MB, DP_MEMSIZE 128.
-3. **The front end through a reconfiguration** (new, batch 4's open point 15): FWRESTART restarting only the soft core,
-   a new bitstream at power-on (proposed), or a CPLD front end that answers while the FPGA reconfigures.
-4. **The part's size** (new, batch 4's open point 14): the 25F as the OO-1 chose, or the pin-compatible 45F for the
-   soft core and the draw engine.
+3. **The front end through a reconfiguration:** closed by batch 4's 15 (decided 2026-12-02): FWRESTART restarts only
+   the soft core, and a new bitstream loads at power-on.
+4. **The part's size:** closed by batch 4's 14 (decided 2026-12-02): the pin-compatible 45F for the OO-2's card.

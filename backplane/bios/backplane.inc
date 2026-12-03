@@ -10,10 +10,10 @@
 ;     hw/design.md's text. The common hole (HOLE), WAIT0-WAIT3 and the OO-1's bridge and controller IDs are deleted.
 ;   - OO-2 (batch 3, 2026-12-02, the owner's dispositions the same day): the device protocol's offsets and values (DP_), in the
 ;     same part, after DMA. Every name in it is in hw/design.md's text.
-;   - OO-2 (batch 4, 2026-12-02, a draft for the owner): the video card (VIDEO_) and the sound card (SOUND_), on the
-;     device protocol, rewritten in place below, each headed so, at their OO-2 blocks (IO_BASE + ID x $1000). Every
-;     name in them is in hw/design.md's text. Revision 2's slots, port and MEMSIZE, and sound revision 3's own
-;     registers, device commands and protocol-level codes (now the DP_ names), are deleted.
+;   - OO-2 (batch 4, 2026-12-02, the owner's dispositions the same day): the video card (VIDEO_) and the sound card
+;     (SOUND_), on the device protocol, rewritten in place below, each headed so, at their OO-2 blocks (IO_BASE + ID x
+;     $1000). Every name in them is in hw/design.md's text. Revision 2's slots, port and MEMSIZE, and sound revision
+;     3's own registers, device commands and protocol-level codes (now the DP_ names), are deleted.
 ;   - Still the OO-1's: the other cards, after the second rule. Each keeps the OO-1's registers, at the OO-1's I/O
 ;     addresses ($C000 + module ID x $80), until batch 5 places them in its OO-2 block (IO_BASE + ID x $1000, the
 ;     OO-1's 128 bytes first) and rewrites them.
@@ -453,10 +453,10 @@ VIA_IRQ_T1      = $40                  ; IFR, IER: timer 1
 VIA_IRQ_OTHERS  = $3F                  ; IFR, IER: timer 2, CB1, CB2, the shift register, CA1, CA2
 VIA_IER_SET     = $80                  ; IER: write 1 to turn on the bits that are 1 (0: turn them off)
 
-; OO-2 (batch 4, 2026-12-02, proposed for the owner): the video card (module 9), on the device protocol, its block at
-; IO_BASE + $9000 (hw/design.md, "Video"). Its own registers are +$000-$07F, the ID at +$07F; the protocol's
-; registers, rings and DP_ values follow from +$080 (VIDEO + DP_name). Every name here is in hw/design.md's text.
-; A register naming a surface takes a handle, 2 bytes, latched at the next vertical blank; the aperture is
+; OO-2 (batch 4, decided 2026-12-02, the owner's dispositions): the video card (module 9), on the device protocol, its
+; block at IO_BASE + $9000 (hw/design.md, "Video"). Its own registers are +$000-$07F, the ID at +$07F; the protocol's
+; registers, rings and DP_ values follow from +$080 (VIDEO + DP_name). Every name here is in hw/design.md's text. A
+; register naming a surface takes a handle, 2 bytes, latched at the next vertical blank; the aperture is
 ; VIDEO_APERTURE, in the OO-2 part at the head.
 VIDEO           = IO_BASE + $9000      ; $F89000
 VIDEO_CTRL      = VIDEO + $00          ; bit 0 display, 1 layer 0, 2 layer 1, 3 sprites
@@ -643,10 +643,10 @@ SD_ID_V1        = $71
 SD_ZP           = $F0                  ; $F0-$FB: sd.s
 
 
-; OO-2 (batch 4, 2026-12-02, proposed for the owner): the sound card (module A), revision 3 on the device protocol,
-; its block at IO_BASE + $A000 (hw/design.md, "Sound"). Revision 3's registers are the protocol's (SOUND + DP_name);
-; its own 128 bytes hold only the ID at +$07F. Commands go in the command ring, events come in the event ring, data
-; goes in through DP_DATA by DMA channel 2. Every name here is in hw/design.md's text.
+; OO-2 (batch 4, decided 2026-12-02, the owner's dispositions): the sound card (module A), revision 3 on the device
+; protocol, its block at IO_BASE + $A000 (hw/design.md, "Sound"). Revision 3's registers are the protocol's (SOUND +
+; DP_name); its own 128 bytes hold only the ID at +$07F. Commands go in the command ring, events come in the event
+; ring, data goes in through DP_DATA by DMA channel 2. Every name here is in hw/design.md's text.
 SOUND           = IO_BASE + $A000      ; $F8A000
 SOUND_ID        = SOUND + $7F
 SOUND_ID_V3     = $A3
