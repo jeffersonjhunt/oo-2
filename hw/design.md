@@ -2272,6 +2272,9 @@ The numbers in `$22-$2F`, `$32-$3F`, `$45-$4F`, `$51-$6F` and `$71-$7F` are kept
   handle has no rows: `E_FORMAT`.
 - **The draw commands** run on the card, in order with everything else in the ring. FILL, COPY, BLIT, DRAWLINE and
   DRAWTEXT clip to their surfaces: what falls outside is not drawn, and a command that draws nothing still replies 0.
+- **Edge cases (decided 2026-12-03, the emulator's M4b, points 1-3):** RECT_WRITE and RECT_READ with a width or height
+  of 0 answer E_PARAM and open no transfer; DRAWTEXT whose count runs past the codes sent answers E_LENGTH; SURF_INFO
+  reads the host-holds bit and never clears it.
   COPY and BLIT copy overlapping rectangles as if through a buffer, and need the two surfaces of one format (`E_FORMAT`)
   but for BLIT's EXPAND. A pixel value is the format's: its low bits for I1, I4 and I8, the word for RGB444.
 - **BLIT's flags.** OP combines each source pixel with the destination's (the bits, in the format); KEY leaves a
