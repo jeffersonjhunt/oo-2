@@ -62,7 +62,8 @@ Card pin-outs and the module ID list are in [modules.md](modules.md), the front 
 **Room left for later** ([the kickoff, 15-19](kickoff.md#room-left-for-later)). None of it is designed here; each
 item says in the kickoff what the design leaves room for now. They are SNES cartridges or ROM images; Amiga MOD
 playback; the OO-AP as the math coprocessor; Ethernet with IPv4, on a card with its own network stack; a GUI with
-OpenSTEP's look and feel; and two 65816s, for which the bus reserves a pin for /ML and a second bus-master slot.
+OpenSTEP's look and feel; and two 65816s, on one dual-CPU card that replaces the CPU card, for which the north
+bridge reserves `$40-$4F` and the backplane needs nothing.
 
 
 ## Overview ##
@@ -126,7 +127,7 @@ Besides the address, the data and the usual RWB, RDY and interrupts, the north b
 | VDA, VPA | what the cycle is (below) | skipping the cycles that touch nothing |
 | VPB | a vector fetch | vectored interrupts ([Interrupts](#vectored-irqs)) |
 | E | emulation mode | the bridge knows the mode; the map doesn't depend on it ([the memory map](#memory)), but for EMUCTL's two controls for emulation-mode code, off at reset ([batch 2](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)) |
-| MLB | a read-modify-write's lock | reserved for two CPUs (the kickoff's 19) |
+| MLB | a read-modify-write's lock | reserved for a dual-CPU CPU card (the kickoff's 19): its arbiter keeps the bus for the CPU holding MLB low, and grants it to no other master (the Console card, the bus spy) meanwhile. The lock never leaves the CPU card |
 | ABORTB | abort the instruction | the system area's guard ([ABORT](#abort)) |
 
 **Emulation mode's rules shape the map.** In emulation mode the stack is page 1 of bank 0 and the direct page is in
@@ -598,7 +599,7 @@ timebase keep their OO-1 offsets.
 | `$2D`-`$2E` | TBSUBL, TBSUBH | read | native cycles since the tick, 0-10,227, from MS0's latch | |
 | `$2F` | MIRCTL | read/write | the millisecond mirror on DMA channel 7: bit 7 MIRE, bit 6 MLATE ([below](#the-millisecond-mirror)) | `$00` |
 | `$30`-`$31` | TBDIVL, TBDIVH | read/write | the tick hook's divider: MSF every n-th tick ([below](#the-tick-hooks-divider)) | `$0001` |
-| `$40`-`$4F` | | | reserved for two CPUs (the kickoff's 19): per-CPU interrupt routing, mailboxes and locks. Read `$FF`, writes ignored | |
+| `$40`-`$4F` | | | reserved for a dual-CPU CPU card (the kickoff's 19): per-CPU interrupt routing, mailboxes and locks. Read `$FF`, writes ignored | |
 | `$7F` | ID | read | **`$D5`**: module D, revision 5, the OO-2's | |
 
 Every other offset in the first 128 bytes is free: it reads `$FF` and drops writes.
@@ -641,7 +642,7 @@ happens too.
 | Stage 4: vectored IRQs | **new** (IVBASE, IRQWHO) | the kickoff's 6 |
 | The boot shadow, the ROM's pages, the flash's write enable | **new** (BOOTCTL, ROMPG0-ROMPG2, ROMCTL) | batch 1's dispositions 3 and 5 |
 | The OO-1's I/O view and the system area's guard | **new** (EMUCTL) | batch 1's disposition 7, for OODOS E1 |
-| A SNES mode, two CPUs | **reserved** (MODE's bit 2, `$40-$4F`) | the kickoff's 15 and 19 |
+| A SNES mode, a dual-CPU CPU card | **reserved** (MODE's bit 2, `$40-$4F`) | the kickoff's 15 and 19 |
 
 #### Mode switching ####
 
@@ -729,7 +730,7 @@ the hardware side,** EMUCTL. OODOS's side, whether and when it sets the bits, is
 - **All three are 0 at every reset,** so the ROM and Apple IIe mode never meet them.
 
 **The bank-0 relocation register** (several 1.x programs at once, each in its own bank) is **not in the first
-OO-2** (the owner, 2026-12-02, batch 1's 6): nothing here reserves it, and the room at `$40-$4F` is the two CPUs'.
+OO-2** (the owner, 2026-12-02, batch 1's 6): nothing here reserves it, and the room at `$40-$4F` is a dual-CPU CPU card's.
 
 <a id="the-common-hole"></a>
 
@@ -1865,8 +1866,8 @@ the reserve, write and doorbell of a record together (interrupts off for those f
 tags (OODOS 1.x's sound driver gave the program 1-127 and the handler `$80` up), so a record is never interleaved
 and a reply always finds its waiter.
 
-**A second CPU** (the kickoff's 19) would want a ring pair of its own, so that neither CPU has to lock the other out
-of the first. **Reserved, not designed:** DP_QUEUES's other bits, `+$0C0-$0FF` for a second pair's registers and
+**A second CPU** (the kickoff's 19, on a dual-CPU CPU card) would want a ring pair of its own, so that neither CPU
+has to lock the other out of the first. **Reserved, not designed:** DP_QUEUES's other bits, `+$0C0-$0FF` for a second pair's registers and
 `+$100-$3FF` for its rings. Until a second CPU is designed, every card has one pair, and DP_QUEUES reads `$01`.
 
 ### The emulator's side ###
@@ -3456,10 +3457,11 @@ uses, each its own design: write protection in native mode, and a SNES mode's ma
 
 ### Two CPUs, reserved ###
 
-**Reserved (the kickoff's 19).** A second 65816 would need its interrupts routed to one CPU or the other, by ID, and
-mailboxes and locks to signal between them. The bridge reserves `$40-$4F` for those registers; the bus reserves /ML
-and a second bus master's request and grant ([the bus](#one-backplane-the-slots-and-the-reserved-pins)). Nothing else
-is designed.
+**Reserved (the kickoff's 19).** The two 65816s are on one CPU card, a dual-CPU card that replaces the single one
+(corrected 2026-12-02, the owner: one card, not two). They would need their interrupts routed to one CPU or the
+other, by ID, and mailboxes and locks to signal between them. All of it is the CPU card's: the bridge reserves
+`$40-$4F` for those registers, and the backplane carries nothing for them; a card's interrupt still reaches the CPU
+card on /IRQ and the poll, which the bridge routes. Nothing else is designed.
 
 
 ## Input and Ports ##
@@ -3702,8 +3704,8 @@ modules chosen by A18–A19).
 
 **OO-2 (decided 2026-12-02): the OO-1's new bus, as it is** (the kickoff's 5): the 98-contact card edge, 5 V only,
 24 address lines, a 16-bit data bus, memory chosen by its address, DMA by module ID, one backplane of 8 slots, and
-/WAIT for slow cards, with **the wait-state budget recomputed for 10.23 MHz**; **a pin reserved for /ML and a second
-bus-master slot** (the kickoff's 19); **I/O at `$F80000`, 16 module IDs of 4 KB** (batch 1's 1); **a bus line that
+/WAIT for slow cards, with **the wait-state budget recomputed for 10.23 MHz**; **nothing on the backplane for two
+CPUs,** which are on one CPU card (the kickoff's 19, corrected 2026-12-02, the owner: one card, not two); **I/O at `$F80000`, 16 module IDs of 4 KB** (batch 1's 1); **a bus line that
 sends DMA to the RAM under the top megabyte** (batch 1's 9, which left the line to this batch). **OO-2 (decided 2026-12-02,
 batch 2's dispositions):** which line is which, the cycles' details at 10.23 MHz, and the uses of the spare and reserved
 contacts.
@@ -3755,8 +3757,6 @@ modules.md.
 | SYNC | out | **batch 2:** an opcode fetch, VDA and VPA both high ([below](#vda-and-vpa-on-the-bus)) |
 | VPB | out | a vector fetch |
 | **/TOPRAM** | out (master) | **batch 2, on spare RSV0:** this memory cycle is for the RAM under the top megabyte ([below](#the-ram-under-the-top-megabyte-topram)) |
-| **/ML** | out | **batch 2, on spare RSV1:** the CPU's memory lock, held through a read-modify-write; reserved for two CPUs |
-| **/BREQ2, /BGNT2** | in, out | **batch 2, on BR0 and BR1:** the second bus master's request and grant; reserved for two CPUs. BR2 stays reserved |
 
 <a id="taking-and-giving-back-the-bus"></a>
 
@@ -3862,27 +3862,26 @@ Ethernet (the kickoff's 18), when it comes, takes a free ID. Which cards share a
 the owner's board design, as on the OO-1.
 
 **The spare and reserved contacts.** The OO-1's draft left two spares (RSV0, RSV1) and three reserved contacts
-(BR0-BR2) for a bridged expansion bus. The OO-2 needs three lines more:
+(BR0-BR2) for a bridged expansion bus. The OO-2 needs one line more:
 
-| Contact | The OO-1's draft | **The OO-2 (decided 2026-12-02, batch 2's 4 and 5)** |
+| Contact | The OO-1's draft | **The OO-2 (decided 2026-12-02, batch 2's 4; 5 corrected the same day)** |
 |---|---|---|
 | RSV0 | spare | **/TOPRAM** (above) |
-| RSV1 | spare | **/ML,** reserved: the CPU card drives it from the W65C816S's MLB, so a trace sees locked sequences; a later arbiter for two CPUs keeps the bus for the CPU that holds it |
-| BR0, BR1 | reserved, a bridged expansion bus | **/BREQ2 and /BGNT2,** reserved: the second bus master's request and grant, wired to every slot but used only by a card in the second bus-master slot |
-| BR2 | reserved | reserved |
+| RSV1 | spare | spare |
+| BR0-BR2 | reserved, a bridged expansion bus | reserved, a bridged expansion bus, as on the OO-1 |
 
-- **The second bus-master slot** is the slot beside the CPU card, short to the arbiter, for a second CPU card
-  (the kickoff's 19). Nothing in the first OO-2 uses it; the slot takes any card meanwhile. The arbiter would be the
-  DMA controller's, which already decides who holds the bus; how a second CPU shares cycles with the first is that
-  design's.
-- **The bridged expansion bus** loses two of its three contacts (the owner, 2026-12-02, batch 2's 5: the OO-1's
-  reserved contacts are given to SMP). On the OO-1 it was possible, not designed, with
-  the OO-AP its likely only device; the OO-2 makes the OO-AP a card (the kickoff's 17). If it is ever wanted, it
-  needs contacts of its own.
+- **Two CPUs need no contacts** (the kickoff's 19, corrected 2026-12-02, the owner: one card, not two). A dual-CPU
+  CPU card replaces the single one and keeps everything between the two CPUs on itself: the arbitration between
+  them, the memory lock (its arbiter grants the bus to no other master, the Console card or the bus spy, while
+  either CPU holds MLB low), the per-CPU interrupt routing, and the mailboxes and locks at the north bridge's
+  `$40-$4F`. Batch 2's /ML on RSV1 and /BREQ2 and /BGNT2 on BR0 and BR1 were a misreading of a second card, and are
+  undone.
+- **The bridged expansion bus** keeps its three reserved contacts, as on the OO-1, where it was possible, not
+  designed, with the OO-AP its likely only device; the OO-2 makes the OO-AP a card (the kickoff's 17).
 - **The Console card and the bus spy** stay bus masters by BE and RDY, as on the OO-1: they halt the CPU and drive
-  single cycles. They don't need the second master's lines.
-- **The counts:** 69 lines (BR2 among them, still reserved), 6 +5V and 23 GND fill the 98 contacts, and no spare
-  is left; the ground rule (at most four lines between grounds) holds, since the draft already counted the spares as
+  single cycles.
+- **The counts:** 68 lines (BR0-BR2 among them, still reserved), 6 +5V, 23 GND and one spare (RSV1) fill the 98
+  contacts; the ground rule (at most four lines between grounds) holds, since the draft already counted the spares as
   lines.
 
 <a id="the-ram-card-33-v-sram"></a>

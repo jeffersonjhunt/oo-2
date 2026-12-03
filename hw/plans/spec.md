@@ -127,6 +127,10 @@ which is replaced.
 5. /ML on RSV1, and the second bus master's /BREQ2 and /BGNT2 on BR0 and BR1; BR2 stays reserved. **This gives up
    the OO-1's reserved bridged-expansion-bus contacts (BR0-BR2) for SMP:** a bridged expansion bus, if ever wanted,
    needs contacts of its own. The second bus-master slot is the one beside the CPU card.
+   **Corrected 2026-12-02, the owner:** the dual CPUs (the kickoff's 19) are on one card, a dual-CPU card replacing
+   the single CPU card, so point 5 is reversed: no SMP contacts, BR0-BR2 reserved for the bridged expansion bus
+   again, RSV1 spare. The arbitration, the lock and the per-CPU interrupts are the CPU card's; the north bridge keeps
+   `$40-$4F`.
 6. Vectored IRQs in native mode only: IVBASE + 4 × ID, entry 15 spurious, fixed priority lowest ID first, no mask
    in the bridge; IRQWHO for emulation mode.
 7. EMUCTL: IOVIEW, SYSRO and ABORT, 0 at every reset; their use is OODOS E1's.

@@ -5,9 +5,10 @@
 >
 > **The OO-2's spec, batch 2 (decided by the owner 2026-12-02):** the pin-out's signals are the OO-2's, as
 > [design.md, "Backplane Signals"](design.md#backplane-signals) has them: SYNC carries VDA and VPA both high;
-> the spares become /TOPRAM (RSV0) and /ML (RSV1); BR0 and BR1 become the second bus master's /BREQ2 and /BGNT2, and
-> BR2 stays reserved; the OO-1's bridged expansion bus gives up its contacts to SMP. The positions are still the
-> owner's. The module ID list's memory rows are the OO-2's.
+> the spare RSV0 becomes /TOPRAM; RSV1 stays spare and BR0-BR2 stay reserved for the OO-1's bridged expansion bus.
+> (Corrected 2026-12-02, the owner: the two CPUs of the kickoff's 19 are on one CPU card, not two, so the backplane
+> carries nothing for them; batch 2's /ML, /BREQ2 and /BGNT2, which took RSV1, BR0 and BR1 for SMP, are undone.)
+> The positions are still the owner's. The module ID list's memory rows are the OO-2's.
 
 ## Chain ##
 
@@ -98,12 +99,12 @@ again at once (B6, review rounds 2 and 3).
 | B3 | +5V | | power |
 | B4 | +5V | | power |
 | B5 | GND | | ground |
-| B6 | /BREQ2 | IN | batch 2, reserved: the second bus master's request, from the second bus-master slot; pulled up |
-| B7 | /BGNT2 | OUT | batch 2, reserved: the second bus master's grant |
-| B8 | BR2 | | reserved: routed to every slot, no card connects it |
+| B6 | BR0 | | reserved for a future bridged bus: routed to every slot, no card connects it |
+| B7 | BR1 | | reserved, as BR0 |
+| B8 | BR2 | | reserved, as BR0 |
 | B9 | /DREQ | IN | a card's DMA request; one open-drain line all cards share, pulled up |
 | B10 | GND | | ground |
-| B11 | /ML | OUT | batch 2, reserved for two CPUs: the CPU's memory lock (MLB), held through a read-modify-write |
+| B11 | RSV1 | | spare: routed to every slot, no card connects it |
 | key | | | |
 | B12 | GND | | ground |
 | B13-B16 | A0-A3 | OUT (master) | address; A0-A6 are also a card's register select |
@@ -123,27 +124,27 @@ again at once (B6, review rounds 2 and 3).
 | B48 | /IACK | OUT | the north bridge's interrupt poll (with /DMA low too: the DMA controller's request poll); pulled up |
 | B49 | /DMA | OUT | the DMA controller's poll and grant cycles; in a grant the card named on PS0-PS3 moves its data register; pulled up |
 
-**The counts.** 69 lines (68 signals and BR2), 6 +5V and 23 GND: 98 contacts, 49 a side, none spare (batch 2;
-the OO-1's draft had 67 lines and 2 spares).
+**The counts.** 68 lines (65 signals and BR0-BR2), 6 +5V, 23 GND and 1 spare: 98 contacts, 49 a side (batch 2, as
+corrected; the OO-1's draft had 67 lines and 2 spares).
 
 | | Side A | Side B | Total |
 |---|---|---|---|
-| lines (with BR2) | 34 | 35 | 69 |
+| lines (with BR0-BR2) | 34 | 34 | 68 |
 | +5V | 3 | 3 | 6 |
 | GND | 12 | 11 | 23 |
-| spare | 0 | 0 | 0 |
+| spare (RSV1) | 0 | 1 | 1 |
 | contacts | 49 | 49 | 98 |
 
 **The draft's rules.**
 - Power, then the slow lines, in the short segment (1-11): GND, three +5V and GND on each side, then /RESET, /NMI,
-  /IRQ, AMODE and /BOOTSEL on side A, and /BREQ2, /BGNT2, BR2 and /DREQ on side B. RDY, BE and /WAIT, open drain but acting
+  /IRQ, AMODE and /BOOTSEL on side A, and BR0-BR2 and /DREQ on side B. RDY, BE and /WAIT, open drain but acting
   within a cycle, sit beside PHI2.
 - Data on side A and address on side B, D0-D15 and A0-A23 in order, so a card routes straight.
 - At most four lines between two grounds, on both sides. Every routed line counts, the spares and BR0-BR2 too, so a
   later use of them keeps the rule; a +5V contact doesn't count as a return, and neither does the key (each side
   has a ground at 10 and at 12).
 - A ground on either side of PHI2 and of OSC, as the 62-pin bus had beside PHI2.
-- What was left was spare, RSV0 and RSV1; batch 2 gives them to /TOPRAM and /ML.
+- What was left was spare, RSV0 and RSV1; batch 2 gives RSV0 to /TOPRAM, and RSV1 stays spare.
 - **The six +5V contacts** carry a slot's whole current. Whether six are enough stands on the chosen connector's
   current rating per contact and the owner's budget for each of the 8 slots.
 
