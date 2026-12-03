@@ -8,9 +8,11 @@
 ;   page 1  slot 0     the monitor
 ;   page 2  slot 1     the drivers' slot: the video card's console and the card table
 ;   page 3  slot 1     the drivers' slot too: the SD card; and the font, which DMA reads from the flash
+;   page 8  (no slot)  the boot splash's image, which DMA reads from the flash into the video card (splash.s)
 ;
 ; Slot 0 keeps page 1 (the monitor) once the monitor runs; slot 1 shows whichever driver page is called, switched by
-; the far call (FAR below), and given back after; slot 2 isn't used by R1's code. Code in a slot never switches its
+; the far call (FAR below), and given back after; slot 2 shows page 3 but for the flash update (flash.s), which
+; writes the flash through it. Code in a slot never switches its
 ; own slot: a call to another page goes through the far call in page 0, which refuses one that would.
 ;
 ; Conventions, everywhere in the BIOS: native mode; A, X and Y 8 bits (M and X set) unless a routine says it widens
@@ -23,10 +25,11 @@
 
         .include "backplane.inc"
 
-; The BIOS's version: the banner says it, and BIOS_VERSION gives it. The first kit is oo2/0.1 (the owner, 2026-12-03).
+; The BIOS's version: the banner says it, and BIOS_VERSION gives it. The first kit was oo2/0.1 (the owner,
+; 2026-12-03); R2a's, with the splash and the flash update, is oo2/0.2.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 1
-.define BIOS_TITLE "OO-2 BIOS 0.1"
+BIOS_MINOR      = 2
+.define BIOS_TITLE "OO-2 BIOS 0.2"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
@@ -38,7 +41,8 @@ LINE            = $00FB00              ; $00FB00-$00FB7F: the monitor's input li
 LINE_SIZE       = $80
 KEYRING         = $00FB80              ; $00FB80-$00FBBF: the keys, put there by the interrupts
 KEYRING_SIZE    = $40                  ;   a power of two
-SECBUF          = $00FC00              ; $00FC00-$00FDFF: a sector's buffer (the B command's)
+SECBUF          = $00FC00              ; $00FC00-$00FDFF: a sector's buffer (the B command's); the flash update's
+                                       ;   writer runs here while it writes (flash.s)
 SECTOR_SIZE     = 512
 STACK_TOP       = $00FF7F              ; $00FE00-$00FF7F: the stack, from its top down
 IVTABLE         = $00FF80              ; $00FF80-$00FFBF: the IRQ vector table, IVBASE's reset value
@@ -50,6 +54,10 @@ PAGE_CARDS      = 2                    ; the video console and the card table, i
 PAGE_SD         = 3                    ; the SD card, in slot 1; the font
 FONT_PAGE       = 3                    ; the font's flash page: DMA reads it by DMA_SP_FLASH, no slot
 FONT_SIZE       = 4096                 ; 256 characters of 16 rows
+SPLASH_PAGE     = 8                    ; the boot splash's image (hw/design.md's page layout): DMA reads it, no slot
+SPLASH_FLASH    = SPLASH_PAGE << 16    ;   its flash offset, as DMA_SP_FLASH addresses it
+SPLASH_SIZE     = $8000                ;   the handle it goes into, and what DMA moves: 32 KB (the image and the
+                                       ;   page's erased bytes after it)
 
 ; A far call: JSL far_call, then the target's 24-bit address and its flash page (core.s). The target runs with that
 ; page in its slot, returns by RTL, and the slot gets its page back. Pages 1-3 are each linked into one slot, so the
@@ -112,5 +120,5 @@ FONT_SIZE       = 4096                 ; 256 characters of 16 rows
 
 ; --- what the files share: core.s's direct page variables and page 0's routines (JSL: the fixed page is always
 ; there). Each file's other variables are in its own .zeropage, which the link puts in the one direct page.
-.globalzp ptr, tmp, scr_on, scr_cells, scr_row, scr_col, scr_top, vblk
+.globalzp ptr, tmp, scr_on, scr_cells, scr_row, scr_col, scr_top, vblk, spl_on
 .global far_call, puts, putc, puthex, crlf, space, getc, keyhit, ms_start, ms_late, monitor_entry, scr_clear

@@ -3,19 +3,23 @@
 ; video_init finds the video card by its ID byte and DP_MAGIC (hw/design.md, "Identification and discovery"), waits
 ; for its firmware (READY, up to 1 s), and sets up the console's screen through the device protocol: a palette of 16
 ; colours, the font (DMA channel 1 from its flash page into the card), and text layer 0's cells, which the BIOS holds
-; through the aperture and writes as it prints. card_table walks the 16 modules and names what answers.
+; through the aperture and writes as it prints. Then it starts the boot splash (hw/design.md, "Boot splash"): its
+; image from flash page 8 into a handle by DMA, SPLASHSRC, SPLASH; the boot carries on behind it, and the monitor
+; frees the handle once the card says the splash is over (splash_poll). card_table walks the 16 modules and names
+; what answers.
 ;
 ; Commands go into the card's ring one at a time, each one's REPLY waited for (dp_call). Every wait gives up after
 ; 1 s (core.s's ms_late), and a card that doesn't answer leaves the BIOS on COM1 alone.
 
         .include "bios.inc"
 
-        .export video_init, card_table
+        .export video_init, card_table, splash_poll
 
 ; The BIOS's handles on the video card, its own choice (the protocol's: the host names them).
 H_PAL           = 1                    ; the palette: 256 entries of 2 bytes, held through the aperture
 H_FONT          = 2                    ; the font: 4,096 bytes, written by DMA
 H_TEXT          = 3                    ; the text layer's cells: 80 x 30 of a character and its attribute
+H_SPLASH        = 4                    ; the boot splash's image, 32 KB, written by DMA; freed when the splash ends
 TEXT_SIZE       = 80 * 30 * 2
 PAL_SIZE        = 256 * 2
 FONT_FLASH      = (FONT_PAGE << 16) | .loword(font) ; the font's flash offset, as DMA_SP_FLASH addresses it
@@ -31,6 +35,8 @@ dp_head:        .res    2              ; DP_CMDHEAD as the BIOS last wrote it
 dp_tail:        .res    2              ; DP_EVTTAIL as the BIOS last wrote it
 dp_rec:         .res    2              ; a record's length
 dp_ev:          .res    EV_SIZE        ; the last event: its header, then its payload's first bytes
+fd_src:         .res    3              ; flash_dma's source: a flash offset (DMA_SP_FLASH)
+fd_len:         .res    2              ;   and its bytes
 c_id:           .res    2              ; a card's ID byte, or a length (not the core's tmp: putc changes that)
 module:         .res    1              ; the module being looked at
 
@@ -116,7 +122,17 @@ video_init:
         JCS     @bad
         CALL    c_fontw
         JCS     @bad
-        jsr     font_dma
+        lda     #<FONT_FLASH
+        sta     fd_src
+        lda     #>FONT_FLASH
+        sta     fd_src + 1
+        lda     #^FONT_FLASH
+        sta     fd_src + 2
+        lda     #<FONT_SIZE
+        sta     fd_len
+        lda     #>FONT_SIZE
+        sta     fd_len + 1
+        jsr     flash_dma
         JCS     @bad
         ; The text layer's cells, held through the aperture: core.s's screen writes them.
         CALL    c_text
@@ -142,6 +158,7 @@ video_init:
         bne     @reg
         lda     #$80
         sta     scr_on
+        jsr     splash_start
         rtl
 @bad:   PUTS    s_vbad
         lda     dp_ev + DP_ER_STATUS
@@ -149,20 +166,77 @@ video_init:
         jsl     crlf
         rtl
 
-; The font into the open transfer (MEM_WRITE's): DMA channel 1 from its flash page to the card's DP_DATA, by words,
-; on demand; the terminal count waited for, then XFERDONE. Carry clear: done.
-font_dma:
-        lda     #<FONT_FLASH
+; The boot splash (hw/design.md, "Boot splash", the ROM's four steps; READY is video_init's): a handle of 32 KB,
+; MEM_WRITE of it fed by DMA channel 1 straight from flash page 8, then SPLASHSRC and SPLASH's bit 0. The card starts
+; it at the next vertical blank and covers the screen with it for its 300 frames, then shows its layers again and
+; SPLASH reads 0; the boot and the monitor carry on behind it meanwhile. spl_on's bit 7 says the handle is to be
+; freed (splash_poll). No sound: the sound card's model isn't there yet. A step that fails says so, and the boot goes
+; on without the splash.
+splash_start:
+        CALL    c_spl
+        bcs     @bad
+        CALL    c_splw
+        bcs     @bad
+        lda     #<SPLASH_FLASH
+        sta     fd_src
+        lda     #>SPLASH_FLASH
+        sta     fd_src + 1
+        lda     #^SPLASH_FLASH
+        sta     fd_src + 2
+        lda     #<SPLASH_SIZE
+        sta     fd_len
+        lda     #>SPLASH_SIZE
+        sta     fd_len + 1
+        jsr     flash_dma
+        bcs     @bad
+        ldy     #VIDEO_SPLASHSRC - VIDEO
+        lda     #<H_SPLASH
+        sta     [vblk],y
+        iny
+        lda     #>H_SPLASH
+        sta     [vblk],y               ; the high byte takes it
+        ldy     #VIDEO_SPLASH - VIDEO
+        lda     #VIDEO_SPLASH_ON
+        sta     [vblk],y               ; from the next vertical blank, latched with SPLASHSRC
+        lda     #$80
+        sta     spl_on
+        rts
+@bad:   PUTS    s_nosplash
+        rts
+
+; splash_poll (the monitor's, by a far call, while it waits for a key): once the splash is over (SPLASH reads 0, the
+; card back to its layers by itself), its handle freed and spl_on cleared. Nothing if there's no splash to wait for.
+; RTL.
+splash_poll:
+        bit     spl_on
+        bpl     @done
+        ldy     #VIDEO_SPLASH - VIDEO
+        lda     [vblk],y
+        and     #VIDEO_SPLASH_ON
+        bne     @done                  ; still playing
+        stz     spl_on
+        ldx     #2                     ; the video card's block again (card_table's probe moved dp_blk on)
+:       lda     vblk,x
+        sta     dp_blk,x
+        dex
+        bpl     :-
+        CALL    c_splfree              ; (a failure leaves 32 KB of card memory held: nothing else to do)
+@done:  rtl
+
+; fd_len bytes from the flash at fd_src into the open transfer (MEM_WRITE's): DMA channel 1 from the flash to the
+; card's DP_DATA, by words, on demand; the terminal count waited for, then XFERDONE. Carry clear: done.
+flash_dma:
+        lda     fd_src
         sta     f:DMA_ADDR + DMA_B1
-        lda     #>FONT_FLASH
+        lda     fd_src + 1
         sta     f:DMA_ADDR + DMA_B1 + 1
-        lda     #^FONT_FLASH
+        lda     fd_src + 2
         sta     f:DMA_ADDR + DMA_B1 + 2
         lda     #DMA_SP_FLASH
         sta     f:DMA_ASPACE + DMA_B1
-        lda     #<FONT_SIZE
+        lda     fd_len
         sta     f:DMA_COUNT + DMA_B1
-        lda     #>FONT_SIZE
+        lda     fd_len + 1
         sta     f:DMA_COUNT + DMA_B1 + 1
         lda     module
         ora     #DMA_WIDE
@@ -471,6 +545,7 @@ is_dp:  ldy     #DP_MAGIC
 s_novideo:  .byte   "video: no card; the console is COM1's alone", $0D, $0A, 0
 s_notready: .byte   "video: the card's firmware isn't up", $0D, $0A, 0
 s_vbad:     .byte   "video: a command failed, status ", 0
+s_nosplash: .byte   "video: the splash didn't start", $0D, $0A, 0
 s_head:     .byte   "module  ID  card", $0D, $0A, 0
 s_class:    .byte   " (protocol class ", 0
 s_fw:       .byte   ", firmware ", 0
@@ -550,3 +625,12 @@ c_text:     CMD     DP_MEM_ALLOC, 6, 8
             .byte   DP_MA_MAPPABLE, 0
 c_texthost: CMD     DP_MEM_HOST, 7, 2
             .word   H_TEXT
+c_spl:      CMD     DP_MEM_ALLOC, 8, 8
+            .word   H_SPLASH
+            .dword  SPLASH_SIZE
+            .byte   0, 0
+c_splw:     CMD     DP_MEM_WRITE, 9, 10
+            .word   H_SPLASH
+            .dword  0, SPLASH_SIZE
+c_splfree:  CMD     DP_MEM_FREE, 10, 2
+            .word   H_SPLASH

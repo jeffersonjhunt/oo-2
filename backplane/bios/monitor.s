@@ -3,8 +3,9 @@
 ; The OO-1 monitor's way of working, at 24-bit addresses: a line of items, each a hex number or a command. A number
 ; alone examines that address; a number after '.' dumps up to it; numbers after ':' are deposited from the address
 ; before it. R runs at the address examined by JML; C calls it by JSL, and the monitor comes back when it returns
-; by RTL. B reads the SD card's boot sector and shows it. ? lists the commands. Keys come from COM1 and the USB
-; keyboard alike (core.s's getc); letters may be either case.
+; by RTL. B reads the SD card's boot sector and shows it. W writes RAM into the flash (flash.s). ? lists the
+; commands. Keys come from COM1 and the USB keyboard alike (core.s's getc); letters may be either case. While the
+; boot splash plays, the monitor works behind it, and frees its handle once it ends (cards.s's splash_poll).
 ;
 ;   FF0000          examine one byte
 ;   1000.10FF       dump 1000-10FF (a key stops a dump)
@@ -14,6 +15,7 @@
 ;   2000 R          run at 2000 by JML
 ;   2000 C          call 2000 by JSL
 ;   B               the SD card's boot sector, into SECBUF, dumped
+;   W 10000 8000 90000  write 8000 bytes of RAM from 10000 into the flash at 90000 (page 9), asked first
 ;
 ; A program run by R or C starts in native mode with A, X and Y 8 bits, the direct page at 0 and the data bank its
 ; own; it may use the BIOS's jump table (core.s). One called by C comes back by RTL with its stack as it found it.
@@ -21,7 +23,8 @@
         .include "bios.inc"
 
         .export monitor
-        .import sd_boot
+        .import sd_boot, splash_poll, flash_update
+        .importzp fl_src, fl_len, fl_dst
 
 MODE_XAM        = 0                    ; a number examines
 MODE_DUMP       = 1                    ; a number ends a dump
@@ -55,7 +58,7 @@ getline:
         lda     #'*'
         jsl     putc
         ldx     #0
-@key:   jsl     getc
+@key:   jsr     key
         cmp     #$0D
         beq     @done
         cmp     #$08
@@ -98,6 +101,21 @@ getline:
         jsl     crlf
         rts
 
+; key: getc's key; but while the boot splash plays (spl_on), the keys polled instead, and between them the splash
+; asked whether it is over (its handle freed then). No cursor meanwhile: the splash covers the screen. X and Y kept.
+key:    bit     spl_on
+        bpl     @getc
+        jsl     keyhit
+        bcs     @got
+        phx
+        phy
+        FAR     splash_poll, PAGE_CARDS
+        ply
+        plx
+        bra     key
+@getc:  jsl     getc
+@got:   rts
+
 ; items: the line's items, left to right.
 items:  stz     m_pos
         lda     #MODE_XAM
@@ -126,6 +144,9 @@ items:  stz     m_pos
         inc     m_pos
         jsr     boot
         bra     @next
+:       cmp     #'W'
+        bne     :+
+        jmp     write
 :       cmp     #'?'
         bne     :+
         inc     m_pos
@@ -152,7 +173,7 @@ items:  stz     m_pos
 @store: lda     m_val
         sta     [m_store]
         jsr     store_next
-        bra     @next
+        jmp     @next
 @dump:  ldx     #2
 :       lda     m_val,x
         sta     m_end,x
@@ -345,6 +366,32 @@ call:   phk
         jsl     crlf
         rts
 
+; W S L F: the flash update (flash.s's flash_update) of L bytes of RAM from S into the flash at offset F. The rest of
+; the line is its: three numbers, else "?" and nothing done.
+write:  inc     m_pos
+        ldx     #0
+@arg:   phx
+        jsr     peek
+        jsr     number
+        plx
+        bcs     @bad
+        lda     m_val
+        sta     fl_src,x
+        lda     m_val + 1
+        sta     fl_src + 1,x
+        lda     m_val + 2
+        sta     fl_src + 2,x
+        inx
+        inx
+        inx
+        cpx     #9
+        bne     @arg
+        jsl     flash_update
+        rts
+@bad:   PUTS    s_what
+        rts
+        .assert fl_len = fl_src + 3 .and fl_dst = fl_len + 3, error, "W's three numbers are one after another"
+
 ; B: the SD card's boot sector (page 3's sd_boot, through the far call: slot 1 shows page 3 for it, then page 2
 ; again), then dumped from SECBUF.
 boot:   FAR     sd_boot, PAGE_SD
@@ -383,4 +430,5 @@ s_help:     .byte   "hex addresses, 24 bits:", $0D, $0A
             .byte   " A: V V ..  deposit bytes from A; : V on", $0D, $0A
             .byte   " A R        run at A (JML)", $0D, $0A
             .byte   " A C        call A (JSL); its RTL comes back", $0D, $0A
-            .byte   " B          read the SD card's boot sector", $0D, $0A, 0
+            .byte   " B          read the SD card's boot sector", $0D, $0A
+            .byte   " W S L F    write L bytes of RAM from S into the flash at F", $0D, $0A, 0
