@@ -126,75 +126,15 @@ check and the card's decode are [design.md's](design.md#the-ram-card). 5 V SRAM 
 
 ## The video card: the aperture cache and /WAIT ##
 
-**Decided for the OO-1 (the owner, 2026-11-27): needed for 8.18 MHz, since the interleave doesn't fit; carried to
-the OO-2,** whose kickoff keeps it (its 13b: "writes buffered, reads with wait states"). The figures below are the
-OO-1's; at 10.23 MHz the interleave fits still less, and a cache hit is still answered with no wait states. Batch 4
-(the video card) rewrites this with the card's 512 KB flat aperture, which has no slots. **Batch 2 (decided 2026-12-02):** at
-10.23 MHz a miss can't pull /WAIT in time on a zero-wait cycle, so every aperture read takes one built-in wait state,
-a hit answered within it ([design.md](design.md#wait-states-and-the-read-budget)); writes take none. It replaces
-[the interleave](video-card-hw.md#the-interleave-zero-wait-aperture-reads).
-
-**Why the interleave doesn't hold.** video-card-hw.md issues ACTIVE about 30 ns into the cycle, when the address
-is valid at the CPU. It still has to cross to the card and be captured there:
-
-| Step | ns from PHI2's fall |
-|---|---|
-| Address valid at the CPU | 30 |
-| The north bridge's window bits (A16–A23 choose the aperture) | 40 |
-| The CPU card's driver, the backplane, the card's 74LVC245 | about 51 |
-| Captured on the card's 100.7 MHz clock (1–2 ticks) | about 60–70 |
-| ACTIVE, 2 clocks, READ, CAS latency 2 | about 110 |
-| Captured, out through the FPGA and the 74LVC16T245 | about 124 |
-| The backplane, the CPU card's transceiver: **at the CPU** | **about 131** |
-| Needed by: 7.16 MHz / 8.18 MHz | 129.7 / 112.2 |
-
-At 7.16 MHz it is within about ±10 ns depending on where the card's clock edges fall: a bench question, not a
-guarantee. At 8.18 MHz it is about 20 ns short. And at 8.18 MHz a cycle is about 12.3 card clocks: with about 6
-kept for the CPU, an 8-word scanout burst no longer fits in the rest.
-
-**The proposal:**
-
-- **A read cache in block RAM:** 32 lines of 16 bytes (512 bytes; one 8-word SDRAM burst a line), tagged by card
-  address. A hit is answered in about one card clock: data on the bus at about 75 ns, zero wait states at 8.18
-  MHz and at 10.23. CPU reads of card memory are mostly in order (blits, save-under, scrolling), so a line hits
-  about 15 times in 16; scattered single-pixel reads miss.
-- **A miss pulls /WAIT** (the 74LVC07A already on the card). The card knows by about 65 ns; the north bridge
-  needs RDY by about 112 ns. The arbiter gives a pending miss the next slot after the burst or refresh under way;
-  the worst case is about two wait states. The line is then in the cache and the card lets /WAIT go.
-- **Tags are card addresses,** not CPU addresses, so changing an aperture slot's mapping needs no flush.
-- **Coherence.** Everything that writes card memory goes through the card: the aperture, the port, the Apple
-  mirror, and later the draw commands and a copy engine. Each write updates a cached line that holds its address
-  (write-update), so a hit is never stale. A miss's fetch waits for the posted writes to that line to drain, or
-  merges them, so a write followed by a read of the same byte returns the write.
-- **Posted writes stay,** in a FIFO (16–32 entries) that **combines** writes in order into bursts, so a port DMA
-  of words costs one burst every 8 words, not a row open each. A full FIFO pulls /WAIT (rare: a CPU writes at most
-  once every 4 cycles; a word DMA through the port, once a cycle).
-- **The port's read-ahead stays** as it is: DMA reads come from block RAM.
-- **No CPU window.** Scanout, refresh, the cache's fills and the FIFO share the SDRAM through the arbiter, not
-  in step with PHI2. The card samples PHI2 only to find a bus cycle's edges. **The card no longer depends on the
-  CPU's speed:** 7.16, 8.18 or 10.23 MHz, a 6502 or a 65816.
-- **Apple II mode:** unchanged. The aperture is inert there; the snoop's writes are posted as now.
-
-**The bandwidth budget, again.** Without the window the SDRAM gives about 170 MB/s (video-card-hw.md's own
-figure), about 5.4 KB a line period (31.78 µs): **about 335 fetches of 16 bytes a line**, against 227 today.
-Refresh takes about 3 of them, and the CPU's and DMA's traffic, combined into bursts, a few tens at most.
-
-| From video-card-hw.md's table | Fetches a line | Today (227) | With the cache (about 300 left) |
-|---|---|---|---|
-| Two type 7 layers | 160 | fits | fits |
-| Type 7, a tile layer and typical sprites | 159 | fits | fits |
-| The worst-case sprites beside type 7 and a tile layer | 255 | **doesn't fit** | fits |
-
-The headroom section's "without the interleave" column (8-bit to 1280×1024, 16-bit to 1080p-class) becomes the
-normal case.
-
-**Costs:** about 512 bytes of block RAM and a few hundred LUTs for the cache and the combining FIFO; a wait state
-or two on a CPU read that misses.
-
-**The emulator:** today the aperture has no wait states. Modelling the cache's misses (a miss costs the CPU two
-cycles) would move tests with cycle budgets that read the aperture at random. **Decided ([open question
-3](#open-questions)): the emulator doesn't model the misses until the video card's RTL exists**, and keeps the
-aperture at no wait states till then; the RTL gives the real miss pattern to model.
+**Moved by batch 4 (2026-12-02)** into [video-card-hw.md, "the aperture: the read cache and the write
+FIFO"](video-card-hw.md#the-aperture-the-read-cache-and-the-write-fifo), where the card's hardware is. What it
+records stands: **decided for the OO-1 (the owner, 2026-11-27)** and carried to the OO-2 (the kickoff's 13b: "writes
+buffered, reads with wait states"): a read cache in block RAM, /WAIT on a miss, write-update coherence, a combining
+write FIFO and no CPU window, so the card doesn't depend on the CPU's clock and the SDRAM gives about 335 fetches a
+line. **Batch 2 (decided 2026-12-02):** at 10.23 MHz every aperture read takes one built-in wait state, a hit answered
+within it ([design.md](design.md#wait-states-and-the-read-budget)); writes take none. The OO-1's interleave, and the
+8.18 MHz timing table that showed it couldn't fit, are the OO-1's record. **The emulator** keeps the aperture's one
+wait state and no misses until the card's RTL gives their pattern ([question 3](#open-questions)).
 
 <a id="the-backplane-at-818-mhz"></a>
 

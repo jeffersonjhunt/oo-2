@@ -1,4 +1,4 @@
-# OO-1 Video Card — hardware design files
+# Video Card — hardware design files
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02,** with this whole folder, as the OO-2's starting point. It describes
 > the OO-1's video card until the OO-2's spec rewrites it; where it differs from [the kickoff](../kickoff.md), the kickoff stands.
@@ -6,7 +6,9 @@
 Nov 20, 2026 · @Jefferson
 
 The video card's schematics, pin maps and FPGA constraints. The design itself, and the reasons for it, are in
-[../video-card-hw.md](../video-card-hw.md); the register map is [../video-rev2.md](../video-rev2.md).
+[../video-card-hw.md](../video-card-hw.md); what the card does, its registers and commands, is
+[design.md's Video](../design.md#video) (batch 4 of the OO-2's spec). The files here are still the OO-1's carrier:
+video-card-hw.md's prototype section says what the OO-2 changes in them (/TOPRAM in, the D1 poll gate out).
 
 **Status: bootstrap (2026-11-20).** The prototype carrier's schematic is complete as a netlist (every part placed,
 every pin labelled, checked below) but not yet arranged or wired by hand. The direct board is a skeleton.
@@ -24,7 +26,7 @@ every pin labelled, checked below) but not yet arranged or wired by hand. The di
 | `tools/gen_kicad.py` | The generator for all of the above (with `kisch.py` and `sexp.py`) |
 
 **Why a subdirectory and not its own repository:** the RTL will be checked against the emulator's `VideoCard` and
-its golden frames, and the card's design record lives in `hw/` beside design.md and video-rev2.md. Keeping the
+its golden frames, and the card's design record lives in `hw/` beside design.md and video-card-hw.md. Keeping the
 boards here keeps the hardware, the emulator and the docs in one history, as `hw/expansion/` does for OO-AP. If the
 card is ever published on its own, `git subtree split --prefix=hw/video` makes a repository of it with its history.
 

@@ -1,6 +1,7 @@
 # Plan: the OO-2's design spec
 
-**Status: answered (2026-12-02); batches 1 and 2 merged; batch 3 decided (spec/batch3, the owner's dispositions below).**
+**Status: answered (2026-12-02); batches 1 and 2 merged; batch 3 decided (spec/batch3, the owner's
+dispositions below); batch 4 decided (spec/batch4, the owner's dispositions below).**
 The kickoff ([hw/kickoff.md](../kickoff.md)) decided what the OO-2 is; the documents it starts from are ported
 ([PORTS.md](../../PORTS.md)). This plan says how the spec is written from them: where it lives, in what order, and
 how each part is reviewed. The questions are at the end, each with a recommendation; the owner's answers are recorded
@@ -186,3 +187,37 @@ which is replaced.
 20. The `DP_` names, offsets and values, and `IO_BLOCK`.
 21. DMA channels: video 1, sound 2, the OO-AP 4 under OODOS, Ethernet's with its card.
 22. The emulator implements the protocol once, as a base for the card models (batch 6).
+
+## Batch 4's dispositions (2026-12-02)
+
+**The owner, 2026-12-02,** on batch 4's twenty-four open points (spec/batch4): every one as recommended.
+
+1. The cards' IDs: video `$93`, sound `$A3`.
+2. DP_DEVICE `$0093` and `$00A3`.
+3. APBASE read-only and the card's: the aperture one 512 KB run of card memory; `$FFFF` on a card mapping by pages.
+4. The pitch rule (width × bits, rounded to 16 bits); bitmap 640's rows 640 bytes; scrolls wrap at the surface.
+5. Surface formats I1, I4, I8 and RGB444; `$80-$8F` for the SNES mode.
+6. PAL, SPRTAB, SPRIMG, MAP, TILE and SPLASHSRC take handles; only a bitmap layer's MAP needs a surface of its
+   format; SURFBAD.
+7. Freeing a displayed handle: the name free at once, its memory kept until no latched register reads it.
+8. Video's commands and numbers (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS), BLIT's and DRAWTEXT's
+   flags, the features DRAW, APPLE and SNES.
+9. No video class events in version 1.
+10. The splash's image from system flash page 8 by DMA; batch 2's pages 9-11 free.
+11. The IIe's character set by APPLE_CHARS, kept in the card's memory until FWRESTART.
+12. A SNES mode would put `$2100-$213F` at the video block's `+$000-$03F` (reserved only).
+13. No zero-wait aperture read promised; the one wait state stays.
+14. video-card-hw.md's parts an example build, not the spec; the LFE5U-45F planned for the OO-2's card.
+15. FWRESTART restarts the FPGA's soft core only; a new bitstream loads at power-on.
+16. Sound's handles: a load needs a free handle; effects stay numbered; a stream's ring size explicit; the sample
+    effect and the sample instrument carry a handle.
+17. E_KIND `$41`; MEM_WRITE, MEM_FILL and MEM_COPY into a typed object refused.
+18. READ clear on sound: MEM_READ refused.
+19. INFO `$A0`, BOOTSOUND `$62`, revision 3's device commands onto the protocol's; features byte 3 TONE, SIDMODEL,
+    FWUPDATE, MOD and SNES.
+20. MOD by the firmware's mixer, not the ES5503; the four-channel ProTracker family and 15-sample files;
+    MOD_PLAY's LOOP, NTSC and SMOOTH; MOD_POSITION and MOD_ENDED.
+21. The SNES sound core reserved: `$9x`, the ports at `+$000-$003`.
+22. video-rev2.md a stub; video640.md and sprites640.md deleted; video-card-hw.md rewritten.
+23. clock-8mhz.md's video section moved into video-card-hw.md, a pointer left.
+24. Batch 5 merges after batch 4 and resolves the header notes and its own video references.

@@ -26,6 +26,17 @@
 > `+$080-$FFF` of a card's block, with its `DP_` names in backplane.inc. Its choices were its twenty-two open points,
 > all decided as recommended; a **proposed** mark is left only where batch 4, 5 or 6 still owns a detail, and names
 > it.
+>
+> **Batch 4, "the big cards" (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-4s-dispositions-2026-12-02)):** [Video](#video) and [Sound](#sound) are rewritten for
+> the OO-2: the video card on the device protocol (8 MB, surfaces as handles, the 512 KB aperture's contract, its registers
+> naming handles, its draw and rectangle commands, the Apple II modes, a SNES mode reserved, the splash loaded from the
+> system flash) and the sound card, revision 3, on the protocol (typed loads as handles, MOD playback by the firmware's
+> mixer, an SNES sound core reserved). The OO-1's records they replace (video revisions 1 and 2's layouts, the slots and
+> the port, sound revision 3's register map, its device group, its decisions' history and OODOS 0.17's driver) are
+> deleted: oo-1 v1.0.1 keeps them. Its choices were its twenty-four open points, all decided as recommended; a
+> **proposed** mark is left only where a later batch or the ROM work still owns a detail, and names it. The ROM's page
+> table and Boot's step 5 change with it (the splash's samples).
 
 Draft, 2026-10-21. The architecture of the backplane computer as agreed so far. Each section separates what is
 **decided** from what is **proposed** (a starting point, open to change); open questions are collected at the end.
@@ -362,7 +373,9 @@ Why each piece is where it is:
 **Decided (the owner, 2026-12-02).** The OO-1's ROM A held about 272 KB, and the OO-2's native BIOS is larger than
 the OO-1's 16 KB, so 256 KB of fixed ROM wouldn't hold it all. But each of the large pieces is used in one mode
 only: the Apple IIe ROM images and their character sets when Apple IIe mode starts (copied into bank `$0E`), the
-diagnostics in diagnostics mode, and the boot splash's samples at boot. So the ROM is paged, and nothing is cut.
+diagnostics in diagnostics mode, and the boot splash's image at boot. So the ROM is paged, and nothing is cut.
+*(OO-2 (decided 2026-12-02, batch 4's dispositions): the splash's image, not its samples, which stay in the sound card's
+flash as revision 3 decided: [the splash's sound](#the-splashs-sound).)*
 
 - **The flash** on the CPU card is **2 MB** (`FLASH_SIZE`): **32 pages of 64 KB** (`FLASH_PAGE_SIZE`).
 - **The fixed page:** `$FF0000-$FFFFFF` (`ROM_FIXED`) is always flash page 0, the BIOS's core: the vectors the boot
@@ -708,7 +721,8 @@ point; proposed in its detail, for the ROM work,** which may move anything insid
 | 4 | the Apple IIe ROM images 0-3, 16 KB each, written by the flash update from the user's files |
 | 5 | their character sets, 8 KB each, and the font |
 | 6-7 | the diagnostics |
-| 8-11 | the boot splash's samples |
+| 8 | the boot splash's image (32 KB), loaded into the video card by DMA ([the splash](#boot-splash)). *OO-2 (decided 2026-12-02, batch 4's dispositions): was "8-11, the boot splash's samples", which stay in the sound card's own flash* |
+| 9-11 | free, erased (batch 4's dispositions) |
 | 12-31 | free, erased: 1.25 MB for later (a SNES mode's support, the network boot, OODOS in ROM) |
 
 #### Emulation mode: the OO-1's I/O view and the system area's guard ####
@@ -1266,8 +1280,9 @@ does after the steps below is the ROM work's (roadmap C6).
    ROM, so it reads by the ROM's addresses and writes by bank 0's. A DMA copy from a flash page does the same with
    no CPU time ([DMA](#dma)).
 4. **The shadow off:** BOOTCTL written 0. Every vector now comes from RAM.
-5. **The rest,** the ROM work's: the cards found by their ID bytes, the screen, the splash and its sound (their
-   samples by DMA from their flash pages), the monitor, and the boot from the SD card, as the OO-1's ROM did them.
+5. **The rest,** the ROM work's: the cards found by their ID bytes, the screen, the splash (its image by DMA from its
+   flash page into the video card; its sound from the sound card's own flash: decided 2026-12-02, batch 4's
+   dispositions), the monitor, and the boot from the SD card, as the OO-1's ROM did them.
 
 The ROM never needs to run from RAM: the system runs from RAM, and the ROM's code runs in place at one wait state a
 cycle (the fixed page always; the slots as their pages are switched in). With the RAM card out or failed, the ROM
@@ -1402,9 +1417,9 @@ driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b
 aperture that is a contract on surfaces, the sound card keeps no aperture, and both have 8 MB. **OO-2 (decided
 2026-12-02, batch 3's dispositions):** everything else in this section: the layout in a card's block, the records, the
 rings, handles, the firmware's update and fallback, discovery, versioning, and which other cards take it (its open
-points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the video card's
-registers and surfaces' formats and the sound card's objects (batch 4), the OO-AP's port (batch 5), the class feature
-bits (batch 4) and the emulator's base (batch 6).
+points 1-22, all as recommended). **Proposed** marks are left where a later batch owns the detail: the OO-AP's port
+(batch 5) and the emulator's base (batch 6). The video card's registers and surfaces' formats, the sound card's
+objects and the class feature bits were batch 4's, decided 2026-12-02 (batch 4's dispositions).
 
 The protocol takes its shape from the OO-1's sound card revision 3 ([Sound](#sound)), the one device the OO-1
 already drove by commands: a device with features, commands in, events back, data in by DMA, firmware in two flash
@@ -1417,8 +1432,8 @@ card's own beside them.
 
 | Card | The protocol | Why |
 |---|---|---|
-| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes; **proposed, for batch 4:** they name surfaces by handle, latched at vertical blank, not card addresses, and the protocol's transfers (with a rectangle write of the card's own) replace the PADDR/PSTEP port |
-| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records. **Proposed, for batch 4:** its typed loads (tunes, samples, music, streams) become handles in the same memory, its command and event numbers kept in the class's ranges, JAM in its own error codes |
+| Video | **yes** (the kickoff's 13a) | draw commands (fill, blit, text, copy, read-back), surfaces, 8 MB of memory, firmware. Its display registers stay registers, in its first 128 bytes; **decided 2026-12-02 (batch 4's dispositions, [Video](#video)):** they name surfaces by handle, latched at vertical blank, not card addresses, and the protocol's transfers (with a rectangle write of the card's own) replace the PADDR/PSTEP port |
+| Sound | **yes** (13a) | revision 3 was already this shape; its commands and events become the protocol's records. **Decided 2026-12-02 (batch 4's dispositions, [Sound](#sound)):** its typed loads (tunes, samples, music, streams) become handles in the same memory, its command and event numbers kept in the class's ranges, JAM in its own error codes |
 | Ethernet | **yes, when it is designed** (13a, the kickoff's 18) | socket-like commands, received data and connections as events, buffers in card memory |
 | The OO-AP | **yes** (13a, the kickoff's 17) | **proposed, for batch 5:** its job ring becomes the protocol's command ring and its vector memory handles (HOSTIN and HOSTOUT become MEM_WRITE and MEM_READ, its microcode overlays a command of its own, its memory range in the top megabyte dropped); its scalar registers stay registers, in its first 128 bytes, for speed |
 | SD (mass storage) | **no** (batch 3's 1) | an IDE-style card: a sector, a count, a command and a byte stream. One command at a time is what a disk driver wants; the ROM boots from it with a few register writes; a ring would add a step to every sector and buy nothing |
@@ -1698,7 +1713,8 @@ knows what is inside it"), carried to every card.
 
 **OO-2 (decided 2026-12-02, the kickoff's 13b):** the video card's aperture is flat, 512 KB, in the top megabyte
 (`VIDEO_APERTURE`), and a contract on surfaces. **OO-2 (decided 2026-12-02, batch 3's dispositions):** how the protocol
-carries it (its point 9); the surfaces' formats are **proposed, for batch 4**.
+carries it (its point 9); the surfaces' formats are **decided 2026-12-02, batch 4's dispositions** ([the video
+card's](#card-memory-and-surfaces)).
 
 - **A surface is a handle with an aperture address.** The video card makes a surface by a class command that gives
   it a width, a height and a format (batch 4), or by MEM_ALLOC with MAPPABLE; it is a handle like any other, so
@@ -1841,10 +1857,11 @@ Code 10, sound revision 3's JAM, isn't reused: batch 4 moves the 6510's jam into
 | 5-15 | | reserved, 0 |
 
 Bytes 2-7 are the class's, each card's batch numbering them. **Room for later additions** is a bit each, 0 until the
-firmware has it, so a driver tests the bit, not the version. **Proposed, for batch 4** (batch 3's 19): the sound card's
-byte 2 is revision 3's FEATURES byte as it was (two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its
-byte 3 revision 3's FEATURES2 with **MOD playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside
-them; the video card's has **the draw commands**, **the Apple II modes** and **a SNES mode, reserved**.
+firmware has it, so a driver tests the bit, not the version. **Decided 2026-12-02, batch 4's dispositions** (batch 3's
+19; [sound](#features-and-errors), [video](#video)): the sound card's byte 2 is revision 3's FEATURES byte as it was
+(two SIDs, the 6510, the ES5503, raw PCM, MP3, the EQ, the vis page), its byte 3 revision 3's FEATURES2 with **MOD
+playback** (the kickoff's 16) and **a SNES sound core, reserved** (15) beside them; the video card's has **the draw
+commands**, **the Apple II modes** and **a SNES mode, reserved**.
 
 ### Versioning ###
 
@@ -1889,971 +1906,1064 @@ details it (batch 3's 22).
 
 ## Video ##
 
-**Decided**
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 7, 13a, 13b, 13d and 15):** the video card carries over with
+revision 2's register model; it takes [the device protocol](#the-device-protocol) for its draw commands (fill, blit,
+text, copy, read-back), its memory and its firmware; it has **8 MB** of card memory, with no smaller version; it keeps a
+flat **512 KB aperture**, `VIDEO_APERTURE`, which is a contract on surfaces, not on the card's layout; its Apple II
+modes stay, watching main RAM; and a SNES mode is reserved in its mode registers. **OO-2 (decided 2026-12-02, batch 2's
+13 and batch 3's 9, 13 and 21):** an aperture read takes one built-in wait state and a write none; a surface is a handle
+with an aperture address, given to the host by MEM_HOST; the display registers name surfaces by handle, not by card
+address; the protocol's transfers replace revision 2's port; DMA channel 1 is the card's. **OO-2 (decided 2026-12-02,
+batch 4's dispositions):** everything else in this section. Batch 4's open points were those choices, all decided as
+recommended.
 
-- **Output:** a single VGA timing, 640×480 at 60 Hz, for every mode. 60 Hz matches the Apple II's frame rate.
-- **Snooping:** the card refreshes the screen from its own memory, which it fills by snooping the backplane.
-  - Each write to a display region is copied into the card's memory as it happens.
-  - The CPU, and DMA, write the screen as ordinary system RAM, and programs can read it back.
-  - No CPU cycles are taken, so Apple II timing is undisturbed.
-  - The PC never refreshed video by DMA either; a 640×480 refresh would need more than twice what the bus can
-    carry.
-  - **Proposed (2026-11-10): revision 2 reverses this for native mode.** The card draws from 2 MB of its own
-    memory, which the CPU reaches through an aperture and a data port, and it snoops nothing in native mode; banks
-    8–B go back to the system. Apple II mode keeps snooping as above.
-    [Video card revision 2](#video-card-revision-2) has it, and [video-rev2.md](video-rev2.md) the reasons.
-- **Native use is mostly an OS and games,** so the card has tiles and sprites.
-- **Bitmaps are 256 or 512 pixels wide,** so each row is one 6502 page: y is the address's high byte and x the low
-  byte.
+**What carries, and what changes.** Kept from the OO-1's card: the one VGA timing; two layers of eight types, 64
+sprites, a 256-entry palette and a border, with every rule the OO-1 decided for drawing them; the latching at vertical
+blank; the interrupts at vertical blank, at a chosen line and on a collision; bitmap 640, direct 640 and the
+full-resolution sprites (the OO-1's video640.md and sprites640.md, now part of the card's definition); the Apple II
+modes; the boot splash. Changed: the registers name surfaces by handle where they named card addresses; the aperture
+is 512 KB and flat, its four slots gone; the port (PADDR, PDATA, PSTEP, PCTL) gives way to the protocol's transfers
+and a rectangle transfer of the card's own; the card draws for itself, by commands; MEMSIZE moves to the protocol's
+DP_MEMSIZE; the splash's image comes from the system flash. Revision 1 (the snooped banks 8-B) and revision 2's 2 MB,
+slots, port and frozen memory layout are the OO-1's, and oo-1 v1.0.1 keeps them.
 
-**Proposed: layers.** The card draws two background layers plus sprites. Each layer is one of these types:
+<a id="video-card-revision-2"></a>
 
-| Type | Format | Memory |
+### The card at a glance ###
+
+| | |
+|---|---|
+| Module | `0x9`; its block at `IO_BASE` + `$9000`, `$F89000` (`VIDEO`) |
+| ID byte (`+$07F`) | **`$93`**: module 9, revision 3, the OO-2's register model (revision 2's in kind, [below](#video-registers)) |
+| The protocol | DP_CLASS 1, video; DP_VENDOR `$4F4F`; **DP_DEVICE `$0093`** (`VIDEO_DEVICE`); DP_HWREV 1; DP_MEMSIZE 128, 8 MB; DP_QUEUES `$01` |
+| Card memory | 8 MB, named by handles; surfaces are handles with a shape ([below](#card-memory-and-surfaces)) |
+| The aperture | `$F00000-$F7FFFF`, 512 KB, flat: the surfaces the host holds ([below](#the-aperture)) |
+| DMA | channel 1, CARD `$09` from reset; DP_DATA takes words (WIDE) |
+| Interrupts | vectored, its entry at IVBASE + 4 × 9; the card's own vertical blank, line and collision show as DP_ISR's OWN |
+| Output | VGA timing, 640×480 at 60 Hz, for every mode, as on the OO-1 |
+| Firmware | two images in the card's flash, [the protocol's](#firmware) |
+
+The output is the OO-1's decision, kept: a single timing, 640×480 at 60 Hz, which matches the Apple II's frame rate,
+and native use mostly an OS and games, so the card has tiles and sprites. The card's hardware (the part, card memory,
+the outputs) is [video-card-hw.md](video-card-hw.md).
+
+### Card memory and surfaces ###
+
+**Card memory** is 8 MB (DP_MEMSIZE 128; the kickoff's 13d). Part of it is the card's own: the Apple II modes' copy
+of banks `$00` and `$01` and their character set ([below](#apple-ii-modes)), and whatever the card keeps for scan-out
+and its draw engine. MEM_INFO says what is free. Everything else is named by handles, the protocol's rule: OODOS, the
+ROM and the monitor ask for what they need, the console's palette, font and text included, and nothing is at a fixed
+card address. The OO-1's frozen layout (OODOS's region at `$000000`, Apple II mode's at `$1C0000`) goes with it.
+
+**A surface** is a handle with a shape: a width, a height and a pixel format. SURF_ALLOC makes one; MEM_ALLOC makes a
+plain handle, bytes with no shape. Both are handles like any other, so MEM_WRITE, MEM_READ, MEM_COPY, MEM_FILL,
+CHECKSUM, MEM_HOST and the card's own commands take them, and the display registers name them.
+
+**The surface formats:**
+
+| Code | Name | A pixel | Where in a row |
+|---|---|---|---|
+| 0 | | none: a plain handle (MEM_ALLOC's), bytes with no shape. SURF_ALLOC refuses 0 (`E_PARAM`) | |
+| 1 | I1 | 1 bit: a choice of two palette entries, as mono's | 8 to a byte, the leftmost pixel in bit 7 |
+| 2 | I4 | 4 bits: a palette index, or with an offset 16 colours of it | 2 to a byte, the left pixel in the high 4 bits, as VERA's |
+| 3 | I8 | a byte: a palette index | a byte each |
+| 4 | RGB444 | a word, `$0RGB`, low byte first: byte 0 `GGGGBBBB`, byte 1 `0000RRRR`, the palette entry's layout. Bit 15 set (`$8000`) is transparent; bits 14-12 are ignored when read and written 0 | 2 bytes each, little-endian |
+| `$80-$8F` | | reserved for [the SNES mode](#the-snes-mode-reserved): its planar tiles of 2, 4 and 8 bits and its 15-bit colour | |
+| others | | reserved: `E_PARAM` | |
+
+- **The pitch,** the bytes from one row to the next, is fixed by the width and the format, so a host knows it without
+  asking: **the width × the format's bits, rounded up to a multiple of 16 bits**, in bytes. A pixel (x, y) is at
+  y × pitch, plus its place in the row. A surface's bytes are its rows, top first, with nothing between them: its
+  size is pitch × height. So an I8 surface 256 wide has the OO-1's 256-byte rows, an I1 640 wide its 80, an RGB444 640
+  wide its 1,280, and text's 80 cells of 2 bytes (kept as bytes, below) its 160.
+- **Sizes:** a width and a height of 1-4,096 each. The display shows surfaces up to 1,024 each way (its scroll
+  registers are 10 bits); larger ones are for drawing.
+- **Transparency** is the OO-1's: a layer's or sprite's pixel whose value is 0 before PALOFS is added; on RGB444,
+  bit 15.
+
+**What the display reads.** A register that names a handle reads it as bytes from its start, except a bitmap or mono
+layer's MAP, which is read row by row at its pitch and so must be a surface of the layer type's format:
+
+| Register | Reads | Its handle |
 |---|---|---|
-| Text | 80×30 or 40×30 cells, 8×16 font, one character byte and one attribute byte each (16 foreground and 16 background colours); the 4 KB font is in RAM and can be redefined | 4.8 KB at 80×30 |
-| Tile | 8×8 or 16×16 tiles at 4 or 8 bits per pixel; map up to 64×64 entries of 2 bytes (10-bit tile number, 4-bit palette, H and V flip); fine scroll with wrap-around | map up to 8 KB, plus tiles |
-| Bitmap 256 | 256×240, 8 bits per pixel, shown doubled at 512×480 | 60 KB, one bank |
-| Bitmap 512 | 512×480, 4 bits per pixel | 120 KB, two banks |
-| Mono | 640×480, 1 bit per pixel | 37.5 KB |
+| PAL | 256 entries of 2 bytes, `$0RGB` (512 bytes) | any handle of at least 512 bytes (an RGB444 surface 256 × 1 is one) |
+| SPRTAB | 64 entries of 8 bytes (512) | any handle of at least 512 bytes |
+| SPRIMG | each sprite's image, at its entry's offset × 256 | any handle |
+| A text layer's MAP | 30 rows of 80 (or 40) cells of 2 bytes: 4,800 (2,400) bytes | any handle |
+| A text layer's TILE | the font: 256 characters of 16 bytes (4,096) | any handle |
+| A tile layer's MAP | the map, 32 or 64 entries each way of 2 bytes | any handle |
+| A tile layer's TILE | tile *n* at *n* × its size (32, 64, 128 or 256 bytes) | any handle |
+| A bitmap or mono layer's MAP | the image, at its pitch | a surface of the type's format, at least the size shown ([the layers](#the-layers-the-sprites-and-the-palette)) |
 
-**Sprites:**
+A handle that doesn't exist, is too small for what its register reads, or isn't a surface of the right format where
+one is needed, shows nothing (as if the layer, the sprites or the palette were transparent), and STATUS's SURFBAD is
+set at the vertical blank that latched it.
 
-- 64 of them, each 8, 16, 32 or 64 pixels on a side, at 4 or 8 bits per pixel.
-- An 8-byte attribute entry each, 512 bytes in all: position, image, palette, flips, and priority against the two
-  layers.
-- About 32 per scan line.
-- A collision flag and interrupt.
+**Freeing what is shown.** MEM_FREE of a handle that a latched register names is done at once for commands (the name
+is free again), but the card keeps its memory until the vertical blank after which no latched register reads it, so a
+frame never shows memory that was reused under it. Until a register names another handle, its layer shows nothing
+(SURFBAD). The card may also move what a handle holds between frames: a register names a handle, and the card looks
+the handle up at each latch.
 
-**Common to every mode:**
+### The aperture ###
 
-- a 256-entry palette of 12-bit RGB (decided);
-- a display base register (one write to flip between buffers);
-- fine scroll on each layer;
-- a border colour;
-- interrupts at vertical blank and at a chosen scan line.
+**OO-2 (decided 2026-12-02, the kickoff's 13b and batch 3's 9):** 512 KB at `VIDEO_APERTURE` (`$F00000-$F7FFFF`,
+`VIDEO_APERTURE_SIZE`), flat, and a contract on surfaces: a program asks for a surface, MEM_HOST gives the host its
+address in the aperture and the bytes it shows, the host writes only inside surfaces it holds, and naming the handle in
+a command hands it back ([surfaces and the aperture](#surfaces-and-the-aperture)). **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** what the card does behind it.
 
-**Where the data lives.** All video data (maps, tiles, sprite tables, bitmaps) is in banks 8–B, 256 KB, which the
-card mirrors. A game keeps its sprite table anywhere in RAM and copies it into the video banks with one 512-byte
-DMA during vertical blank, about 72 µs, as the NES does. Storage can load tiles and pictures straight into the video
-banks. **Proposed, revision 2:** all of it is in card memory instead, 2 MB, and the sprite table goes to the card
-through the data port by DMA on channel 1.
+- **One run of card memory.** The aperture shows 512 KB of card memory in one run, from the card's base register,
+  APBASE: aperture offset *o* is card memory APBASE × 64 KB + *o*. The card places every surface it gives an
+  aperture address inside that run (a MAPPABLE surface is allocated there, or moved there by MEM_HOST if the card had
+  moved it out), so a simple card needs one adder, no page table. **The host never writes APBASE:** a program keeps
+  only the addresses MEM_HOST gave it, and the card may move the run, while the host holds no surface, as it lays
+  card memory out. APBASE reads where the run is, for the monitor and the debugger. A later card that maps the
+  aperture by pages reads `$FFFF` there; nothing a program does changes. *(This is how the kickoff's "one base
+  register" sits under its own surface contract: the register is the card's, not the host's.)*
+- **What fits.** 512 KB holds a 640×480 screen at 8 bits a pixel (an I8 surface 640 wide, 300 KB), the console's text
+  layer and its font, with about 200 KB to spare. A direct 640 screen (600 KB) doesn't fit: it is filled by transfers
+  and drawn by commands. A MEM_HOST that finds no room is `E_APERTURE`; MEM_UNMAP makes some.
+- **Outside the surfaces held.** An aperture write outside every surface the host holds is the host's bug: the card
+  may apply it (a simple card does, into whatever card memory the run holds there) or drop it, and a read there gives
+  whatever the card has. A program never relies on either.
+- **Ordering.** The card applies every aperture write it has taken before it takes a command whose doorbell came
+  after it (batch 3), so a program stores into its surface, then sends the command that draws from it, with no fence.
+- **The display and a held surface.** A register naming a handle doesn't hand it back to the card: a program may
+  hold the surface it shows and store into it while it is shown (the console's text layer, a frame buffer), as on the
+  OO-1. Tearing is the program's to avoid, by VSYNC or the vertical blank interrupt.
+- **Bus masters.** DMA reaches the aperture by its address, with /TOPRAM high ([the bus](#the-ram-under-the-top-megabyte-topram));
+  the Console card and the bus spy reach it as memory, so "the monitor sees video memory" through any surface held,
+  or by MEM_READ for the rest.
 
-**Hardware.** The card needs an FPGA: it must capture an address and data every 140 ns (every 70 ns in turbo),
-and draw layers and sprites at the VGA pixel clock (25.175 MHz). The Commander X16's VERA is a useful reference.
-The difference is that VERA's memory is reached through I/O ports, while here the screen is ordinary memory.
-**Proposed, revision 2:** the card no longer captures native writes; it has an SRAM bus of its own, which scanout,
-the aperture, the port and the Apple mirror share.
+**Wait states (decided 2026-12-02, batch 2's 13).** A write takes none: the card posts it into a write FIFO, and holds
+/WAIT low, as a level before the cycle, only while that FIFO is full. A read takes **one built-in wait state**, which
+the north bridge inserts on every aperture read: a hit in the card's read cache is answered within it, and a miss is
+stretched by /WAIT until the line is in (about two cycles more). So an aperture read is 2 cycles (196 ns), or about 4
+on a miss; a write is 1. The cache and the FIFO are [video-card-hw.md's](video-card-hw.md#the-aperture-the-read-cache-and-the-write-fifo).
+Drawing is mostly writes, and reads come mostly in order (a copy, a save-under, a scroll), so the wait state costs a
+read-modify-write of a pixel one cycle.
 
-**Apple II mode.** The card snoops what the IIe's video reads, in banks 0 and 1:
+**Winning back a zero-wait read: what it would need (not promised).** Batch 2 left it to this batch, measured on the
+card's RTL. By batch 2's estimates ([the read budget](#wait-states-and-the-read-budget)) the CPU's address reaches a
+card about 54 ns into a 97.8 ns cycle, and the north bridge samples /WAIT at 69.9 ns. So, on a cycle with no built-in
+wait state:
 
-- text and low-res pages 1 and 2 (`$0400–$0BFF`);
-- hi-res pages 1 and 2 (`$2000–$5FFF`);
-- the display switches `$C050–$C05F` and `$C00C–$C00F`. These change on reads as well as writes, so the card
-  watches both.
+1. **The hit or miss must be known by about 65 ns,** 10 ns after the address arrives, less the card's decode: a tag
+   compare made straight from the address pins, not on the card's 100.7 MHz clock (one or two of its ticks, 10-20 ns,
+   are already too many). The OO-1's cache knew at about 75 ns.
+2. **A hit's data must be at the CPU by about 88 ns** (its data setup before the PHI2 fall): out of the cache's
+   memory and through the FPGA's pins and the transceivers in about 20 ns.
+3. **The north bridge must know** that the fitted card can do it: a bridge setting the ROM turns on from a feature bit
+   of the card's, since the bridge inserts the wait state, not the card.
+4. **Measured, with margin at the slowest corner,** on the RTL and then the bench, not by estimate.
 
-It draws:
-
-- 40- and 80-column text, low-res, hi-res, double low-res, double hi-res, and mixed mode;
-- flashing characters, the alternate character set and MouseText;
-- NTSC colour artifacts.
-
-Apple graphics are 280×192, or 560×192 in double modes, and double to 560×384, centred in 640×480. The
-Pico-based Apple II VGA cards (AppleII-VGA, A2DVI) work the same way.
-
-**Limit:** the display is not locked to the CPU clock. Effects that switch modes at an exact cycle mid-frame
-("vapor lock", raster splits timed by cycle counting) won't display correctly. Ordinary software is unaffected.
+A 512 KB SRAM on the card holding the aperture's run would make every read a hit and remove the first need, but its
+path through the FPGA's pins is about the RAM card's budget (about 6 ns to spare with a 5 ns CPLD in front) less the
+FPGA's own delays, so by the estimate it is short too. **Until a card shows both with margin, the wait state stays,**
+and nothing in the software depends on it either way.
 
 ### Video registers ###
 
-**Decided.** The card's block is `$C480–$C4FF` (module ID `0x9`). The registers only set up the display; all
-display data (text, maps, tiles, bitmaps, sprite table, palette) is in the snooped video banks 8–B. This is revision
-1, ID `$91`; revision 2 (proposed) moves the bases and the layers' registers ([below](#video-card-revision-2)).
-*Revision 2's layer types 6 and 7, bitmap 640 and direct 640 (proposed 2026-11-20), two 640×480 colour layers in
-CONFIG's spare TYPE values, are recorded in [video640.md](video640.md), beside the frozen video-rev2.md.*
-*Revision 2's full-resolution sprites (proposed 2026-11-20), SPRCTL at `$C48E` and a sprite entry's byte 3 bit 7,
-so a sprite is drawn 1×1 at 640×480 positions, are recorded in [sprites640.md](sprites640.md), beside it too.*
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's own registers are the first 128 bytes of its block, at
+revision 2's offsets where revision 2 had them; the protocol's are at `+$080` up ([the protocol's
+registers](#the-protocols-registers)). Offsets are from `VIDEO`. A 16-bit register is little-endian and takes its new
+value when its high byte is written, the protocol's rule, so a 16-bit store fits.
 
-- **Base registers** are one byte in **1 KB units** of video memory: physical address `$80000 + base × 1024`.
-  Sprite images use 12-bit addresses in 64-byte units.
-- **Latching.** Base and scroll registers take effect at the next vertical blank, so one write flips buffers without
-  tearing.
-- In Apple mode the block is hidden; the card follows AMODE and draws the Apple modes from banks 0 and 1.
+| Offset | Name | Access | What | Latched |
+|---|---|---|---|---|
+| `$00` | CTRL | read/write | bit 0 the display on; bit 1 layer 0 on; bit 2 layer 1 on; bit 3 the sprites on | no |
+| `$01` | BORDER | read/write | the border's colour, a palette index | no |
+| `$02-$03` | | | reserved (revision 2's too) | |
+| `$04` | IEN | read/write | bit 0 vertical blank, bit 1 the line LINE, bit 2 a sprite collision | |
+| `$05` | ISR | read; write 1 to clear | the same bits, pending, each set whether IEN has it or not. While ISR AND IEN isn't 0, DP_ISR's OWN is set and the card interrupts | |
+| `$06-$07` | LINE | read/write | write: the line for the line interrupt, 0-524; read: the line being drawn | no |
+| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)); bits 3-0 COLL, the collision groups in the last collision | |
+| `$09` | SPLASH | read/write | bit 0: play the boot splash from SPLASHSRC's handle; it clears itself when the splash ends ([the splash](#boot-splash)) | at the next vertical blank |
+| `$0A-$0B` | PAL | read/write | the palette's handle | yes |
+| `$0C-$0D` | SPRTAB | read/write | the sprite table's handle | yes |
+| `$0E` | SPRCTL | read/write | bit 0 FULL: an entry's byte 3 bit 7 makes its sprite full resolution ([sprites](#the-layers-the-sprites-and-the-palette)); the other bits 0 | no: from the next line |
+| `$0F` | VMODE | read/write | bits 1-0 the mode: 0 native; 1 [the SNES mode](#the-snes-mode-reserved), reserved. A write of a mode the card hasn't (DP_FEATURES's SNES clear) is ignored. Bits 7-2 read 0 | |
+| `$10-$1F` | layer 0 | | the layer's registers, below | |
+| `$20-$2F` | layer 1 | | the same | |
+| `$30-$3F` | | | reserved: revision 2's slots (SLOT0-SLOT3), its port (PADDR, PDATA, PSTEP, PCTL) and MEMSIZE, gone | |
+| `$40-$41` | SPRIMG | read/write | the sprite images' handle: an entry's image is an offset into it | yes |
+| `$42-$43` | SPLASHSRC | read/write | the boot splash's handle | with SPLASH |
+| `$44-$45` | APBASE | read | where [the aperture's](#the-aperture) run starts in card memory, in 64 KB units; `$FFFF` on a card that maps the aperture by pages | |
+| `$46-$7E` | | | reserved | |
+| `$7F` | ID | read | `$93` | |
 
-**Global** (offset from `$C480`):
+**A layer's registers** (layer 0 at `$10`, layer 1 at `$20`):
 
-| Offset | Name | Access | Purpose |
+| Offset | Name | What | Latched |
 |---|---|---|---|
-| `$00` | CTRL | read/write | bit 0 display on; bit 1 layer 0 on; bit 2 layer 1 on; bit 3 sprites on |
-| `$01` | BORDER | read/write | border colour (palette index) |
-| `$02` | PALBASE | read/write | palette location: 256 entries × 2 bytes |
-| `$03` | SPRBASE | read/write | sprite table location: 64 entries × 8 bytes |
-| `$04` | IEN | read/write | interrupt enables: bit 0 vertical blank, bit 1 scan line match, bit 2 sprite collision |
-| `$05` | ISR | read; write 1 to clear | the same bits, pending; any of them pulls bit 1 of IRQH (ID 9) low |
-| `$06`–`$07` | LINE | read/write | write: the 10-bit scan line for the line interrupt. Read: the line being drawn now |
-| `$08` | STATUS | read | bit 7 in vertical blank; bits 0–3 COLL, the collision groups in the last collision |
-| `$09` | SPLASH | read/write | bit 0: play the boot splash from the card's own ROM ([Boot splash](#boot-splash)); clears itself when it ends |
-| `$7F` | ID | read | card type and revision |
+| `+$0` | CONFIG | bits 2-0 TYPE ([below](#the-layers-the-sprites-and-the-palette)); bit 3 16×16 tiles (else 8×8); bit 4 tiles at 8 bits a pixel (else 4); bit 5 a map 64 entries wide (else 32); bit 6 64 high; bit 7, text: attribute bit 7 blinks (as on the PC) instead of a bright background | no |
+| `+$1-$2` | MAP | a handle: text, the cells; tile, the map; a bitmap or mono, the image | yes |
+| `+$3-$4` | TILE | a handle: tile, the tiles; text, the font | yes |
+| `+$5-$6` | HSCROLL | 10 bits | yes |
+| `+$7-$8` | VSCROLL | 10 bits | yes |
+| `+$9` | PALOFS | added to the high 4 bits of a 4-bit pixel's colour, text colours and mono pixels: any 16-colour slice of the palette | no |
+| `+$A-$F` | | reserved | |
 
-**Layers** (layer 0 at `$10`, layer 1 at `$20`):
+- **What changed from revision 2:** PALBASE, SPRBASE, MAPBASE and TILEBASE, card addresses in 256-byte units, are PAL,
+  SPRTAB, MAP and TILE, handles, at the same offsets; SPRIMG is new, since a sprite entry's image was a card address
+  too; revision 2's slots, port and MEMSIZE are gone; VMODE takes `$0F`, which sprites640 left reserved; SPLASHSRC
+  and APBASE are new; STATUS gains SURFBAD. CONFIG's types, the scroll registers and PALOFS are revision 2's.
+- **Latching.** The handle registers and the scroll registers take effect at the next vertical blank (the start of
+  line 480), so one write flips between buffers without tearing; the card looks each latched handle up then. CTRL,
+  BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
+- **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID and APBASE: the display off (black),
+  every handle register naming none. The timing and its interrupts keep running with the display off. Card memory
+  and its handles are kept (the protocol's rule).
+- **In Apple IIe mode** the block can't be reached; the card follows AMODE ([below](#apple-ii-modes)).
 
-| Offset | Name | Purpose |
-|---|---|---|
-| `+$0` | CONFIG | bits 2–0 TYPE: 0 text 80×30, 1 text 40×30, 2 tile, 3 bitmap 256, 4 bitmap 512, 5 mono. Bit 3 tile size 8 or 16. Bit 4 tiles at 4 or 8 bpp. Bits 5–6 map size, 32 or 64 entries each way. Bit 7 text: attribute bit 7 blinks (as on the PC) instead of a bright background |
-| `+$1` | MAPBASE | text: character and attribute buffer. Tile: the map. Bitmap or mono: the image |
-| `+$2` | TILEBASE | tile: tile images. Text: the font |
-| `+$3`–`$4` | HSCROLL | 10 bits, wraps |
-| `+$5`–`$6` | VSCROLL | 10 bits, wraps |
-| `+$7` | PALOFS | added to the high 4 bits of 4 bpp pixels, text colours and mono pixels: any 16-colour slice of the palette |
+**backplane.inc** gives the registers as `VIDEO` and the name: `VIDEO_CTRL`, `VIDEO_BORDER`, `VIDEO_IEN`,
+`VIDEO_ISR`, `VIDEO_LINE`, `VIDEO_STATUS`, `VIDEO_SPLASH`, `VIDEO_PAL`, `VIDEO_SPRTAB`, `VIDEO_SPRCTL`, `VIDEO_VMODE`,
+`VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_ID`; the layers `VIDEO_L0` and `VIDEO_L1`, with
+`VIDEO_L0_CONFIG`, `VIDEO_L0_MAP`, `VIDEO_L0_TILE`, `VIDEO_L0_HSCROLL`, `VIDEO_L0_VSCROLL`, `VIDEO_L0_PALOFS` and
+layer 1's the same (`VIDEO_L1_CONFIG`, `VIDEO_L1_MAP`, `VIDEO_L1_TILE`, `VIDEO_L1_HSCROLL`, `VIDEO_L1_VSCROLL`,
+`VIDEO_L1_PALOFS`). The values: `VIDEO_ID_V3`, `VIDEO_TYPE`, `VIDEO_DEVICE`; CTRL's `VIDEO_ON_L0` and `VIDEO_ALL`;
+CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`, `VIDEO_BITMAP256`, `VIDEO_BITMAP512`, `VIDEO_MONO`,
+`VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`, `VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`,
+`VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`, `VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`;
+`VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`; `VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; `VIDEO_VMODE_NATIVE`,
+`VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; the formats `VIDEO_FMT_I1`, `VIDEO_FMT_I4`, `VIDEO_FMT_I8`,
+`VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features below.
 
-**Formats in video memory:**
+### The layers, the sprites and the palette ###
 
-- **Palette entry:** 2 bytes, `GGGGBBBB` then `0000RRRR`. Colour 0 is transparent in layers and sprites. The palette
-  is ordinary snooped memory, so a DMA during vertical blank fades it and a PALBASE write swaps it; the FPGA copies
-  the 512 bytes into its own RAM when PALBASE changes.
-- **Sprite entry** (8 bytes, the X16 VERA layout, so its tools and ideas carry over):
+**OO-2 (decided 2026-12-02, batch 4's dispositions):** the OO-1's revision 2 rules, carried, with handles for addresses.
+Everything here not marked as changed is the OO-1's decision (2026-10-24, and video640.md's and sprites640.md's of
+2026-11-20).
 
-  | Byte | Contents |
-  |---|---|
-  | 0–1 | bits 0–11: image address in 64-byte units. Bit 15: 8 bpp |
-  | 2–3 | X, 10 bits |
-  | 4–5 | Y, 10 bits |
-  | 6 | bits 0–1 H and V flip; bits 2–3 depth (0 off, 1 behind both layers, 2 between, 3 in front); bits 4–7 collision group mask |
-  | 7 | bits 0–3 palette offset; bits 4–5 width (8, 16, 32, 64); bits 6–7 height |
+**The layer types** (CONFIG's TYPE). The card draws two background layers and the sprites:
 
-- **Bitmaps:** bitmap 256 (8 bpp) and bitmap 512 (4 bpp) are both 256 bytes per row, one page each, so y is the high
-  byte of the address relative to MAPBASE. Mono is 80 bytes per row, packed.
-- **Text:** each cell is a character byte then an attribute byte (foreground in the low 4 bits, background in the
-  high 4), 80 or 40 cells a row. The font is 256 characters of 16 bytes at TILEBASE, the leftmost pixel in bit 7.
-  40 columns are shown doubled across.
+| TYPE | Name | What MAP names | What TILE names | Shown |
+|---|---|---|---|---|
+| 0 | text 80×30 | the cells: a character byte, then an attribute byte (foreground in the low 4 bits, background in the high 4), 80 a row | the font | 640×480, 8×16 cells |
+| 1 | text 40×30 | the same, 40 a row | the font | doubled across |
+| 2 | tile | the map | the tiles, 4 or 8 bits a pixel | 320×240, doubled both ways |
+| 3 | bitmap 256 | an I8 surface, at least 256×240 | | doubled both ways, x 64-575 |
+| 4 | bitmap 512 | an I4 surface, at least 512×480 | | x 64-575 |
+| 5 | mono | an I1 surface, at least 640×480 | | 640×480 |
+| 6 | bitmap 640 | an I8 surface, at least 640×480 | | 640×480 |
+| 7 | direct 640 | an RGB444 surface, at least 640×480: 4,096 colours, no palette | | 640×480 |
 
-**Decided (2026-10-24), filling in what the tables leave open,** as the emulator draws it:
+- **Changed: a bitmap's rows are its surface's.** On the OO-1 each bitmap type had a fixed row (256, 1,024 or 1,280
+  bytes) from MAPBASE. Now a bitmap or mono layer reads its surface at the surface's pitch, and HSCROLL and VSCROLL
+  wrap at the surface's width and height (up to 1,024 each). A surface of the OO-1's size behaves as the OO-1's layer
+  did, with one difference: a bitmap 640 surface 640 wide has 640-byte rows (300 KB a screen, the kickoff's figure),
+  where the OO-1's had 1,024; a program that wants the OO-1's 1,024-wide scrolling allocates its surface 1,024 wide.
+- **Text:** the font is 256 characters of 16 bytes, the leftmost pixel in bit 7; 40 columns are doubled across. With
+  CONFIG bit 7 a cell whose attribute has bit 7 set shows only its background for 16 frames in every 32 (about 1.9 Hz,
+  the PC's rate), and the background is the low 3 bits.
+- **Tiles:** map entries are VERA's: the tile number's bits 0-7, then a byte of tile bits 8-9 (bits 0-1), H flip
+  (bit 2), V flip (bit 3) and a palette offset (bits 4-7). Tile *n* is at TILE's offset *n* × its size, row by row. A
+  4-bit tile's colour is ((the entry's offset + PALOFS) mod 16) × 16 + the pixel; an 8-bit tile's is the pixel.
+- **Bitmaps:** bitmap 256 and 512 are centred (x 64-575), with the BORDER colour either side; PALOFS isn't used on
+  bitmap 256, bitmap 640 or direct 640. Direct 640's colour is the pixel's own; two direct 640 layers at once are
+  allowed.
+- **What shows through:** where every layer is transparent, the screen shows palette entry 0; outside the area a
+  layer covers, the BORDER colour. Display off (CTRL bit 0 clear) is black, and the timing and its interrupts keep
+  running.
 
-- **Transparency:** a layer or sprite pixel whose value is 0 *before* PALOFS is added is transparent.
-- **What shows through:** where every layer is transparent, the screen shows palette entry 0. Outside the area a
-  layer covers (the bitmap modes don't fill 640x480), it shows the BORDER colour.
-- **Display off** (CTRL bit 0 clear) is black. The timing, and its interrupts, keep running.
-- **Blink:** with CONFIG bit 7, a cell whose attribute has bit 7 set shows only its background for 16 frames in
-  every 32 (about 1.9 Hz, the PC's rate), and the background is the low 3 bits.
-- **Interrupt flags:** an event sets its ISR bit whether or not IEN enables it; the card's IRQ is ISR AND IEN.
-- **Where in the line:** the vertical blank interrupt and the latching are at the start of line 480; the line
-  interrupt is at the start of line LINE. Changes to memory and the palette show from the next line drawn.
-- **Bitmaps** are centred: bitmap 256 (256x240, doubled both ways) and bitmap 512 both fill x 64-575, with the
-  BORDER colour either side. In a 4-bit byte the left pixel is the high 4 bits, as in VERA.
-- **Tile layers are 320x240, shown doubled** (as the mockup's native picture), and so are sprites: the games
-  resolution. Text, mono and the bitmaps keep their own sizes.
-- **Tile CONFIG:** bit 3 16x16 tiles, bit 4 8 bits a pixel, bit 5 a map 64 entries wide (else 32), bit 6 64 high.
-- **Map entries** are VERA's: tile number bits 0-7, then a byte of tile bits 8-9 (bits 0-1), H flip (bit 2), V flip
-  (bit 3) and a palette offset (bits 4-7). Tile *n* is at TILEBASE + *n* x its size (32, 64, 128 or 256 bytes), row
-  by row. A 4-bit tile's colour is ((entry offset + PALOFS) mod 16) x 16 + pixel; an 8-bit tile's is the pixel.
-- **Sprites:** X and Y wrap at 1024, so a sprite can start off the left or top. On each 320x240 line the
-  lowest-numbered 32 that touch it are drawn, and a lower number is in front of a higher one. Back to front:
-  the border or entry 0, depth-1 sprites, layer 0, depth-2 sprites, layer 1, depth-3 sprites. A 4-bit sprite's
-  colour is its palette offset x 16 + pixel; an 8-bit sprite's is the pixel. Images are row by row, left pixel high.
-- **Collisions:** opaque pixels of two drawn sprites on the same spot whose groups share a bit. At the vertical
-  blank after the frame, STATUS COLL holds the shared groups and ISR bit 2 is set.
+**The palette** is 256 entries of 12-bit colour, `$0RGB` in 2 bytes (byte 0 `GGGGBBBB`, byte 1 `0000RRRR`), in the
+handle PAL names. Colour 0 is transparent in layers and sprites. A write into it (through the aperture, or by a
+transfer or a command) shows from the next line, and a write of PAL swaps it at the next vertical blank. The output
+stays 12-bit.
 
-### Video card revision 2 ###
+**Sprites:** 64, each 8, 16, 32 or 64 pixels on a side, at 4 or 8 bits a pixel; about 32 a line; priority against the
+two layers; a collision flag and interrupt. **The entry** (8 bytes, in SPRTAB's handle, VERA's layout as revision 2
+widened it):
 
-**Proposed (2026-11-10), owner to confirm:** everything in this section, from [video-rev2.md](video-rev2.md),
-whose register map and card memory layout are frozen for the work. The ID becomes `$92`, so software tells the
-revisions apart; what isn't said here is as revision 1 has it, above.
+| Byte | Contents |
+|---|---|
+| 0-1 | bits 14-0: **the image's offset into SPRIMG's handle, in 256-byte units** (reaching 8 MB; on revision 2 a card address); bit 15: 8 bits a pixel |
+| 2-3 | X, 10 bits; byte 3 bit 7 FULL, counted while SPRCTL's FULL is set |
+| 4-5 | Y, 10 bits |
+| 6 | bits 0-1 H and V flip; bits 2-3 depth (0 off, 1 behind both layers, 2 between, 3 in front); bits 4-7 the collision groups |
+| 7 | bits 0-3 the palette offset; bits 4-5 the width (8, 16, 32, 64); bits 6-7 the height |
 
-- **Card memory.** 2 MB of asynchronous SRAM (1M × 16, about 10 ns) on the card, shared by scanout, the aperture,
-  the port and the Apple-mode mirror. Scanout reads only card memory. MEMSIZE reports what is fitted, so OODOS and
-  OOLIB allocate from what is there; a later card with more changes only MEMSIZE (and, with SDRAM, the aperture's
-  wait states).
-- **Addresses** in card memory are 24 bits. Base registers are two bytes in **256-byte units** (card address
-  `base × 256`); sprite images are 15 bits in 256-byte units, reaching 8 MB.
-- **No native snooping.** Writes to banks 8–B are no longer copied; bank 8 is the aperture and banks 9–B are RAM
-  ([Memory](#physical-memory-1-mb-in-16-banks)).
-- **The palette** stays in card memory at PALBASE and is read each line, as the emulator does today, rather than
-  copied into the card on a PALBASE write.
-- **The aperture** is physical bank 8, `$80000–$8FFFF`, four 16 KB slots. Slot *n*, blocks 32 + *n*, shows card
-  memory from SLOT*n* × `$4000`, so any window can be pointed at any slot. The card answers there as a memory
-  module, with no wait states at ÷2. The machine fits no RAM at bank 8: the north bridge decodes it to the video
-  card. *(On the new bus the aperture moves to `$E00000` and bank 8 is RAM again:
-  [the video aperture moved out of RAM](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#the-video-aperture-moved-out-of-ram).)*
-- **The data port:** PADDR, a 24-bit card address, and PDATA. Each access to PDATA moves PADDR by PSTEP, up or
-  down, so a column or a rectangle's rows go as one stream. While PCTL's DRQ enable is set the card raises DRQ on
-  channel 1 whenever the port can take or give a byte, so the DMA controller streams to or from system RAM. *(DMA
-  revision 2, B2: the card pulls /DREQ by its module, 9, and channel 1 serves it by its reset CARD `$09`.)* Copies
-  inside card memory go out and back through the port for now; a copy engine on the card is a later feature.
-- **Latching:** the two-byte bases are latched at line 480, as the one-byte ones were.
+- **Size and place:** a doubled sprite's pixel is 2×2 and its X and Y are in 320×240 units; a full-resolution sprite's
+  (SPRCTL's FULL and its byte 3 bit 7) is 1×1, its X and Y in 640×480 units. Both wrap at 1,024, so a sprite can start
+  off the left or the top; X 640-1,023 and Y 480-1,023 are off a full-resolution screen.
+- **Order and count:** on each line the card draws the 32 lowest-numbered sprites whose rows cover it, of either size,
+  depth 0 not counted, and a lower number is in front. Back to front: the border or entry 0, depth-1 sprites, layer 0,
+  depth-2 sprites, layer 1, depth-3 sprites. A 4-bit sprite's colour is its palette offset × 16 + the pixel; an 8-bit
+  sprite's is the pixel. Images are row by row, the left pixel high.
+- **Collisions** are found in screen pixels, 640×480: opaque pixels of two drawn sprites on one spot whose groups share
+  a bit. At the vertical blank after the frame, STATUS's COLL holds the shared groups and ISR's bit 2 is set. A doubled
+  sprite marks its four screen pixels, so two doubled sprites collide exactly as on the OO-1's first card.
+- **Software writes 0** into the entry's unused bits (byte 3's bits 6-2, byte 5's bits 7-2), so a later card may give
+  them a meaning.
 
-**Registers** (offset from `$C480`; frozen 2026-11-10):
+**Where in the frame:** the vertical blank interrupt and the latching are at the start of line 480; the line interrupt
+at the start of line LINE. Changes to card memory and the palette show from the next line drawn.
 
-| Offset | Name | Access | Purpose |
+**The owner's assumption for the real board, carried** (2026-11-20, for the 640 layers and the full-resolution
+sprites): the card keeps up with two direct 640 layers and 32 sprites a line of either size. On the OO-2's card memory
+it is about 160 of the 335 fetches a line the SDRAM gives ([video-card-hw.md](video-card-hw.md#the-bandwidth-budget));
+the fallbacks the OO-1 recorded (one direct 640 layer at a time; a full-resolution sprite counted as two of the 32)
+change only the definition, if a board ever needs them.
+
+### Commands ###
+
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's own commands, in the class's range (`$20-$EF`),
+grouped by the high nibble. Arguments are little-endian; x and y are pixels, from the surface's top left.
+
+| Op | Name | Arguments | The reply's results |
 |---|---|---|---|
-| `$00`, `$01` | CTRL, BORDER | read/write | as revision 1 |
-| `$02`, `$03` | | read | reserved, read 0: PALBASE and SPRBASE moved to `$0A` and `$0C` |
-| `$04`–`$09` | IEN, ISR, LINE, STATUS, SPLASH | | as revision 1 |
-| `$0A`–`$0B` | PALBASE | read/write | the palette's card address in 256-byte units, low byte first |
-| `$0C`–`$0D` | SPRBASE | read/write | the sprite table's, the same |
-| `$0E`–`$0F` | | read | reserved, read 0 |
-| `$10`, `$20` | layers 0 and 1 | | below |
-| `$30`–`$37` | SLOT0–SLOT3 | read/write | the aperture's page registers, two bytes each, low byte first, in 16 KB pages: slot *n* shows card memory from SLOT*n* × `$4000`. /RESET sets SLOT*n* to *n*, so the aperture shows card memory `$000000–$00FFFF` in order |
-| `$38`–`$3A` | PADDR | read/write | the port's card address, 24 bits, low byte first |
-| `$3B` | PDATA | read/write | a write stores the byte at PADDR, a read returns it; either then moves PADDR by PSTEP |
-| `$3C`–`$3D` | PSTEP | read/write | the step after each PDATA access, 16 bits, low byte first; 0 holds the address. /RESET sets 1 |
-| `$3E` | PCTL | read/write | bit 0 DRQ enable. Bit 1 direction: 0 to the card (DMA writes PDATA), 1 from the card (DMA reads it). Bit 2: PADDR steps down. The other bits read 0 |
-| `$3F` | MEMSIZE | read | the fitted memory in 64 KB units: 32 for 2 MB |
-| `$40`–`$7E` | | read | reserved, read 0 |
-| `$7F` | ID | read | `$92` |
+| `$20` | SURF_ALLOC | +0-1 a handle, the host's choice; +2-3 the width, 1-4,096; +4-5 the height, 1-4,096; +6 the format (1-4); +7 flags, MEM_ALLOC's: bit 0 CLEAR, bit 1 MAPPABLE | +0-1 the pitch, +2-5 the size in bytes |
+| `$21` | SURF_INFO | +0-1 a handle | +0-1 the width, +2-3 the height (a plain handle: its size as the width, and 1), +4 the format (0 a plain handle), +5 bit 0 MAPPABLE, bit 1 the host holds it, +6-7 the pitch, +8-11 the size, +12-14 its aperture address while the host holds it, else 0 |
+| `$30` | RECT_WRITE | +0-1 a surface; +2-3 x; +4-5 y; +6-7 the width; +8-9 the height | none; a transfer to the card opens: the rectangle's rows, top first, each its width's bytes |
+| `$31` | RECT_READ | the same | none; a transfer from the card opens, the rows as RECT_WRITE takes them: **the read-back** |
+| `$40` | FILL | +0-1 a surface; +2-3 x; +4-5 y; +6-7 the width; +8-9 the height; +10-11 a pixel value | none, once filled |
+| `$41` | COPY | +0-1 the source; +2-3 x; +4-5 y; +6-7 the destination; +8-9 x; +10-11 y; +12-13 the width; +14-15 the height | none, once copied |
+| `$42` | BLIT | COPY's, then +16 flags: bits 1-0 OP (0 copy, 1 AND, 2 OR, 3 XOR), bit 2 KEY, bit 3 EXPAND; +17 reserved, 0; +18-19 the key; +20-21 the foreground; +22-23 the background | none, once drawn |
+| `$43` | DRAWLINE | +0-1 a surface; +2-3 x0; +4-5 y0; +6-7 x1; +8-9 y1 (the four signed); +10-11 a pixel value | none, once drawn |
+| `$44` | DRAWTEXT | +0-1 a surface; +2-3 x; +4-5 y (signed); +6-7 the font's handle; +8 the glyphs' height (1-16; 0 means 16); +9 flags: bit 0 TRANSP, the background not drawn; +10-11 the foreground; +12-13 the background; +14 the count *n*; +15… *n* character codes | none, once drawn |
+| `$50` | VSYNC | none | none, at the start of the next vertical blank: the commands after it run after it |
+| `$70` | APPLE_CHARS | +0-3 the length, 2,048-8,192 | none; a transfer to the card opens for the IIe's character set ([Apple II modes](#apple-ii-modes)) |
 
-**Layers** (layer 0 at `$10`, layer 1 at `$20`):
+The numbers in `$22-$2F`, `$32-$3F`, `$45-$4F`, `$51-$6F` and `$71-$7F` are kept for the class's later commands;
+`$80-$8F` for [the SNES mode](#the-snes-mode-reserved).
 
-| Offset | Name | Purpose |
+- **The rectangle transfers replace revision 2's port.** A transfer of a whole surface, or of any run of bytes, is the
+  protocol's MEM_WRITE and MEM_READ; a rectangle of a surface is RECT_WRITE and RECT_READ, which do what PSTEP's
+  strides did (a column is a rectangle 1 wide). Both go through DP_DATA, by DMA on channel 1 or by the CPU
+  ([transfers](#data-transfers-and-dma)), and RECT_READ is the kickoff's read-back. The rectangle must lie inside the
+  surface (`E_RANGE`); on I1 and I4 its x and width are whole bytes (multiples of 8 and of 2: `E_PARAM`). A plain
+  handle has no rows: `E_FORMAT`.
+- **The draw commands** run on the card, in order with everything else in the ring. FILL, COPY, BLIT, DRAWLINE and
+  DRAWTEXT clip to their surfaces: what falls outside is not drawn, and a command that draws nothing still replies 0.
+  COPY and BLIT copy overlapping rectangles as if through a buffer, and need the two surfaces of one format (`E_FORMAT`)
+  but for BLIT's EXPAND. A pixel value is the format's: its low bits for I1, I4 and I8, the word for RGB444.
+- **BLIT's flags.** OP combines each source pixel with the destination's (the bits, in the format); KEY leaves a
+  destination pixel alone where the source's is the key; EXPAND takes an I1 source into any destination, its 1s drawn
+  in the foreground and its 0s in the background (or not at all, with KEY). So a cursor, a glyph cache and a
+  save-under are one command each.
+- **DRAWTEXT** draws 8-pixel-wide glyphs, left to right with no wrap, from a font laid out as the text layer's (a
+  glyph's rows top first, a byte each, the leftmost pixel in bit 7), the glyph's height in rows; up to 237 codes in a
+  record.
+- **VSYNC** is for drawing without tearing: a host queues VSYNC and then the copy of its back buffer, and the copy runs
+  in the blank. Its reply is the protocol's REPLY, so a host that waits on it waits for the frame.
+- **The protocol's commands on this card:** STOP ends the draw command running, the queue's later ones then running as
+  usual, and the splash; the display and its registers carry on. SELFTEST's bits are card memory's free part (bit 0),
+  the scan-out's line buffers and palette memory (bit 1) and the draw engine, a fill and a copy checked by their CRC
+  (bit 2). MEM_READ, MEM_HOST and MEM_UNMAP work, and DP_DATA takes words. IDENTIFY's name is "OO-2 video".
+- **No events of its own** in this version: the vertical blank, the line and a collision are its own registers'
+  interrupts (DP_ISR's OWN), and the draw commands' ends are their REPLYs. The class's event kinds are kept, numbered as
+  its commands.
+
+**The class's errors** (`$40-$7F`): `$40` `E_FORMAT`, a handle that isn't a surface where one is needed, or a format
+that doesn't suit the command (a COPY between two formats, a rectangle on a plain handle). Every other refusal is the
+protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
+
+**The class's features** (DP_FEATURES's byte 2, batch 3's 19); bytes 3-7 reserved, 0:
+
+| Bit | Name | Meaning |
 |---|---|---|
-| `+$0` | CONFIG | as revision 1 |
-| `+$1`–`$2` | MAPBASE | two bytes, 256-byte units, low byte first |
-| `+$3`–`$4` | TILEBASE | the same |
-| `+$5`–`$6`, `+$7`–`$8` | HSCROLL, VSCROLL | as revision 1, one byte higher |
-| `+$9` | PALOFS | as revision 1 |
-| `+$A`–`$F` | | reserved, read 0 |
+| 0 | DRAW | the draw commands (`$4x`) and VSYNC |
+| 1 | APPLE | the Apple II modes, and APPLE_CHARS |
+| 2 | SNES | the SNES mode, VMODE's 1: **reserved**, 0 until a card has it |
 
-- **Past the end.** Inside the fitted memory PADDR steps modulo its size, up or down. Written at or past the fitted
-  end, it reads back as written and steps as a plain 24-bit counter, each PDATA access reading `$FF` or dropping
-  its write, until it wraps from `$FFFFFF` to `$000000` (settled by the owner, 2026-11-11). Aperture addresses past
-  MEMSIZE read `$FF` and ignore writes.
-- **A DMA cycle against PCTL's direction** (/DACK reading the port while bit 1 says to the card (on DMA revision 2, a
-  grant naming module 9), or writing it
-  while bit 1 says from the card) moves nothing: a read gives `$FF`, a write is dropped, and PADDR doesn't step
-  (settled by the owner, 2026-11-11).
-- **/RESET** resets the registers and never touches card memory.
-- **Sprite entries** keep the 8-byte layout, but the image address is 15 bits in 256-byte units: byte 0 its bits
-  7–0, byte 1 bits 6–0 its bits 14–8, byte 1 bit 7 the colour depth as before. Bytes 2–7 are unchanged.
-- **Apple II mode:** the card ignores the aperture and its registers can't be reached; DMA is idle, so the port is
-  never used there ([Apple II Mode](#apple-ii-mode-1)).
+The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
+full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
 
-**Card memory layout** (frozen 2026-11-10, owner to confirm). OODOS's region keeps today's layout at the same
-offsets: what the BIOS and OODOS call unit *u* (1 KB of banks 8–B) is card address *u* × 1 KB, the base-register
-value *u* × 4.
+**backplane.inc:** the commands `VIDEO_SURF_ALLOC`, `VIDEO_SURF_INFO`, `VIDEO_RECT_WRITE`, `VIDEO_RECT_READ`,
+`VIDEO_FILL`, `VIDEO_COPY`, `VIDEO_BLIT`, `VIDEO_DRAWLINE`, `VIDEO_DRAWTEXT`, `VIDEO_VSYNC`, `VIDEO_APPLE_CHARS`;
+BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
+`VIDEO_TX_TRANSP`; SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`, `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the
+features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES` (DP_FEATURES's byte 2).
 
-| Range | Owner | Use |
-|---|---|---|
-| `$000000–$03FFFF` | OODOS (the BIOS before it) | as banks 8–B today: the palette at `$000000`, the font at `$000400`, the console's text at `$002000`, OODOS's video units 0–12; the pointer's sprite table is a program's, in its part, as OODOS's `DM_POINTER` writes it |
-| `$040000–$1BFFFF` | programs, through OOLIB | screens, bitmaps, tiles, sprite images |
-| `$1C0000–$1DFFFF` | Apple II mode | the banks 0–1 mirror, 128 KB |
-| `$1E0000–$1E0FFF` | Apple II mode | the IIe's character ROM, which `C806R` copies there |
-| `$1E1000–$1FFFFF` | Apple II mode | spare |
+### Apple II modes ###
 
-**Open:** the FPGA part, given the SRAM bus and the bus-target timing ([video-rev2.md](video-rev2.md#open-questions),
-question 7).
+**OO-2 (decided 2026-12-02, the kickoff's 4 and 13b, batch 1's 8):** the card's Apple II modes stay, and the card
+watches main RAM for them, as on the OO-1; Apple IIe mode's memory is in the OO-1's banks. **OO-2 (decided 2026-12-02,
+batch 4's dispositions):** how the card does it on the OO-2.
+
+- **What it watches.** While AMODE is high the card watches every bus cycle, as on the OO-1:
+  - **memory writes** with A16-A23 `$00` (main) or `$01` (auxiliary) and /TOPRAM high, into its own copy of the text
+    and low-res pages 1 and 2 (`$0400-$0BFF`) and the hi-res pages 1 and 2 (`$2000-$5FFF`) of each bank. In Apple IIe
+    mode the north bridge drives A16-A23 from the IIe's switches ([Apple IIe mode's
+    memory](#apple-iie-modes-memory)), so a write that RAMWRT or 80STORE sends to auxiliary memory is a write to bank
+    `$01` on the bus, and the card needs none of the switches' state to place it;
+  - **the display switches,** `$C050-$C05F` and `$C00C-$C00F`, read or written: I/O cycles (/MEM high) with those A0-A15,
+    whichever card the bridge sends them to.
+- **The flat map changes nothing here:** batch 1 kept Apple IIe mode in banks `$00`-`$05` and `$0E` with A20-A23 0,
+  as on the OO-1, so the card's snoop is the OO-1's. The language card's banks (`$02`-`$05`) and the ROM image (`$0E`)
+  aren't watched; DMA is held idle in the mode, so every write the card sees is the CPU's.
+- **Its copy** of the two banks' video pages is the card's own memory, not a handle: no program can name it, FREEALL
+  leaves it, and it survives /RESET (the pulse that enters the mode, and every Ctrl-Reset).
+- **The character set** comes by **APPLE_CHARS**, sent by the ROM before it enters the mode: a transfer of the IIe's
+  video ROM image, as flash page 5 holds it ([the ROM's pages](#the-roms-page-registers)), by DMA from the flash. The
+  card keeps it in its own memory, as the copy, until FWRESTART or power-on. The card draws text from its first 2 KB,
+  the OO-1's rule: 8 bytes a code, bit 0 the leftmost of 7 dots, a dot lit where its bit is 0. Without APPLE_CHARS
+  since power-on the card draws from its own font, the IIe's codes mapped onto it.
+- **What it draws:** 40- and 80-column text, low-res, hi-res, double low-res, double hi-res and mixed mode; flashing
+  characters, the alternate character set and MouseText; NTSC colour by the OO-1's simple artifact rules. Apple
+  graphics (280×192, or 560×192 in the double modes) are doubled to 560×384 and centred in 640×480, at the one timing.
+  `$C019`'s vertical blank comes from the card, in step with the Apple timing.
+- **While the mode runs** the card's block can't be reached, the protocol is idle (the kickoff's rule for the protocol
+  cards), the aperture is inert, and the native display isn't drawn. Leaving the mode is a hard reset, after which the
+  ROM sets the native display up again; the handles it had are kept, as /RESET keeps them.
+- **The limit, carried:** the display is not locked to the CPU's clock, so effects that switch modes at an exact cycle
+  mid-frame (vapor lock, raster splits by cycle counting) won't show correctly. Ordinary software is unaffected.
+
+### The SNES mode, reserved ###
+
+**OO-2 (decided 2026-12-02, the kickoff's 15):** a SNES mode is reserved in the video card's mode registers; the picture
+chip (tile layers, sprites, Mode 7) would be a mode of the card's FPGA, later. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** what is reserved, and what such a mode would need. Nothing here is designed.
+
+- **Reserved now:** VMODE's value 1; DP_FEATURES's byte 2 bit 2, SNES; the surface formats `$80-$8F`; the commands
+  and events `$80-$8F`.
+- **What it would draw:** the console's picture as its own chip makes it: up to four tile layers in the console's
+  eight background modes, 128 sprites from its 544-byte table, a 256-entry palette of 15-bit colour, and the rotated
+  and scaled layer of its seventh mode, at 256 pixels across and 224 or 239 lines, shown doubled (512×448 or 512×478)
+  and centred in 640×480 at the one timing.
+- **How the console reaches it:** through ports and DMA, not an aperture (the kickoff's table: the data port's model).
+  In a SNES mode the north bridge sends the console's picture registers (`$2100-$213F`) to the video card's block, at
+  `+$000-$03F`, in place of the native registers, which are hidden as in Apple IIe mode, and the console's 64 KB of
+  video memory, its palette and sprite table are the card's own memory, written through those ports.
+- **Its timing:** the console's picture and the OO-2's 60 Hz output are not locked; a frame is shown as it is
+  finished, as the Apple II modes are.
+- **The way back** is the SNES mode's design (batch 2's 20).
 
 ### Boot splash ###
 
-**Proposed (2026-10-31).** The One Off Endeavors logo builds itself in 5 s at power-on. The card draws it from a
-ROM of its own (block RAM in the FPGA), not from the video banks, so it runs before the BIOS has put anything in
-video memory, costs the CPU one register write, and keeps going while the boot carries on behind it. The sound
-card plays its sound alongside ([below](#the-splashs-sound)).
+**OO-2 (decided 2026-12-02, batch 4's dispositions):** the OO-1's splash, drawn by the card as before, **its image
+loaded by DMA from the system flash** (batch 2's page layout, its page 8) into a handle the ROM names, rather than kept
+in a ROM inside the card. The logo builds itself in 5 s at power-on and keeps going while the boot carries on behind it;
+the sound card plays its sound alongside ([below](#the-splashs-sound)).
 
-**What it shows.**
+**What it shows** (carried). The two Os and the ≡ of the icon scream in from the left as a pack, 8 frames apart, then
+DIGITAL MANUFACTURING from the right, each at up to 160 pixels a frame, motion-blurred, overshooting home by 9 pixels,
+holding a frame, snapping back with a short blur and flashing white as it lands. The logo is whole at 1.4 s. Half a
+second later VINTAGE FAST is rubber-stamped under it: a bordered imprint set in Phillip Cavette's distressed stamp
+face "4990810", tilted 4°, in red ink with thin patches, coming down from a faint ghost 2.2 times its size in 4
+frames, landing at 1.97 s at full ink, squashing 4 %, springing back, and the page jolts. A glint crosses the logo
+(not the ink) from 2.8 s, and the last 8 frames fade it out; the card then shows its layers again.
 
-- The two Os and the ≡ of the icon scream in from the left as a pack, 8 frames apart, then DIGITAL MANUFACTURING
-  from the right. Each comes in at up to 160 pixels a frame, motion-blurred, overshoots home by 9 pixels, holds a
-  frame, snaps back with a short blur and flashes white as it lands.
-- The logo is whole at 1.4 s. Half a second later VINTAGE FAST is rubber-stamped under it: a bordered imprint set
-  in Phillip Cavette's distressed stamp face "4990810", tilted 4°, in red ink with thin patches. It starts as a faint ghost 2.2 times
-  its size, as if held above the page towards you, and comes down in 4 frames, darkening. It lands at 1.97 s at
-  full ink, squashes 4 %, springs back, and the page jolts.
-- A glint crosses the logo (not the ink) from 2.8 s, and the last 8 frames fade it out; the card then shows its
-  layers again.
+**How the ROM starts it:**
 
-**The register.** SPLASH (`$C489`) bit 0:
+1. waits for the card's READY (the protocol's: within 250 ms of power-on);
+2. MEM_ALLOC: a handle of 32 KB;
+3. MEM_WRITE of it, fed by DMA on channel 1 straight from the flash page (ASPACE's FLASH, [DMA](#dma)): about 3 ms,
+   with no CPU time and no ROM slot;
+4. SPLASHSRC written with the handle, then SPLASH's bit 0 with 1.
 
-- Written 1, the splash starts at the next vertical blank, latched like the base registers, and covers the whole
-  screen, whatever CTRL says, for the ROM's 300 frames. Then the card goes back to its layers by itself and bit 0
-  reads 0. A program that wants the screen sooner writes 0 (the demo does).
-- Written 0, it stops at the next vertical blank. /RESET stops it.
-- The vertical blank and line interrupts carry on as usual underneath.
+- **SPLASH written 1:** the splash starts at the next vertical blank, latched with SPLASHSRC, and covers the whole
+  screen, whatever CTRL says, for its 300 frames. Then the card goes back to its layers by itself and bit 0 reads 0;
+  the ROM may then free the handle. A program that wants the screen sooner writes 0.
+- **Written 0,** it stops at the next vertical blank. /RESET and STOP stop it.
+- **The vertical blank and line interrupts** carry on as usual underneath.
+- **A handle that isn't a valid image** (its header's magic or counts wrong) shows nothing: SPLASH reads 0 at once and
+  STATUS's SURFBAD is set.
 
-**The ROM** (32 KB, made from the logo by `backplane/bios/splash/splashgen.py`, which also writes the FPGA's
-`$readmemh` file and the emulator's copy), version 3:
+**The image** (32 KB, version 3, made from the logo by the OO-1's `splashgen.py`, which the ROM work ports; it also
+writes the emulator's copy):
 
 | Offset | Contents |
 |---|---|
 | `$0000` | Header, 32 bytes: `OOES`, version, part and curve counts, glint band width, frame count (300), glint start frame and speed, fade length (log2), shake start frame and curve |
-| `$0020` | Palette: 48 entries in the card's 12-bit format. 0–15 the logo's ramp (0 the background), 16–31 the bright ramp for the flash and the glint, 32–47 the ink |
+| `$0020` | Palette: 48 entries in the card's 12-bit format. 0-15 the logo's ramp (0 the background), 16-31 the bright ramp for the flash and the glint, 32-47 the ink |
 | `$0080` | Parts, up to 8 of 12 bytes: image offset, width, height, home X and Y, start frame, flags (mirrored: from the right; zoom: the curve scales it; ink: the ink ramp; which curve) |
 | `$00E0` | Curves, up to 4: offset and length |
-| `$00F0` | Curve data, 2 bytes a frame since a part's start. A moving part's: an offset from home in x (11 bits, signed), blur (0–6), flash, visible. A zooming part's: 1/scale in 256ths, ink level (0–15), visible. After its end, a part sits at home, sharp and whole. The shake curve moves every part in y |
-| then | Images at 2 bits a pixel (coverage 0–3), rows padded to a byte, leftmost pixel in the high bits. The two Os share one image |
+| `$00F0` | Curve data, 2 bytes a frame since a part's start. A moving part's: an offset from home in x (11 bits, signed), blur (0-6), flash, visible. A zooming part's: 1/scale in 256ths, ink level (0-15), visible. After its end, a part sits at home, sharp and whole. The shake curve moves every part in y |
+| then | Images at 2 bits a pixel (coverage 0-3), rows padded to a byte, leftmost pixel in the high bits. The two Os share one image |
 
-**The pixel rule**, per part on each pixel, after the shake:
+**The pixel rule** (carried), per part on each pixel, after the shake:
 
 - **A part moving across:** the image's coverage summed over a box of 2^blur pixels centred on the part's source
-  column, times 5, shifted right by blur. In the FPGA the box is a running sum: each part streams its row through
-  a 64-pixel delay line, adding the pixel coming in and subtracting the one leaving, so it costs no extra memory
-  reads. At most three such parts touch one line.
-- **The zooming part (the stamp):** scaled about its centre, the source column and row stepping 1/scale a pixel
-  (in the FPGA, two accumulators, one stepped each pixel and one each line: no multiplies, one read a pixel). Its
-  coverage times 5 times (level + 1) / 16. The tilt is drawn into its image, so there's no rotation.
-- Either gives an intensity of 0–15. With the flash, the part uses the bright ramp; with ink, the ink ramp. The
+  column, times 5, shifted right by blur. In the FPGA the box is a running sum: each part streams its row through a
+  64-pixel delay line, adding the pixel coming in and subtracting the one leaving, so it costs no extra memory reads.
+  At most three such parts touch one line.
+- **The zooming part (the stamp):** scaled about its centre, the source column and row stepping 1/scale a pixel (in
+  the FPGA, two accumulators, one stepped each pixel and one each line: no multiplies, one read a pixel). Its coverage
+  times 5 times (level + 1) / 16. The tilt is drawn into its image, so there's no rotation.
+- Either gives an intensity of 0-15. With the flash, the part uses the bright ramp; with ink, the ink ramp. The
   brightest part wins (a later one on a tie), so the stamp's faint ghost passes behind the logo.
 - Then the glint, a diagonal band 40 pixels wide moving 16 pixels a frame from frame 170, moves the logo's covered
   pixels to the bright ramp. Over the last 8 frames the intensity scales down to 0.
 
-`splashgen.py`'s `Rom.render_frame()` is the reference, and the emulator matches it pixel for pixel
-(`test_video`).
+The card reads the image from card memory as it likes (it may copy it into its own fast memory when the splash
+starts). `splashgen.py`'s `Rom.render_frame()` is the reference, and the emulator matches it pixel for pixel.
+
+**Why from the system flash.** The logo is then the ROM's, changed by a ROM update and not a card's firmware update;
+the card's firmware carries no picture; and batch 2's page layout already has a place for it. The cost is the READY
+wait before the first frame, which the ROM waits for anyway, and 3 ms of DMA. The other way, the image in the card's
+own flash, as the sound card keeps the boot sound, was batch 4's open point 10's alternative, not taken.
 
 #### The splash's sound ####
 
-**Decided (2026-11-23, the owner's answer 12 on the sound device):** the sound card's firmware plays it, from the
-card's own flash: the same samples and the same sequence as before, on the firmware's own clock. It sounds the same,
-and isn't sample-identical. The BIOS loads nothing: `splash.s` writes the card's CTRL RESET, waits for READY (250 ms
-at most, else the splash runs silent), and at the vertical blank the splash's frame 0 begins on sends one record,
-BOOTSOUND. Break stops it early, as it stops any sound (QUIET's CTRL RESET).
+**OO-2 (decided 2026-12-02, batch 4's dispositions): carried** from the OO-1's decision (2026-11-23, the owner's answer
+12 on the sound device): the sound card's firmware plays it, from the card's own flash, on the firmware's own clock: the
+same samples and the same sequence as the OO-1's. The ROM loads nothing for it: it strobes the sound card's DP_CTRL
+RESET, waits for READY (else the splash runs silent), and at the vertical blank the splash's frame 0 begins on sends one
+record, BOOTSOUND ([the sound card](#the-beep-the-bell-and-the-built-in-sounds)). Break stops it early, as it stops any
+sound.
 
 **The scene.** Four MotoGP bikes scream past, one for each part of the logo, each panning on its own and changing
 pitch as it passes (Doppler, with a real engine's rpm climbing and its upshifts, the quickshifter's crack and the
 ignition cut); then the stamp comes down with a push of air and lands with a thunk, a rubbery smack and the handle's
 wooden knock. All of it is gone by about 2.4 s; the rest of the splash is quiet. The samples are synthesised from
-measurements of the real thing, the same bytes every build: `backplane/bios/splash/docsamples.py` and `docgen.py`
-make them, `tools/sndflash/` holds the image and the sequence's tables, and `tools/mksndflash.py` turns them into the
-emulator's flash (`sound_flash.h`). The 80 KB image left the system flash with BIOS 0.21: blocks 24–28 are erased.
+measurements of the real thing, the same bytes every build, by the OO-1's tools (`docsamples.py`, `docgen.py`,
+`mksndflash.py`), which the sound card's firmware work ports. **The system flash holds none of it:** the samples left
+it with the OO-1's BIOS 0.21, and batch 2's pages 9-11 are free again ([the ROM's pages](#the-roms-page-registers)).
 
-*Earlier:* revision 1's 6510 played a SID version of the scene and revision 2's an ES5503 version, both loaded by the
-ROM. Neither card was built; revision 2's record is [sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md), and this file's history has the
-players.
+### Reset, firmware and the emulator ###
+
+- **Reset:** the protocol's ([reset](#reset-and-apple-iie-mode)), and the card's own registers as [above](#video-registers).
+  Power-on and FWRESTART empty card memory: the ROM allocates the console's surfaces afresh.
+- **The firmware** is the card's logic, in two images in its flash ([the protocol's firmware](#firmware)); on an FPGA
+  card that is its configuration and the program of any processor inside it ([video-card-hw.md](video-card-hw.md#the-firmware-on-an-fpga)).
+- **The emulator** (batch 6) builds the card on the protocol's base: the OO-1's `VideoCard` drawing code carries over,
+  with handles where it read card addresses, the draw commands added, and the aperture answered with its one wait
+  state and no misses until the card's RTL gives their pattern ([clock-8mhz.md's question
+  3](clock-8mhz.md#open-questions)).
 
 
 ## Sound ##
 
-**Decided**
+**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 7, 13a, 13c, 13d, 15 and 16):** the sound card is the OO-1's
+revision 3, on [the device protocol](#the-device-protocol); it stays commands and DMA only, with no aperture; it has
+**8 MB** of card memory, with no smaller version; its first OO-2 firmware plays **Amiga MOD files** (four channels of
+8-bit samples, by a command like playing a `.sid`); and a SNES sound core is reserved in its command set. **OO-2 (decided 2026-12-02, batch 3's 14, 16 and 21):** its typed loads become handles in card memory, its command and
+event numbers are kept in the class's ranges, the 6510's JAM moves into the class's own errors; DMA channel 2 is the
+card's. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** everything else in this section. Batch 4's open points were those choices, all decided as recommended.
 
-- **The card is a device** (revision 3, ID `$A3`; the owner, 2026-11-21): it presents itself as one device with
-  features, and a caller never knows what is inside it. Data goes in by DMA; everything is played and controlled by
-  commands; events come back (done, markers, counts, underruns, requests for data). There is no raw mode and no
-  window into card memory.
-- **Revision 3 only** (the owner, 2026-11-23): revisions 1 and 2 never existed as hardware. The ROM, OODOS, OOLIB and
-  the emulator drive revision 3 alone; the revision 1 and 2 equates were removed at the end of the system's branch,
-  and the emulator's revision 1 and 2 host interface in the cleanup pass (2026-11-25). Revision 2's design is kept
-  as a record in [sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md).
-- **Two SIDs and a 6510** stay, hidden: the 6510 runs `.sid` tune code, PSID and RSID, at a C64's speed, with the
-  card managing it. An **ES5503** with 128 KB of wave RAM plays samples, and a **stream decoder** raw PCM and MP3.
-- **The SIDs go through the codec's ADC** into the card's digital path, so they are mixed, EQ'd, in the vis page and
-  under the master volume with everything else.
-- **The part is open** (the owner: "treat it like the Video Card"): a microcontroller, an FPGA, or both. The card's
-  logic is called **the firmware**, and lives in the card's own flash, in two images; updating it through OODOS is a
-  feature. A bad image leaves the old one booting.
-- **A store** of 2, 4 or 8 MB holds what is loaded (tunes, samples, effects, note blocks, streams' rings), its size in
-  MEMSIZE.
-- **The beep is the card's** tone generator, and the console's bell a sound of its own. No card, no sound, not even a
-  beep. The USB card's speaker stays for Apple II mode and the diagnostics' U5.
-- **Old software may break:** nothing was placed to keep revision 2's interface working.
-- The rest of what was decided, and when, is [Sound card revision 3's decisions](#sound-card-revision-3s-decisions).
+<a id="sound-card-revision-3"></a>
 
-**Why a 6510 on the card.** A `.sid` file is 6502 code (the tune's own player), not data, so playing it needs a CPU
-running at a C64's speed with the SIDs in its own map. The main CPU can't: the I/O hole collides with tunes loaded
-there, the SIDs can't appear at `$D400` inside a window, sample tunes time their `$D418` writes for 1 MHz, and many
-players use the NMOS 6510's undocumented opcodes, which are NOPs on the W65C02S. The card's 6510 runs from the SID
-clock, PAL 985,248 Hz or NTSC 1,022,727 Hz, a cycle a SID clock. Its player does what a C64 would leave a tune (the
-free page, the vectors, the port, CIA 1's timer, a frame interrupt, the KERNAL's interrupt path), as the emulator's
-`sid_file.h` stub did.
+**What carries, unchanged in what it does:** the card is one device with features, and a caller never knows what is
+inside it (the owner, 2026-11-21); the 6510 runs `.sid` tune code, PSID and RSID, at a C64's speed, with the
+firmware's player; two SIDs, heard through the codec's ADC, so they are mixed, EQ'd, in the vis page and under the
+master volume with everything else; an **ES5503** with 128 KB of wave RAM plays samples; a **stream decoder** plays raw
+PCM and MP3, gaplessly, in chunks; the sound bank's effects and the voice manager share the chips; music plays note
+blocks; the tone generator beeps and the bell rings; the mix, the EQ and the vis page; two firmware images in the
+card's flash; every timed thing on the card's own clock, so results don't depend on the host. **What changes:**
+revision 3's registers and byte FIFOs become the protocol's registers and rings; its objects, named by slots, become
+handles; its store of 2, 4 or 8 MB is 8 MB; its device commands become the protocol's; the JAM error moves; MOD
+playback is added; the firmware image's header is the protocol's `OOFW`. Revision 3's records on the OO-1 (its
+decisions' history, OODOS 0.17's driver, the emulator's as-built notes) are the OO-1's: oo-1 v1.0.1 keeps them.
 
-**In Apple II mode** the card is idle and its block hidden; entering the mode pulses /RESET.
+**Why a 6510 on the card,** carried: a `.sid` file is 6502 code, the tune's own player, not data, so playing it needs a
+CPU at a C64's speed with the SIDs in its own map. The main CPU can't: the SIDs must appear at `$D400` in the tune's
+own 64 KB, sample tunes time their `$D418` writes for 1 MHz, and many players use the NMOS 6510's undocumented
+opcodes, which the 65C816 doesn't have. The card's 6510 runs from the SID clock, PAL 985,248 Hz or NTSC 1,022,727 Hz,
+and its player gives a tune what a C64 would (the free page, the vectors, the port, CIA 1's timer, a frame interrupt,
+the KERNAL's interrupt path).
 
-### Sound card revision 3's decisions ###
+### The card at a glance ###
 
-The owner's decisions on the sound card as a device, moved here from its spec and build plan (hw/future/, removed in
-the cleanup pass, 2026-11-25, once their text was home). The question numbers are kept, since the records cite them.
-
-#### Decided on the draft (2026-11-21) ####
-
-The owner's answers to the draft's first questions, in the owner's words where given:
-
-- **No compatibility placement.** "I dont care about old code, there really isnt any, it can break." The registers
-  are laid out from the block's start; nothing is placed to keep old software quiet.
-- **Card memory:** 2, 4 or 8 MB, "like the video card (a size register), 8 MB max."
-- **The part:** not pinned; "possibly an FPGA, like the video card and OO-AP, doing the 6510, the ES5503 and the SIDs
-  all in one package. The spec says what the card does, not the part."
-- **Hardware:** "treat it like the Video Card here as well, its good to know the specs, but assume the hardware can
-  be built to support those specs." So a stream, the ES5503 and the SIDs play at once, and revision 2's mutual
-  exclusion goes.
-- **The SIDs through the codec and ADC:** "yes." So a one-SID tune plays on SID A alone, heard in both ears.
-- **Firmware:** in the card's own flash. "OODOS loads nothing onto the card" only meant OODOS shouldn't have to load
-  firmware at every boot when it can live on the device's own storage; updates through OODOS (`SN_FIRMWARE`,
-  `SNDFW.COM`) are simply a feature, not a rule against OODOS ever sending the card code.
-- **GW-BASIC's voice:** "a tone generator, as long as it doesn't add complexity"
-  ([hw/oodos.md, GW-BASIC](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#gw-basic)).
-- **No card:** "no sound, not even a beep."
-- **Bare metal:** the card's command records documented as its interface; BIOS entry points for BEEP and STOP-ALL
-  ([Bare metal](#bare-metal)).
-- **RSID:** "played as today at first, fuller C64 support later."
-- **The beep** is done by the sound card (a device command), not the USB card; GW-BASIC's BEEP and the console's
-  bell go there.
-- **The impacts named** (the owner's list): the hardware (a new revision; sound-rev2.md stays revision 2's record),
-  the emulator's card model and the WebUI's Play .sid and audio, the BIOS (the sound diagnostics, the splash's card
-  check), OODOS's function 82 (the raw `SN_LOAD`, `SN_START`, `SN_SEND`, `SN_HOLD`/`SN_GO`, `SN_WAVE` and
-  `SN_DOCHOOK` removed, under AGENTS.md's rule, before 1.0), OOLIB (the music driver and `sid.s`'s stub retired,
-  `PB_*` onto the device's status), PLAYSID, SYSINFO, the books, the tests (the SID corpus must still play
-  identically), GW-BASIC's SOUND, PLAY and BEEP. OO-Amp's port is its own step, in its own repo.
-- **The steps, in order:** the spec (measuring today's driver and the ES5503 first), the emulator's card model,
-  OODOS's and OOLIB's device layer, the BIOS, PLAYSID and the books, GW-BASIC's sound, the site. The build took them
-  as three branches ([the rulings](#the-owners-rulings-on-the-build-2026-11-23), 1).
-
-**The noise seed** (the owner, 2026-11-21), decided on the way: the SID voice-3 noise seed (BIOS 0.18's `$C818`
-`$A2`, OODOS's `SN_NOISE`, OOLIB interface 15's addition, GW-BASIC 7f's RANDOMIZE SOUND) was removed plainly, in a
-small branch of its own before this work: "a feature that never saw the light of day." No withdrawn slots and no
-compatibility notes; the numbers were simply free again, and only the BIOS's version moved. The random number comes
-from hardware instead: the ATECC608 on the north bridge's I²C ([above](#the-random-source)).
-
-#### The draft's questions, decided ####
-
-The owner, 2026-11-21: "recommendations as listed for the sound spec." Each question's recommendation is the
-decision; where the build later changed it, the note says so.
-
-- **Q1.** **The ID:** `$A3`, "revision 3". The owner's 2026-11-07 rule ("`$A3` and up keep what `$48–$63` mean")
-  lapses with "it can break"; the high nibble stays `$A`, the module, which the BIOS and OODOS use to find the card.
-- **Q2.** **One code base for the card's logic and the emulator:** `sound_fw` written as portable C++ with no emulator
-  dependencies (as `es5503` is): if the card's part runs C++, it is the card's code; if it is an FPGA, it is the
-  design's reference model, and the FPGA is tested against it. Either way its arithmetic (the EQ's precision, the
-  resampling, the ADC path's level) is the card's, bit for bit.
-- **Q3.** **Typed operations, not a pass-through:** OODOS checks addresses, owns channel 2, keeps the claims and the
-  warm boot, and the device's command set may change behind them. A pass-through would make the card's commands
-  OODOS's stable interface.
-- **Q4.** **Claims:** `SN_CLAIM` kept for exclusivity between a program and an RSX: `SC_TUNE` (bit 0, `SC_6510`'s,
-  renamed), `SC_STREAM`, `SC_MUSIC`; `SC_DOC` retired. Effects and the beep need no claim. (The clean table put
-  `SC_MUSIC` at `$04`, the bit `SC_DOC` had.)
-- **Q5.** **`SN_STOP`** kept as "stop the tune" (TUNE_STOP), the nearest to stopping the 6510 and silencing the SIDs.
-  (Operation 7 in the clean table.)
-- **Q6.** **The mailbox's leftovers:** `EK_SOUND`'s mailbox meaning, `EV_SMBOX`, `EV_SMMS`, `EV_SMCNT` and
-  `ES_NOQUEUE` retired with `SN_SEND` (their bytes reserved, 0), and the tune's and music's status given new bytes
-  (+116–123), not the old ones. (+108–112 later took the stream's last NEED: [the event
-  area](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#function-82-one-clean-table).)
-- **Q7.** **The `MU_` calls** kept, rebuilt on note blocks, so programs and tests that use them carry over; the
-  driver itself retired.
-- **Q8.** **The note block's units:** lengths and gate times in µs, 32 bits; frequencies as Hz × 16 in 24 bits, or a
-  note number; up to 8 logical voices a block.
-- **Q9.** **The SID effect format:** our own step table ([below](#the-sound-banks-definitions)), with a Linux
-  converter later; tracker formats wait for codec 2 (MOD), as OOLIB's question 5 said. *(Codec 2 retired (the interface audit, M1, the owner 2026-11-29):
-  a stream's codec is 0 or 1, 2 up unassigned; a MOD player would be a command group of the card's own, after 1.0.)*
-- **Q10.** **A tune's length:** TUNE_PLAY takes an optional length and fade from the program (a `.sid` has no end);
-  the card reports ms played and play calls. A song-length list is the program's, not the card's.
-- **Q11.** **Gapless MP3 trimming:** yes, the encoder delay and padding taken off when the file's gapless header
-  gives them; none otherwise.
-- **Q12.** **Older cards:** OODOS and the BIOS drive revision 3 only (as with video revision 2). (The emulator kept
-  revisions 1 and 2 for their tests at first; they went under the owner's standing rule of 2026-11-24.)
-- **Q13.** **The SIDs' model:** the card sets the chips' model (6581 or 8580) per tune, as the `.sid` header asks,
-  and IDENTIFY says it can; with an FPGA's SIDs that is a setting, with drop-in chips a configuration sequence where
-  the chip takes one.
-- **Q14.** **Loading from a file:** later, an operation that takes an open FCB and a length and sends the records to
-  the card through OODOS's own buffer, so a program needs no memory for a 64 KB tune or a large sample set. Not
-  built.
-- **Q15.** **What /RESET keeps:** the store's objects, as the storage card keeps its mounts; OODOS's cold boot sends
-  FREEALL. Power-on and FWRESTART empty it.
-
-The owner also asked where a microcontroller (an RP2350B, say, with 520 KB of SRAM) gets the 2, 4 or 8 MB store:
-QSPI PSRAM on its second chip-select ([An example build](#an-example-build)).
-
-#### The interface details, decided (2026-11-23) ####
-
-- The owner: "recommendations as listed, with the clean table". The layouts the draft left open
-  ([The records' layouts](#the-records-layouts)) are approved as written, with function 82 laid out afresh as one
-  table of 34 operations (`SN_OPS` 34), removed numbers reused and none kept refused; FWRESULT at `$11`; `SC_MUSIC`
-  `$04`; a rest entry of 5 bytes.
-- Added: `SN_REFUSED`, A = `$FD` and X = the card's error, when the card refuses a command.
-- "Notes waiting" leaves out the note sounding; branch C checked GW-BASIC's PLAY(n) against the IBM manual (the
-  manual is silent; GW-BASIC counts the one sounding itself: [hw/oodos.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#gw-basic)).
-
-#### The owner's rulings on the build (2026-11-23) ####
-
-The owner's answers to the build plan's questions: "recommendations as listed, with the clean table".
-
-1. Three branches: the emulator, the system (the ROM, OODOS, OOLIB, the utilities, the books), GW-BASIC; then the
-   release, every catalog card rebuilt on OODOS 0.17.
-2. "Plays identically" means the 6510's SID writes and each chip's own output; the mix's hash was re-based once. The
-   6510's decode is today's for now, and the sweep counts the tunes the spec's map would change.
-3. **Function 82 is one clean table, grouped by job** (operations 0–33, `SN_OPS` 34), renumbered before OODOS 1.0 on
-   the owner's word: removed numbers reused, no gaps, nothing kept "refused". `SN_REFUSED` (`$FD`, X the card's
-   error) added. The parts: `SC_TUNE` `$01`, `SC_STREAM` `$02`, `SC_MUSIC` `$04`. (The ruling had every rebuilt
-   caller check OOLIB interface 18 and refuse an older OODOS; those checks were removed in branch B's review under
-   the owner's pre-1.0 rule of 2026-11-24: there is no older OODOS before 1.0. The version is reported, not
-   checked.)
-4. `SN_BEEP` waits until the beep has ended.
-5. Break's QUIET writes CTRL's RESET (one write, no record, so a record half written by a program is dropped, not
-   continued); OODOS's cold boot strobes it first for the same reason; `$C818`'s STOPALL still sends the record.
-6. The BIOS's entries: `$C818` with X = `$A2` is BEEP, 800 Hz for A × 10 ms (A = 0: 250 ms); X = `$A3` STOPALL.
-7. OOLIB's `MU_NOTE` and `MU_TONE` send their note at once; `MU_BLOCK` is added; there is no `MU_FLUSH`. `SID_PLAN`
-   stays as a thin call.
-8. The revision 1 and 2 equates are removed at the end of the system's branch.
-9. The boot sound: the same samples and sequence, played by the firmware ([above](#the-splashs-sound)).
-10. The interface details approved as one table ([above](#the-interface-details-decided-2026-11-23)).
-11. The build's deviations from the spec approved as one block: the separate classes (`sound_card3`, `sound_fw`,
-    `sid_plan`, `sound_flash.h`) and `Machine::sound_device()`, the firmware's port, the reply wait and the handler's
-    tags, the frame's status requests, the sound line's options.
-12. The expectation changes approved as blocks, exactly as listed in their units; OO-Amp's port scheduled right
-    after the system's branch.
-
-### Sound card revision 3 ###
-
-Status: **built in the emulator** (2026-11-24: OODOS 0.17, OOLIB interface 18, ROM BIOS 0.21, the card's firmware
-1.0; [hw/oodos.md, "Sound card revision 3, as built"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#sound-card-revision-3-as-built) has the units); the hardware is
-proposed, as a spec the part meets. This section is the design record, moved here from the card's spec
-(hw/future/sound-device.md, removed in the cleanup pass, 2026-11-25). OODOS's side is [hw/oodos.md, "OODOS
-0.17"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#oodos-017-sound-card-revision-3), OOLIB's [hw/oolib.md, "Sound"](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oolib.md#sound), the ROM's
-[hw/diag.md](diag.md#the-rom-bios-021-sound-card-revision-3), the tests [hw/testing.md](https://github.com/jeffersonjhunt/ooe-6502/blob/v1.0/docs/testing.md#sound-card-revision-3s-tests).
-The Technical Reference's [chapter 7](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/07-sound.md) has the registers, the commands,
-the events and the errors; the Programmer's Guide's [function
-82](https://github.com/jeffersonjhunt/oodos/blob/v1.0/docs/oodos-programmers-guide/07-function-reference.md#bdos-82) and [chapter
-8](https://github.com/jeffersonjhunt/oodos/blob/v1.0/docs/oodos-programmers-guide/08-game-services.md#sound) what a program sees.
-
-#### What revision 3 is ####
-
-| Area | Revision 2 (designed, never built) | Revision 3, the device |
-|---|---|---|
-| What software sees | the SIDs' registers, the 6510's RAM, a mailbox, a PCM FIFO, the ES5503's port, EQ and vis registers | one device: commands in, data in by DMA, events out. Nothing inside is reachable |
-| Who runs the chips | the host, or code the host loads onto the 6510 | the card's own logic, the firmware. The 6510 runs only `.sid` code, PSID and RSID |
-| What implements it | an RP2350 | open: a microcontroller, an FPGA (as the video card's), or both, with the 6510, the ES5503 and the SIDs possibly in one package |
-| Loading code onto the card | OODOS's `SN_LOAD`, `SN_START`; OOLIB's music driver and `.sid` stub | none at boot: the firmware lives in the card's own flash; an update through OODOS is a feature |
-| Window into card memory | RAMADDR/RAMDATA, DOCADDR/DOCDATA | none |
-| Sharing | one part, one owner; PCM and the ES5503 exclude each other | the card shares the chips: a tune on one SID while effects play on the other SID or the ES5503 |
-| Card memory | 64 KB 6510 RAM, 128 KB wave RAM, 128 KB FIFO | 64 KB and 128 KB as before, plus a store of 2, 4 or 8 MB, its size in a register, as the video card's |
-| The SIDs' sound | analog, mixed after the card's digital path | through the codec's ADC into the digital path: mixed, EQ'd, in the vis page, under the master volume |
-| Streams | fed through a 128 KB FIFO: 0.74 s of CD audio | gapless chunked streams, the card asking for the next chunk, underruns reported |
-| Sound bank | none | SID effects and ES5503 samples loaded once, "play effect X", voices managed across both chips |
-| Music | OOLIB's driver on the 6510, a mailbox byte at a time, 16-bit lengths | a block of notes in one transfer, 32-bit lengths, one done signal, note counts |
-| Beep | the USB card's speaker, timed by the CPU | a sound card command; GW-BASIC's BEEP and the console's bell go there. No card, no sound |
-| ID | `$A2` | `$A3` ([Q1](#the-drafts-questions-decided)) |
-| DMA | channel 2, a standing request at DRQSEL 0 and 2 | channel 2, asking only while a transfer is open and the card has room |
-| Interrupt | IRQH bit 2: mailbox byte, ES5503 | IRQH bit 2: events waiting |
-
-#### Goals ####
-
-- The card presents itself as one device with features. The caller never knows what is inside it.
-- Data goes in by DMA. Everything is played and controlled by commands. Events come back: done, markers, counts,
-  underruns, requests for data.
-- No raw mode. OODOS loads nothing onto the card at boot (the firmware lives in the card's own flash), and there is
-  no host window into card memory. Updating that firmware through OODOS is a feature.
-- The 6510 stays, hidden, running `.sid` tune code, RSID as well as PSID, with the card managing it. RSIDs play as
-  revision 2's did at first; fuller C64 support comes later.
-- Songs bigger than card memory play gaplessly, fed in chunks.
-- Every `.sid` tune that played on revision 2's register path plays identically: the 61,201-tune corpus is the
-  acceptance test, in the owner's sense of identical ([ruling 2](#the-owners-rulings-on-the-build-2026-11-23)).
-- The interface follows the video card's conventions: registers from the start of the card's block, the ID at `$7F`,
-  little-endian multi-byte fields, a data port served by DMA, ISR/IEN interrupts on the card's IRQH bit, a size
-  register for card memory, sizes in 24 or 32 bits. It follows the storage card where the storage card already
-  fronts a controller: commands run on the card, an ERROR code, READY after start-up, a reset strobe, and objects
-  that survive /RESET.
-- One program's view: function 82's `SN_` operations, OOLIB's `MU_`, `PB_` and `SID_` calls, and GW-BASIC's SOUND,
-  PLAY and BEEP all sit on the same device commands. Bare-metal code (WOZMON, the ROM) uses the command records
-  directly: they are the card's documented interface.
-- Results don't depend on the host's speed or the emulator's audio rate.
-
-**Out of scope:** the real card's schematic and the part that implements it, OO-Amp's port (its own repo), a MOD
-player (a later command group of the card's, not a codec: codec 2 retired by the interface audit, M1, the owner 2026-11-29), Apple II mode sound, and the random-number source that replaced the noise seed.
-
-#### The card's logic ####
-
-The spec says what the card does, not the part (the owner, 2026-11-21: "treat it like the Video Card here as well,
-its good to know the specs, but assume the hardware can be built to support those specs"). The part is open: a
-microcontroller, an FPGA as the video card and OO-AP have, or both, doing the 6510, the ES5503 and the SIDs possibly
-all in one package. Here **"the firmware"** means the card's logic, whatever implements it, and a **firmware update**
-replaces it.
-
-What the card does, as specs the hardware meets:
-
-- **The backplane:** the registers below, answered within the bus's read budget, with /WAIT where a card may pull it
-  ([wait states](#wait-states-and-the-read-budget)); the DATA port taking a byte a cycle (or a word with WIDE) for as
-  long as a transfer lasts.
-- **The 6510:** cycle-exact at the SID clock (PAL 985,248 Hz or NTSC 1,022,727 Hz) with its C64-like map.
-- **The SIDs:** two (6581 or 8580 behaviour), each register write reaching the chip on the 6510's cycle.
-- **The ES5503:** 32 oscillators and 128 KB of wave RAM.
-- **The digital path at 48 kHz:** the ES5503's output, raw PCM, MP3 decoding, the tone generator, the SIDs from the
-  ADC, then the EQ, the vis tap, the volumes and the mix, all at once, out through the codec.
-- **The sequencers:** music, effects and the voice manager, stepped each millisecond.
-- **Time:** every timed thing on the card's own clock, never the host's.
-
-##### An example build #####
-
-*One way to meet the spec, not a choice: the part stays open. Part names, PSRAM bandwidth and latency are from memory,
-to be checked when a card is built.*
-
-- **A microcontroller build.** An RP2350B-class MCU runs the firmware straight from the card's QSPI flash
-  (execute-in-place through its cache) and keeps its working state (the FIFOs, the voice and queue tables, the
-  decoder's state, the output buffers) in its own on-chip SRAM, about 520 KB.
-- **Where an MCU gets the store.** One QSPI PSRAM part on the RP2350's second QMI chip-select, memory-mapped through
-  the same cache: 2, 4 or 8 MB parts exist, and the interface addresses up to 16 MB. The part fitted sets MEMSIZE. The
-  host's DMA lands in the store through the card's DATA port.
-- **Why PSRAM is fast enough for the store.** CD-quality PCM is about 176 KB/s and the host bus's DMA a few MB/s at
-  most; a QSPI PSRAM moves tens of MB/s, far above both.
-- **Why the 6510's RAM and the wave RAM aren't in it.** The 6510 (64 KB) and the ES5503 (128 KB wave RAM) read their
-  memory at their own clock, cycle by cycle, with no room for PSRAM's latency. Each has its own fast SRAM (or an
-  FPGA's block RAM or SRAM). The store feeds them: a tune is copied into the 6510's RAM at play, a sample into wave
-  RAM when an effect needs it.
-- **An FPGA build** (the owner's alternative, as the video card and OO-AP have): the FPGA carries the 6510, the SIDs
-  and the ES5503, with the store in SRAM or PSRAM beside it, as the video card carries its 2 MB; a small MCU or a soft
-  core may run the command parser, the sequencers and the MP3 decoder.
-
-##### The SIDs and the codec #####
-
-- Two SIDs on the card, driven only by the card (for the 6510's writes and the card's own voices).
-- A stereo **codec with an ADC** instead of revision 2's DAC alone (the owner: "SIDs through the codec and ADC:
-  yes"): the DAC plays the digital path, and the ADC takes the two SIDs' outputs back in, so the SIDs go through the
-  same mix, EQ, vis tap and master volume as everything else. So the vis page shows the SIDs too, a mono tune is
-  heard in both ears without writing SID B, and the master volume no longer scales `$D418`'s nibble (which changed a
-  6581's samples). The path's delay is the same for every SID sound, so tunes stay in time with themselves.
-
-##### Flash and the update #####
-
-- The firmware is in the card's own flash: two images (A and B), a settings page, and the built-in sounds (the boot
-  sound's samples, which left the system flash with BIOS 0.21, the console's bell, and a small default sound bank).
-- **The update** is a command set: `FW_BEGIN` opens a transfer of the image through DATA and `FW_COMMIT` ends it. The
-  card writes the image into the slot it isn't running from, checks its CRC-32 and its header (the card type and a
-  version), and only then marks it the one to boot; the next power-on or `FWRESTART` boots it. A bad image leaves
-  the old one booting. `SNDFW.COM` sends the file through function 82 (`SN_FIRMWARE`).
-- A recovery path for a card whose images are both bad is the hardware's own (a programming header), not
-  software's.
-- **The firmware's version** is in IDENTIFY's reply and in FWVER, so the BIOS, SYSINFO and the diagnostics show it.
-
-#### Card memory ####
-
-##### What the card holds #####
-
-| Memory | Size | Holds |
-|---|---|---|
-| The 6510's RAM | 64 KB | the running tune |
-| Wave RAM | 128 KB | the ES5503's samples in use (the chip's bank bit allows 128 KB) |
-| Working memory | the card's own | DMA's landing buffer, the decoder's state, the output buffers, the voice and queue tables, the FIFOs |
-| **The store** | **2, 4 or 8 MB** (as the video card, a size register; 8 MB the most) | loaded tunes (the files themselves), the sound bank's samples and effect tables, music blocks, and each stream's ring of chunks |
-
-MEMSIZE says what is fitted, in 64 KB units (32, 64 or 128), as the video card's does; software reads it and never
-assumes a size. Wave RAM is a cache of the store: a sample in the bank is copied into wave RAM when an effect needs it,
-so the bank can be bigger than 128 KB. A tune's file stays in the store, and its image is put into the 6510's RAM at
-each play, so a tune can be restarted or a song changed without the host sending it again.
-
-##### The streaming arithmetic #####
-
-| Stream | Bytes a second | 128 KB (rev 2's FIFO) | 2 MB | 4 MB | 8 MB |
-|---|---|---|---|---|---|
-| PCM 44.1 kHz, 16-bit, stereo | 176,400 | 0.74 s | 11.9 s | 23.8 s | 47.6 s |
-| PCM 48 kHz, 16-bit, stereo | 192,000 | 0.68 s | 10.9 s | 21.8 s | 43.7 s |
-| PCM 22.05 kHz, 8-bit, mono | 22,050 | 5.9 s | 95 s | 3.2 min | 6.3 min |
-| MP3 128 kbit/s | 16,000 | 8.2 s | 2.2 min | 4.4 min | 8.7 min |
-| MP3 320 kbit/s | 40,000 | 3.3 s | 52 s | 1.7 min | 3.5 min |
-
-(The store isn't all the stream's: the bank and the tunes share it. The table is the stream alone.)
-
-On the bus a chunk goes in at a byte a cycle by demand DMA: 176,400 bytes a second is about 2.2% of the 8.18 MHz (2.5% of the 7.16 MHz)
-bus. Under OODOS a chunk goes in pieces of 4 KB with the CPU free between them, so that no millisecond tick is lost
-([chapter 5](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/05-dma.md#under-oodos)): 43 pieces a second for CD audio. Even 2 MB
-holds 12 s of CD audio, sixteen times revision 2's FIFO, so a program that reads its file in 32 KB chunks has
-seconds in hand at any size.
-
-#### The host interface ####
-
-##### The registers #####
-
-The card keeps module A and its block, `$C500–$C57F`, laid out from the block's start as the video card's are;
-nothing of revisions 1 and 2 is kept. Every offset not named reads 0 and ignores writes.
-
-| Offset | Address | Name | Access | What it is |
-|---|---|---|---|---|
-| `$00` | `$C500` | CTRL | R/W | bit 0 DRQ: DATA asks for DMA while a transfer is open and there is room. Bit 6 FWRESTART, a strobe: the firmware starts again (READY clear until it is up). Bit 7 RESET, a strobe: see [Boot, reset and Apple II mode](#boot-reset-and-apple-ii-mode). The rest read 0 |
-| `$01` | `$C501` | STATUS | R | bit 0 READY: the firmware is up. Bit 1 CMDRDY: the command FIFO has room for a whole record (256 bytes). Bit 2 EVT: an event record is waiting. Bit 3 XFER: a transfer is open. Bit 4 DATA: DATA can take a byte now. Bit 5 EVLOST: events were lost since the last LOSTCLR command. Bit 6 ERR: the last record was refused before it ran (ERROR says why). Bit 7: the card is interrupting (ISR AND IEN) |
-| `$02` | `$C502` | ERROR | R | why the last record was refused at the door: 0 none, or a code from [Errors](#errors) |
-| `$03` | `$C503` | CMD | W | a command record's bytes, in order. A record runs once its last byte is in |
-| `$04` | `$C504` | CMDFREE | R | the command FIFO's room in bytes, 255 meaning 255 or more |
-| `$05` | `$C505` | EVT | R | the event FIFO's next byte, which a read takes. With none waiting it reads 0 (kind 0, "none") |
-| `$06` | `$C506` | EVTLEN | R | the bytes waiting in the event FIFO, 255 meaning 255 or more |
-| `$07` | `$C507` | DATA | W | the open transfer's bytes. DMA channel 2 serves it. A byte with no transfer open, or no room, is dropped |
-| `$08–$0A` | `$C508` | XLEFT | R | the bytes the open transfer still wants, 24 bits, low byte first; reading `$08` latches all three |
-| `$0B` | `$C50B` | XTAG | R | the tag of the command that opened the transfer |
-| `$0C` | `$C50C` | IEN | R/W | the interrupts on, the same bits as ISR |
-| `$0D` | `$C50D` | ISR | R; write 1 to clear | bit 0 EVT, a level: set while an event waits (writing it does nothing). Bit 1 XDONE: a transfer took its last byte. Bit 2 CMDROOM: the command FIFO had been full and has room again. Bit 3 READY: the firmware came up. Bits 1–3 are set whether IEN has them or not, and cleared by writing 1 |
-| `$0E` | `$C50E` | MEMSIZE | R | the store, in 64 KB units: 32, 64 or 128 |
-| `$0F` | `$C50F` | FEATURES | R | bit 0 two SIDs, bit 1 the 6510 (tunes), bit 2 the ES5503, bit 3 raw PCM, bit 4 MP3, bit 5 EQ, bit 6 the vis page, bit 7 more in IDENTIFY |
-| `$10–$11` | `$C510` | FWVER | R | the firmware's version, major then minor |
-| `$7F` | `$C57F` | ID | R | `$A3` |
-
-- **Why EVT is a level** when the video card's bits are edges: a handler drains the FIFO and an event can arrive
-  between its last read and its write to ISR. A level can't be lost that way; it is the same rule a UART's receive
-  flag keeps.
-- **Reads are answered at once:** STATUS, EVTLEN and EVT's next byte are always ready, so a polling loop or a handler
-  draining events never waits on the card.
-
-##### Records #####
-
-**Command records** (host to card, through CMD):
-
-| Byte | What |
+| | |
 |---|---|
-| +0 | the command |
-| +1 | n, the parameter bytes after +2 (0–253) |
-| +2 | a tag, the host's own, given back in the reply |
-| +3… | n bytes of parameters, little-endian |
+| Module | `0xA`; its block at `IO_BASE` + `$A000`, `$F8A000` (`SOUND`) |
+| ID byte (`+$07F`) | **`$A3`**: module A, revision 3, as the kickoff names it |
+| The protocol | DP_CLASS 2, sound; DP_VENDOR `$4F4F`; **DP_DEVICE `$00A3`** (`SOUND_DEVICE`); DP_HWREV 1; DP_MEMSIZE 128, 8 MB; DP_QUEUES `$01` |
+| Card memory | 8 MB, the store: tunes, samples, music blocks and streams' rings, each a handle ([below](#card-memory-typed-handles)) |
+| The card's own memory | the 6510's 64 KB, the ES5503's 128 KB of wave RAM, and the firmware's working memory: not card memory, and never named |
+| DMA | channel 2, CARD `$0A` from reset; DP_DATA takes words (WIDE) |
+| Interrupts | vectored, its entry at IVBASE + 4 × `$A`; events only (DP_ISR's EVT) |
+| Firmware | two images in the card's flash, with the built-in sounds ([the protocol's](#firmware)) |
 
-**Event records** (card to host, through EVT): +0 the kind (0 none, 1 REPLY, `$10` up the events), +1 n (the bytes
-after +1), then for a REPLY the tag, a status (0, or an [error](#errors)) and the command's results; for an event its
-object (a stream, a voice, a music slot), the card's ms stamp and its payload ([the layouts](#event-kinds-and-their-records)).
+### The registers ###
 
-- **Every command gets exactly one REPLY,** in the order the commands were given. The firmware keeps room in the
-  event FIFO for the replies of the commands it has taken, so a reply is never lost; a command waits in the command
-  FIFO until there is room for its reply.
-- **Results come in the reply,** up to 250 bytes (the vis page, 98, and the SIDs' registers, 50, fit), so DATA is a
-  way in only and there is no reading of card memory.
-- **Asynchronous events** are coalesced where a repeat says nothing new (one NEED outstanding a stream, one
-  COUNT a threshold), and counts in the status replies are exact, so an event lost to a full FIFO (EVLOST) is found
-  by asking.
-- **The FIFOs:** 1 KB for commands, 2 KB for events.
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** Every register revision 3 had is now the protocol's, so the
+card's own 128 bytes hold only its ID at `+$07F`; the rest of `+$000-$07E` reads `$FF` (in a SNES mode, `+$000-$003`
+would be the console's sound ports: [below](#the-snes-sound-reserved)).
 
-##### Transfers and DMA #####
+| Revision 3 (`$C500` + ) | On the OO-2 |
+|---|---|
+| CTRL `$00`: DRQ, FWRESTART, RESET | DP_CTRL: the same bits, and XABORT (revision 3's XFERABORT command) |
+| STATUS `$01` | DP_STATUS: READY, EVT, XFER, DATA, EVLOST and the card interrupting, as before but at the protocol's bits; CMDRDY becomes the command ring's room (DP_CMDHEAD and DP_CMDTAIL); ERR becomes CMDERR |
+| ERROR `$02` | DP_ERROR, for a malformed ring only; a refused command's error is its REPLY's status |
+| CMD `$03`, CMDFREE `$04` | the command ring, DP_CMDRING, with its head and tail |
+| EVT `$05`, EVTLEN `$06` | the event ring, DP_EVTRING, with its head and tail |
+| DATA `$07` | DP_DATA |
+| XLEFT `$08-$0A`, XTAG `$0B` | DP_XLEFT (32 bits), DP_XTAG |
+| IEN `$0C`, ISR `$0D` | DP_IEN, DP_ISR: EVT (a level, as before), XDONE, CMDROOM and READY keep their bits |
+| MEMSIZE `$0E` | DP_MEMSIZE: 128 |
+| FEATURES `$0F` | DP_FEATURES's byte 2 ([features](#features-and-errors)) |
+| FWVER `$10-$11` | DP_FWVER, with DP_FWBUILD beside it |
+| ID `$7F` | the ID byte at `+$07F`: `$A3` |
 
-A command that takes data (a tune, a sample, an effect table, a music block, a stream chunk, a firmware image)
-names a length, and its REPLY says whether the card took it. If it did, the transfer is open: XFER is set, XLEFT is
-the length, and DATA takes exactly that many bytes, by the CPU or by DMA. When the last arrives ISR's XDONE is set,
-and once the card has checked what came (a `.sid`'s header, a block's layout) an event `XFERDONE` carries the result.
-One transfer is open at a time; a second command that wants one is refused with `E_XFER`. `XFERABORT` closes one
-early, dropping what came.
+**backplane.inc** gives `SOUND`, `SOUND_ID` and the values `SOUND_ID_V3`, `SOUND_TYPE` and `SOUND_DEVICE`; the
+protocol's registers are its `DP_` names, from `SOUND`.
 
-- **DMA:** channel 2, its CARD `$0A` from reset, in demand mode, memory to card. With CTRL's DRQ set the card pulls
-  /DREQ only while a transfer is open and the landing buffer has room, so the controller's demand transfer stops by
-  itself when the card is full and nothing asks between transfers. Revision 2's standing request (always asking at
-  DRQSEL 0 and 2, so /DREQ was almost never high) is gone.
-- **Words:** DATA takes a word grant (channel 2's CARD with WIDE, `$1A`) as two bytes in order, as the video card's
-  port does, halving a load's cycles. Nothing sets WIDE yet.
-- **The landing buffer** takes a byte a cycle for as long as a transfer lasts (a spec the hardware meets). The card
-  may still let go of /DREQ for a moment, which demand mode allows, so software never assumes a transfer's time.
+### Card memory: typed handles ###
 
-##### Events and the interrupt #####
+**OO-2 (decided 2026-12-02, the kickoff's 13d and batch 3's 14):** the store is 8 MB, and its typed loads are handles
+in it. **OO-2 (decided 2026-12-02, batch 4's dispositions):** the rest.
 
-The card pulls /IRQ while ISR AND IEN is nonzero, which reads 0 in IRQH's bit 2
-([chapter 4](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/docs/oo1-technical-reference/04-interrupts.md#finding-the-source-irql-and-irqh)). Under OODOS the
-handler reads EVT until EVTLEN is 0 and turns each event into the program's event area; a function 82 call reads its
-own REPLY ([Under OODOS](#under-oodos-oodos-017-oolib-interface-18)). An event record is 7–16 bytes, a REPLY 4
-and its results.
+- **The objects.** A load names a handle, the host's choice (1-65,535, as MEM_ALLOC's), and makes a typed object under
+  it: **a tune** (TUNE_LOAD: a `.sid` file as it came), **a sample** (SAMPLE_LOAD), **a music block** (MUSIC_LOAD),
+  **a MOD** (MOD_LOAD: a `.mod` file as it came), or **a stream** (STREAM_OPEN: its ring of chunks). Revision 3's
+  slots (4 tunes, 256 samples, 32 music blocks, 2 streams) go: the host loads as many as the 8 MB holds. Two streams
+  can be open at once, as before, and up to 32 music blocks queued.
+- **The effects stay numbered,** 0-255, in the card's sound bank: they are short definitions, not memory the host
+  manages, and EFFECT_DEF and EFFECT_LOAD fill them by number as before.
+- **A load names a free handle.** A handle in use is refused (`E_HANDLE`, the protocol's rule): the host frees the old
+  object first, where revision 3 replaced a slot's object. A refused load changes nothing; a load whose transfer then
+  fails (XABORT, a reset, or `E_DATA` at XFERDONE) leaves its handle free.
+- **Freeing:** MEM_FREE frees any object (revision 3's TUNE_FREE goes); STREAM_CLOSE frees a stream; BANK_FREE frees
+  every sample at once; FREEALL frees everything. MEM_FREE of what is playing stops it first.
+- **What else the protocol's memory commands do here:** MEM_INFO says what is free. CHECKSUM takes any handle, and an
+  object's checksum is of its bytes as they came through DP_DATA, before any conversion (a sample's sign, its `$00`
+  bytes), as revision 3's was. MEM_ALLOC makes a plain handle, which no sound command plays (`E_KIND`); MEM_WRITE,
+  MEM_FILL and MEM_COPY into a typed object are refused (`E_KIND`), so an object is only ever what its load checked.
+  MEM_READ is refused: data goes in, never out, as on revision 3 (DP_FEATURES's READ clear). MEM_HOST and MAPPABLE are
+  refused: there is no aperture (the kickoff's 13c).
+- **Wave RAM is a cache of the store,** as before: a sample is copied into wave RAM when an effect or a music voice
+  needs it, so the samples loaded can be far more than 128 KB. A tune's file stays in the store, and is put into the
+  6510's RAM at each play.
 
-##### Errors #####
+**The streaming arithmetic,** for 8 MB (the store isn't all the stream's: tunes, samples and MODs share it):
 
-ERROR (at the door: a record malformed) and each REPLY's status (when it ran) use one list:
+| Stream | Bytes a second | 8 MB holds | Of the bus, by demand DMA |
+|---|---|---|---|
+| PCM 44.1 kHz, 16-bit, stereo | 176,400 | 47.6 s | about 1.7 % (0.9 % in words) |
+| PCM 48 kHz, 16-bit, stereo | 192,000 | 43.7 s | about 1.9 % |
+| PCM 22.05 kHz, 8-bit, mono | 22,050 | 6.3 min | about 0.2 % |
+| MP3 128 kbit/s | 16,000 | 8.7 min | about 0.2 % |
+| MP3 320 kbit/s | 40,000 | 3.5 min | about 0.4 % |
+
+A fly-by demand transfer moves about 10.2 MB/s, 20.5 in words ([transfers](#transfers)); under OODOS a chunk goes in
+pieces with the CPU free between them, so no tick is lost.
+
+### Commands ###
+
+**OO-2 (decided 2026-12-02, batch 3's 5 and 14):** the protocol's `$00-$1F` are its own, the class's `$20-$EF` grouped
+by the high nibble; revision 3's numbers are kept in the class's range. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** the moves and the arguments. Arguments are little-endian, from the record's `+4` (the protocol's header
+first), so revision 3's "+3" is "+0" here.
+
+**Revision 3's device commands (`$0x`)** are where the protocol already has their meaning:
+
+| Revision 3 | On the OO-2 |
+|---|---|
+| `$00` NOP | the protocol's NOP, `$00` |
+| `$01` IDENTIFY, 32 bytes | the protocol's IDENTIFY, `$01`, 64 bytes; the class's own report is INFO, `$A0` |
+| `$02` STOPALL | the protocol's STOP, `$02`: every sound stops (tunes, music, effects, MOD, streams each flushed, the beep) |
+| `$03` FREEALL | the protocol's FREEALL, `$03` |
+| `$04` EVENTS | the protocol's EVENTS, `$04`: its mask 16 bits, a bit a group as before (bit 2 tunes, 3 voices, 4 music, 5 streams, 6 the beep, 8 MOD) |
+| `$05` LOSTCLR | gone: the protocol's LOST event, in order, and EVLOST clears itself |
+| `$06` TIME | gone: DP_TIME |
+| `$07` SELFTEST | the protocol's SELFTEST, `$05`, with revision 3's bits: 0 the store, 1 wave RAM, 2 the SIDs, 3 the codec's loop |
+| `$08` CHECKSUM | the protocol's CHECKSUM, `$06`, by handle |
+| `$09` BOOTSOUND | `$62`, beside the bell ([below](#the-beep-the-bell-and-the-built-in-sounds)) |
+| `$0D` FW_BEGIN, `$0E` FW_COMMIT | the protocol's, `$08` and `$09` |
+| `$0F` XFERABORT | DP_CTRL's XABORT, a strobe |
+| `$27` TUNE_FREE | the protocol's MEM_FREE |
+
+**The class's commands:**
+
+| Op | Name | Arguments | The reply's results |
+|---|---|---|---|
+| `$20` | TUNE_LOAD | +0-1 a handle; +2-5 the file's length | none; a transfer to the card opens for the `.sid` file, whole |
+| `$21` | TUNE_PLAY | +0-1 a tune; +2 the song (0: the file's start song); +3 flags: bit 0 PAL, bit 1 NTSC (neither: the file's); +4-7 a length in ms (0: until stopped); +8-9 a fade at the end, in ms | none. The tune's chips are taken ([sharing](#how-the-firmware-shares-the-chips)); `E_BUSY` if music holds them |
+| `$22` | TUNE_STOP | none | none: the tune's chips silenced and given back |
+| `$23` | TUNE_PAUSE | none | none: the 6510 held where it is, its chips at volume 0 |
+| `$24` | TUNE_RESUME | none | none |
+| `$25` | TUNE_STATUS | none | 18 bytes ([below](#the-replies-results)) |
+| `$26` | TUNE_INFO | +0-1 a tune | 104 bytes: the header's fields and its three strings |
+| `$30` | SAMPLE_LOAD | +0-1 a handle; +2-5 the length; +6 flags: bit 0 8-bit signed (else unsigned, as the ES5503 wants), bit 1 `$00` bytes kept as stop markers (else made `$01`); +7 reserved, 0; +8-9 the rate it was recorded at, in Hz; +10-13 a loop start; +14-17 a loop end (0: none) | none; a transfer opens |
+| `$31` | EFFECT_DEF | +0 an effect (0-255); +1 its kind (0 a SID effect, 1 a sample); +2… its definition ([below](#the-sound-banks-definitions)) | none |
+| `$32` | EFFECT_LOAD | +0 the first effect; +1-4 the table's length | none; a transfer opens for a table of definitions, many at once |
+| `$33` | PLAY | +0 the effect; +1 the volume (0-255); +2 the pan (0 left, 128 centre, 255 right); +3 the priority (0-3); +4-5 a pitch offset in cents (signed); +6 the chip: 0 any, 1 a SID, 2 the ES5503 | +0 a voice (1-255) |
+| `$34` | VOICE_STOP | +0 a voice, or 0 for every effect voice | none |
+| `$35` | BANK_FREE | +0 what: 0 every effect, 1 every sample, 2 both | none |
+| `$40` | MUSIC_LOAD | +0-1 a handle; +2-5 the block's length | none; a transfer opens for a [note block](#the-note-block) |
+| `$41` | MUSIC_PLAY | +0-1 a block; +2 flags: bit 0 queue it after what plays (PLAY's MB), bit 1 free its handle when it is done | none |
+| `$42` | MUSIC_STOP | none | none: every queued block dropped, the voices released |
+| `$43` | MUSIC_PAUSE | none | none |
+| `$44` | MUSIC_RESUME | none | none |
+| `$45` | MUSIC_STATUS | none | 24 bytes ([below](#the-replies-results)) |
+| `$46` | MUSIC_THRESH | +0 *n* (0 off) | none: MUSIC_COUNT when the notes waiting fall below *n* (GW-BASIC's ON PLAY(n)) |
+| `$50` | STREAM_OPEN | +0-1 a handle for the stream; +2 the codec (0 raw PCM, 1 MP3; 2 up unassigned); +3-4 the rate; +5 the format: bit 0 stereo, bit 1 16-bit; +6-9 the ring's size in bytes, at least two chunks; +10-12 the chunk size the host will send (0: 32 KB); +13-14 the prebuffer in ms (0: 500) | none: the ring is allocated under the handle (`E_MEMORY` if there's no room) |
+| `$51` | STREAM_DATA | +0-1 a stream; +2-5 the chunk's length | none; a transfer opens, into the stream's ring (`E_MEMORY` if the ring hasn't room) |
+| `$52` | STREAM_END | +0-1 a stream | none: no more data; what is in plays out |
+| `$53` | STREAM_NEXT | +0-1 a stream; +2-3 the next | none: when the first ends, the next starts with no gap |
+| `$54` | STREAM_PAUSE | +0-1 a stream | none |
+| `$55` | STREAM_RESUME | +0-1 a stream | none |
+| `$56` | STREAM_FLUSH | +0-1 a stream | none: a seek. The ring and the decoder emptied; it buffers again |
+| `$57` | STREAM_STATUS | +0-1 a stream | 21 bytes ([below](#the-replies-results)) |
+| `$58` | STREAM_CLOSE | +0-1 a stream | none: stopped, and its handle freed |
+| `$60` | BEEP | +0-1 the pitch in Hz (20-20,000); +2-3 the length in ms; +4 the volume (0: the default) | none; BEEP_DONE when it ends |
+| `$61` | BELL | none | none: the console's bell, from the card's flash |
+| `$62` | BOOTSOUND | none | none: the boot sound plays from the card's flash; its end sends nothing |
+| `$70` | VOLUME | +0 left, +1 right (0-255, 255 unity) | none: the master volumes |
+| `$71` | MIX | +0 a source: 0 tunes, 1 music, 2 effects, 3 streams, 4 the beep, 5 MOD; +1 its level (255 unity) | none |
+| `$72` | EQ | +0 a band (0 the preamp, 1-10); +1 a gain in signed half-dB (±24) | none |
+| `$73` | EQ_ALL | +0-10 the preamp's gain and the ten bands' | none; each checked before any is set |
+| `$74` | EQ_ON | +0: 0 off, 1 on | none |
+| `$75` | VIS | none | the vis page, 98 bytes, revision 2's layout, taken at this moment |
+| `$76` | SIDREGS | none | both SIDs' 25 registers as last written, 50 bytes |
+| `$77` | LEVELS | none | ten bytes: eight bands and the VU pair, for every source |
+| `$80` | MOD_LOAD | +0-1 a handle; +2-5 the file's length | none; a transfer opens for the `.mod` file, whole ([MOD playback](#mod-playback)) |
+| `$81` | MOD_PLAY | +0-1 a MOD; +2 the first position; +3 flags: bit 0 LOOP (at the song's end, go on from its restart position), bit 1 NTSC (the Amiga's NTSC clock; else PAL), bit 2 SMOOTH (linear interpolation; else the Amiga's held samples); +4 the blend (0 the Amiga's channels hard left and right, 255 mono, between them mixed); +5-8 a length in ms (0: to the song's end, or until stopped with LOOP); +9-10 a fade at the end, in ms | none |
+| `$82` | MOD_STOP | none | none |
+| `$83` | MOD_PAUSE | none | none |
+| `$84` | MOD_RESUME | none | none |
+| `$85` | MOD_STATUS | none | 16 bytes ([below](#the-replies-results)) |
+| `$86` | MOD_INFO | +0-1 a MOD | 28 bytes ([below](#the-replies-results)) |
+| `$A0` | INFO | none | 16 bytes: the card's own report, revision 3's IDENTIFY's class part ([below](#the-replies-results)) |
+
+The numbers in `$27-$2F`, `$36-$3F`, `$47-$4F`, `$59-$5F`, `$63-$6F`, `$78-$7F`, `$87-$8F` and `$A1-$EF` are kept for
+the class's later commands; `$90-$9F` for [the SNES sound](#the-snes-sound-reserved).
+
+- **The player is the firmware's,** revision 3's unchanged: the free page, the vectors, the port, CIA 1's timer, the
+  frame interrupt, the imitated KERNAL paths, the song in A, the second SID's address, so the `.sid` corpus plays
+  identically (the owner's sense, 2026-11-23: the 6510's SID writes and each chip's own output). Later firmware may
+  imitate more of a C64 for RSIDs, each step with a new corpus baseline. One tune plays at a time.
+- **A SID effect** is a short table of steps, our own format; **a sample effect** names a sample's handle, its pitch,
+  its loop and an envelope ([the definitions](#the-sound-banks-definitions)). **Voices** are given by the voice
+  manager, and a voice is a number, 1-255, not a handle.
+- **A note block** is a header, an instrument a voice and the entries (notes, frequencies, rests, each with a length in
+  µs, 32 bits; instrument and volume changes; markers), one transfer however many notes. Its layout is [below](#the-note-block).
+- **The beep** is the firmware's tone generator on the digital path, a band-limited square wave, so it takes no SID
+  voice or oscillator and plays over whatever else is playing. A second BEEP replaces the first.
+- **The EQ's bands, the vis page's layout and the volumes' meaning** are revision 2's, as revision 3 kept them; with
+  the SIDs in the digital path they cover the SIDs too.
+
+**backplane.inc:** the commands, each `SOUND_` and its name: `SOUND_TUNE_LOAD`, `SOUND_TUNE_PLAY`,
+`SOUND_TUNE_STOP`, `SOUND_TUNE_PAUSE`, `SOUND_TUNE_RESUME`, `SOUND_TUNE_STATUS`, `SOUND_TUNE_INFO`,
+`SOUND_SAMPLE_LOAD`, `SOUND_EFFECT_DEF`, `SOUND_EFFECT_LOAD`, `SOUND_PLAY`, `SOUND_VOICE_STOP`, `SOUND_BANK_FREE`,
+`SOUND_MUSIC_LOAD`, `SOUND_MUSIC_PLAY`, `SOUND_MUSIC_STOP`, `SOUND_MUSIC_PAUSE`, `SOUND_MUSIC_RESUME`,
+`SOUND_MUSIC_STATUS`, `SOUND_MUSIC_THRESH`, `SOUND_STREAM_OPEN`, `SOUND_STREAM_DATA`, `SOUND_STREAM_END`,
+`SOUND_STREAM_NEXT`, `SOUND_STREAM_PAUSE`, `SOUND_STREAM_RESUME`, `SOUND_STREAM_FLUSH`, `SOUND_STREAM_STATUS`,
+`SOUND_STREAM_CLOSE`, `SOUND_BEEP`, `SOUND_BELL`, `SOUND_BOOTSOUND`, `SOUND_VOLUME`, `SOUND_MIX`, `SOUND_EQ`,
+`SOUND_EQ_ALL`, `SOUND_EQ_ON`, `SOUND_VIS`, `SOUND_SIDREGS`, `SOUND_LEVELS`, `SOUND_MOD_LOAD`, `SOUND_MOD_PLAY`,
+`SOUND_MOD_STOP`, `SOUND_MOD_PAUSE`, `SOUND_MOD_RESUME`, `SOUND_MOD_STATUS`, `SOUND_MOD_INFO`, `SOUND_INFO`; MOD_PLAY's
+flags `SOUND_MOD_LOOP`, `SOUND_MOD_NTSC`, `SOUND_MOD_SMOOTH`; MIX's MOD source `SOUND_SRC_MOD`; SELFTEST's bits
+`SOUND_T_STORE`, `SOUND_T_WAVE`, `SOUND_T_SIDS`, `SOUND_T_CODEC`.
+
+### Events ###
+
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** Revision 3's events in the protocol's record: the kind at `+0`
+keeps its number; the object that was revision 3's `+2` is the payload's first bytes (a handle in 2 bytes, a voice or a
+logical voice in 1); the card's ms stamp is the header's; the tag is that of the command that started what the event
+reports (TUNE_PLAY's for a tune's events, PLAY's for a voice's), or 0. XFERDONE and FWRESULT are the protocol's, at
+revision 3's numbers (`$10`, `$11`), and LOST is new.
+
+| Kind | Name | Tag | Status | Payload |
+|---|---|---|---|---|
+| `$20` | TUNE_STARTED | TUNE_PLAY's | 0 | +0-1 the tune, +2-3 the song (1-based): init returned and the first play call came |
+| `$21` | TUNE_STALL | TUNE_PLAY's | 0 | +0-1 the tune, +2-5 ms since the last play call: none for 2 s when one was due (10 s before the first) |
+| `$22` | TUNE_JAM | TUNE_PLAY's | `E_JAM` | +0-1 the tune, +2-3 the 6510's address of the JAM opcode; the tune is stopped |
+| `$23` | TUNE_ENDED | TUNE_PLAY's | 0 | +0-1 the tune, +2-5 ms played: its length and fade ran out |
+| `$30` | VOICE_DONE | PLAY's | 0 | +0 the voice, +1 the effect |
+| `$31` | VOICE_STOLEN | PLAY's | 0 | +0 the voice, +1 the effect, +2 the priority that took it |
+| `$40` | MUSIC_MARK | MUSIC_PLAY's | 0 | +0 the logical voice (0-7), +1 the marker (0-254), +2-3 the block |
+| `$41` | MUSIC_COUNT | MUSIC_THRESH's | 0 | +0-1 the notes waiting (all voices), +2 the threshold |
+| `$42` | MUSIC_DONE | the last block's MUSIC_PLAY's | 0 | +0-1 the last block, +2-5 ms played since MUSIC_PLAY began the queue: one, at the last entry's end |
+| `$50` | NEED | STREAM_OPEN's | 0 | +0-1 the stream, +2-5 the room in bytes, +6-9 ms buffered, +10 bit 0 urgent (under 1 s buffered) |
+| `$51` | UNDERRUN | STREAM_OPEN's | 0 | +0-1 the stream, +2-5 the frame position, +6-7 the underruns so far |
+| `$52` | UNDERRUN_END | STREAM_OPEN's | 0 | +0-1 the stream, +2-5 the frame position sound came back at, +6-9 the frames missed |
+| `$53` | TRACK | STREAM_NEXT's | 0 | +0-1 the stream now playing, +2-3 the stream that ended (now closed) |
+| `$54` | STREAM_ENDED | STREAM_OPEN's | 0 | +0-1 the stream, +2-5 the frames played |
+| `$60` | BEEP_DONE | BEEP's or BELL's | 0 | none: the sound ended, or a second BEEP replaced it |
+| `$80` | MOD_POSITION | MOD_PLAY's | 0 | +0-1 the MOD, +2 the position now, +3 its pattern: once a position, so a player can show it |
+| `$81` | MOD_ENDED | MOD_PLAY's | 0 | +0-1 the MOD, +2-5 ms played: its song, or its length and fade, ran out |
+
+- **XFERDONE's results** (after the protocol's `+0-3`, the bytes moved), by the load that opened the transfer:
+  TUNE_LOAD +4-5 the songs, +6-7 the start song, +8 the clock (0 unknown, 1 PAL, 2 NTSC, 3 either), +9 the SIDs (1 or
+  2), +10 bit 0 RSID, bit 1 the start song CIA-timed; MUSIC_LOAD +4-7 the entries; EFFECT_LOAD +4 the definitions
+  taken; MOD_LOAD +4 the samples (15 or 31), +5 the song's positions, +6 the patterns, +7 the restart position;
+  SAMPLE_LOAD, STREAM_DATA and FW_BEGIN none. A load whose data doesn't parse is `E_DATA` here.
+- **Coalescing,** as revision 3's: one NEED outstanding a stream, one MUSIC_COUNT a threshold crossing, one
+  MOD_POSITION a position. Every count in a status reply is exact, so an event dropped to a full ring (the protocol's
+  LOST) is found by asking.
+
+**backplane.inc:** `SOUND_EV_TUNE_STARTED`, `SOUND_EV_TUNE_STALL`, `SOUND_EV_TUNE_JAM`, `SOUND_EV_TUNE_ENDED`,
+`SOUND_EV_VOICE_DONE`, `SOUND_EV_VOICE_STOLEN`, `SOUND_EV_MUSIC_MARK`, `SOUND_EV_MUSIC_COUNT`, `SOUND_EV_MUSIC_DONE`,
+`SOUND_EV_NEED`, `SOUND_EV_UNDERRUN`, `SOUND_EV_UNDERRUN_END`, `SOUND_EV_TRACK`, `SOUND_EV_STREAM_ENDED`,
+`SOUND_EV_BEEP_DONE`, `SOUND_EV_MOD_POSITION`, `SOUND_EV_MOD_ENDED`.
+
+### Features and errors ###
+
+**OO-2 (decided 2026-12-02, batch 3's 16):** JAM in the class's own errors. **OO-2 (decided 2026-12-02, batch 4's
+dispositions):** the numbers, and the feature bytes as batch 3's 19 proposed them (batch 4's 19).
+
+**The class's errors** (`$40-$7F`). Revision 3's codes 1-9 and 11 are the protocol's, with the same numbers and
+meanings (its `E_SLOT`, 3, is the protocol's `E_HANDLE`); 10 isn't reused.
 
 | Code | Name | Meaning |
 |---|---|---|
-| 0 | | done |
-| 1 | `E_UNKNOWN` | not a command the firmware knows |
-| 2 | `E_PARAM` | a parameter out of range, or n wrong for the command |
-| 3 | `E_SLOT` | no such object, or the slot is empty |
-| 4 | `E_MEMORY` | not enough room in the store |
-| 5 | `E_BUSY` | what it needs is in use: a chip a tune holds, every voice taken by higher priorities |
-| 6 | `E_DATA` | the data isn't what it should be: not a `.sid`, a block that doesn't parse, no MP3 sync |
-| 7 | `E_XFER` | a transfer is open already, or none is open |
-| 8 | `E_STATE` | not in the state the command needs (resume of what isn't paused) |
-| 9 | `E_NOTREADY` | the firmware isn't up |
-| 10 | `E_JAM` | the 6510 met a JAM opcode; the tune is stopped |
-| 11 | `E_FIRMWARE` | an update's image is bad (its CRC, its header) |
+| `$40` | `E_JAM` | the 6510 met a JAM opcode, and the tune is stopped: TUNE_JAM's status, and TUNE_STATUS's state 5 |
+| `$41` | `E_KIND` | a handle of the wrong kind for the command: a sample's given to TUNE_PLAY, a plain handle to any play, a write into a typed object |
 
-#### The command set ####
+**The features** (DP_FEATURES). Byte 0, the protocol's: FWUPDATE, WIDE and SELFTEST set; READ and APERTURE clear.
+Byte 2 is revision 3's FEATURES as it was, and byte 3 its FEATURES2, with MOD and the SNES core beside them; bytes 4-7
+are reserved, 0.
 
-Numbers are grouped by feature in the high nibble. Objects are named by the host: a kind and a slot, so the host can
-send a load and the play after it without waiting for a reply.
-
-##### The device (`$0x`) #####
-
-| Cmd | Name | Parameters | Reply's results |
+| Byte | Bit | Name | Meaning |
 |---|---|---|---|
-| `$00` | NOP | none | none: a fence (every command before it has run) |
-| `$01` | IDENTIFY | none | 32 bytes ([below](#the-replies-results)): the firmware's version and build, MEMSIZE, FEATURES, the store free, the slots of each kind, the SIDs' models |
-| `$02` | STOPALL | none | none. Every sound stops: tunes, music, effects, streams (each flushed), the beep |
-| `$03` | FREEALL | none | none. STOPALL, then every object freed: the store empty |
-| `$04` | EVENTS | +3 a mask of the event groups wanted | none. The rest are not sent (their counts still kept) |
-| `$05` | LOSTCLR | none | the events lost since the last, 2 bytes; EVLOST cleared |
-| `$06` | TIME | none | the card's millisecond count, 4 bytes, the one events are stamped with |
-| `$07` | SELFTEST | +3 what: bit 0 the store, bit 1 wave RAM, bit 2 the SIDs, bit 3 the codec's loop | a result bit each, for the BIOS's diagnostics |
-| `$08` | CHECKSUM | +3 a kind, +4 a slot | the CRC-32 of what the card holds there, so a test sees that DMA delivered |
-| `$09` | BOOTSOUND | none | none: the boot sound plays from the card's flash; its end sends nothing |
-| `$0D` | FW_BEGIN | +3–6 the image's length | none; a transfer opens |
-| `$0E` | FW_COMMIT | none | none; FWRESULT follows |
-| `$0F` | XFERABORT | none | the bytes that had come |
+| 2 | 0 | TWOSID | two SIDs |
+| 2 | 1 | TUNES | the 6510: `.sid` tunes |
+| 2 | 2 | DOC | the ES5503: samples |
+| 2 | 3 | PCM | raw PCM streams |
+| 2 | 4 | MP3 | MP3 streams |
+| 2 | 5 | EQ | the EQ |
+| 2 | 6 | VIS | the vis page |
+| 2 | 7 | MORE | byte 3 has bits (revision 3's "more in IDENTIFY") |
+| 3 | 0 | TONE | the tone generator: BEEP |
+| 3 | 1 | SIDMODEL | the SIDs' model set per tune |
+| 3 | 2 | FWUPDATE | the firmware update, as revision 3 had it (the protocol's byte 0 bit 0 says the same) |
+| 3 | 3 | **MOD** | MOD playback, the `$8x` commands (the kickoff's 16) |
+| 3 | 4 | **SNES** | an SNES sound core, the `$9x` commands: **reserved**, 0 until a firmware has it (the kickoff's 15) |
 
-##### Tunes (`$2x`) #####
+**backplane.inc:** `SOUND_E_JAM`, `SOUND_E_KIND`; byte 2's `SOUND_FT_TWOSID`, `SOUND_FT_TUNES`, `SOUND_FT_DOC`,
+`SOUND_FT_PCM`, `SOUND_FT_MP3`, `SOUND_FT_EQ`, `SOUND_FT_VIS`, `SOUND_FT_MORE`; byte 3's `SOUND_FT2_TONE`,
+`SOUND_FT2_SIDMODEL`, `SOUND_FT2_FWUPDATE`, `SOUND_FT2_MOD`, `SOUND_FT2_SNES`.
 
-| Cmd | Name | Parameters | Reply's results |
-|---|---|---|---|
-| `$20` | TUNE_LOAD | +3 a slot (0–3), +4–6 the file's length | none; a transfer opens for the `.sid` file, whole. XFERDONE then carries its header's songs, start song, clock, chips, and PSID or RSID |
-| `$21` | TUNE_PLAY | +3 the slot, +4 the song (0: the file's start song), +5 flags (bit 0 PAL, bit 1 NTSC, neither: the file's), +6–9 a length in ms (0: until stopped), +10–11 a fade at the end in ms | none. The tune's chips are taken ([sharing](#how-the-firmware-shares-the-chips)); `E_BUSY` if music holds them |
-| `$22` | TUNE_STOP | none | none. The tune's chips silenced and given back |
-| `$23` | TUNE_PAUSE | none | none. The 6510 held where it is, its chips at volume 0 |
-| `$24` | TUNE_RESUME | none | none |
-| `$25` | TUNE_STATUS | none | 16 bytes: the state (stopped, starting, playing, paused, stalled, jammed, ended), the slot, the song, ms played (paused time out), play calls, the 6510's cycles last frame |
-| `$26` | TUNE_INFO | +3 a slot | 104 bytes: the header's songs, start song, clock, chips and their addresses, and the name, author and released fields, 32 bytes each, as the file has them |
-| `$27` | TUNE_FREE | +3 a slot | none |
+### MOD playback ###
 
-- **The player is the firmware's.** It does what the emulator's `.sid` stub did on revision 2, inside the card: the
-  free page, the vectors, the port, CIA 1's timer, the frame interrupt, the imitated KERNAL paths, the song in A, the
-  second SID's address. It is that stub, unchanged (`sid_plan.h`), so the corpus plays identically. Later firmware
-  may imitate more of a C64 for RSIDs (the VIC-II's raster interrupt, CIA 2, NMI samples), each such step with a new
-  corpus baseline.
-- **Events:** `TUNE_STARTED` (init returned and the first play call came), `TUNE_STALL` (no play call for 2 s when
-  one was due; 10 s before the first), `TUNE_JAM`, `TUNE_ENDED` (its length ran out, after the fade).
+**OO-2 (decided 2026-12-02, the kickoff's 16):** Amiga MOD files in the first OO-2 firmware: four channels of 8-bit
+samples played from the 8 MB store, by the ES5503 or the firmware's mixer, by a command like playing a `.sid`; later
+tracker formats take the same path. **OO-2 (decided 2026-12-02, batch 4's dispositions): by the firmware's mixer, not
+the ES5503.**
 
-##### The sound bank (`$3x`) #####
+**Why the mixer.**
 
-| Cmd | Name | Parameters | Reply's results |
-|---|---|---|---|
-| `$30` | SAMPLE_LOAD | +3 a slot (0–255), +4–6 the length, +7 flags (bit 0 8-bit signed, else unsigned as the ES5503 wants; `$00` bytes made `$01` unless bit 1 keeps them as stop markers), +8–9 the rate it was recorded at, +10–12 a loop start, +13–15 a loop end (0: none) | none; a transfer opens |
-| `$31` | EFFECT_DEF | +3 an effect (0–255), +4 its kind (0 a SID effect, 1 a sample), +5… its definition ([below](#the-sound-banks-definitions)) | none |
-| `$32` | EFFECT_LOAD | +3 the first effect, +4–6 the length | none; a transfer opens for a table of definitions, many at once |
-| `$33` | PLAY | +3 the effect, +4 the volume (0–255), +5 the pan (0 left, 128 centre, 255 right), +6 the priority (0–3), +7–8 a pitch offset in cents (signed), +9 the chip: 0 any, 1 a SID, 2 the ES5503 | a voice handle (1–255) |
-| `$34` | VOICE_STOP | +3 a voice handle, or 0 for every effect voice | none |
-| `$35` | BANK_FREE | +3 what: 0 every effect, 1 every sample, 2 both | none |
+1. **Loops.** A MOD's sample loops at any start and any length. The ES5503 loops only a whole wavetable of 256 bytes
+   to 32 KB, a power of two, so every loop would be resampled or cut to fit, and an odd loop would drift out of tune.
+   The mixer loops at the byte the file says.
+2. **Size.** A MOD's samples are often a few hundred KB, more than the 128 KB of wave RAM, and every one of them may
+   sound within one pattern, so wave RAM would be refilled note by note. The mixer reads the samples where they are,
+   in the store.
+3. **The effects** (a sample started at an offset, a retrigger, fine slides of pitch and volume, vibrato and arpeggio at
+   the tick's rate) want exact control of a channel's position, step and volume every tick, which a mixer has for
+   nothing.
+4. **The ES5503 stays free** for effects and music while a MOD plays.
+5. **The same path for later formats,** as the kickoff wants: more channels, 16-bit samples and envelopes are more of
+   the same mixer, where the ES5503's 32 oscillators and 8-bit wave RAM would run out.
 
-- **A SID effect** is a short table of steps: each step a length in ms, the waveform's bits, a frequency, a pulse
-  width, AD and SR, a gate, and optional linear sweeps of the frequency and the pulse width over the step. It is our
-  own format (OOLIB's [question 5](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oolib.md#open-questions) answered so; [Q9](#the-drafts-questions-decided)).
-- **A sample effect** names a sample slot, its pitch (a rate or a note), its loop, an envelope (attack, hold, release
-  in ms) and its oscillator mode.
-- **Voices** are given by the voice manager ([below](#how-the-firmware-shares-the-chips)). Events: `VOICE_DONE`
-  (handle, effect), `VOICE_STOLEN` (handle, by a higher priority).
+The cost is four voices resampled to 48 kHz and summed on the digital path, small beside the MP3 decoder already
+there, and nothing in hardware.
 
-##### Music (`$4x`) #####
+**What it plays,** in the first firmware: the four-channel files of the ProTracker family, with 31 samples and the
+tag `M.K.`, `M!K!`, `FLT4` or `4CHN`, and the older 15-sample files of the first Soundtracker, which have no tag.
+Files with more channels (`6CHN`, `8CHN`, `FLT8`) and the later formats are refused, `E_DATA`, until a firmware adds
+them (with a feature bit each).
 
-| Cmd | Name | Parameters | Reply's results |
-|---|---|---|---|
-| `$40` | MUSIC_LOAD | +3 a slot (0–31), +4–6 the length | none; a transfer opens for a block |
-| `$41` | MUSIC_PLAY | +3 the slot, +4 flags: bit 0 queue it after what plays (PLAY's MB), bit 1 free the slot when done | none |
-| `$42` | MUSIC_STOP | none | none: every queued block dropped, the voices released |
-| `$43` | MUSIC_PAUSE, `$44` MUSIC_RESUME | none | none |
-| `$45` | MUSIC_STATUS | none | 24 bytes: the state, the notes waiting on each voice (8 × 2 bytes), the blocks queued, ms played |
-| `$46` | MUSIC_THRESH | +3 n (0 off) | none. A `MUSIC_COUNT` event when the notes waiting fall below n (GW-BASIC's ON PLAY(n)) |
+**How it plays it:**
 
-- **A note block** ([its layout](#the-note-block)): a header (a version, the voices used, up to 8), an instrument a
-  voice (a SID waveform with AD, SR and pulse width; a sample slot; or the tone generator, with its volume and pan),
-  then the entries: a note (0–127) or a frequency (Hz × 16, 24 bits) or a rest, each with a **length in µs, 32
-  bits** and a gate time; an instrument change, a volume change, a marker (0–254).
-- **One transfer, no splitting:** a whole PLAY statement, or a whole tune of a game's, is one block, however many
-  notes; the store holds it.
-- **32-bit lengths in µs** reach 71 minutes, so SOUND's longest (65,535 PC ticks, about 3,600 s) is one entry, and
-  the 2 min 44 s limit of 7f went. A µs is fine enough for a PC tick (54,925 µs) and for any tempo.
-- **Events:** `MUSIC_MARK` (voice, marker), `MUSIC_COUNT` (notes waiting), `MUSIC_DONE` (one, when the last entry of
-  the last queued block has finished, not one a note).
-- The card has 32 music slots (8 at first: raised in branch B's review so that 32 one-note MB statements all queue).
+- **The samples** are 8-bit signed, read from the file in the store as it came; each channel steps through its sample
+  at the rate its Amiga period gives (the Amiga's sound clock, 3,546,895 Hz on a PAL machine, 3,579,545 Hz on NTSC,
+  divided by the period), resampled to 48 kHz: held, as the Amiga's own output was, or with SMOOTH interpolated.
+- **The timing:** a tick is 20 ms (50 a second, a PAL machine's frame) until the song sets a tempo, then 2.5 s divided
+  by the tempo; a row lasts the speed's ticks (6 at the start). The effects are those ProTracker 2 documents, each
+  as its own documentation describes it, written from that description in our own code; the Amiga's low-pass filter
+  switch is ignored in the first firmware.
+- **The stereo:** the Amiga's: the first and fourth channels left, the second and third right, as hard as the blend
+  leaves them.
+- **In the mix:** MOD is a source of its own (MIX's 5), under the master volume, the EQ and the vis page, and plays
+  beside a tune, effects, music and streams at once. One MOD plays at a time.
+- **Its status** (MOD_STATUS) and its events (MOD_POSITION, MOD_ENDED) are what a player shows, as TUNE_STATUS is
+  for a `.sid`; MOD_INFO gives its title and counts.
 
-##### Streams (`$5x`) #####
+### How the firmware shares the chips ###
 
-| Cmd | Name | Parameters | Reply's results |
-|---|---|---|---|
-| `$50` | STREAM_OPEN | +3 a stream (0–1), +4 the codec (0 raw PCM, 1 MP3), +5–6 the rate, +7 the format (bit 0 stereo, bit 1 16-bit), +8–10 the chunk size the host will send (default 32 KB), +11–12 the prebuffer in ms (default 500) | none |
-| `$51` | STREAM_DATA | +3 the stream, +4–6 the chunk's length | none; a transfer opens, into the stream's ring. `E_MEMORY` if the ring hasn't room |
-| `$52` | STREAM_END | +3 the stream | none: no more data; what is in plays out |
-| `$53` | STREAM_NEXT | +3 the stream, +4 the next stream | none: when the first ends, the next starts with no gap |
-| `$54` | STREAM_PAUSE, `$55` STREAM_RESUME | +3 the stream | none |
-| `$56` | STREAM_FLUSH | +3 the stream | none: a seek. The ring and the decoder emptied; it buffers again |
-| `$57` | STREAM_STATUS | +3 the stream | 21 bytes: the state (idle, buffering, playing, paused, underrun, ended, an error), the bytes buffered, the ms buffered, frames played, kbit/s, underruns, the rate and format |
-| `$58` | STREAM_CLOSE | +3 the stream | none: stopped and its ring freed |
+Carried from revision 3, with MOD beside it:
 
-[Gapless streaming](#gapless-streaming) has the rules. Two streams let a player queue the next track. A stream, the
-ES5503 and the SIDs all play at once: revision 2's mutual exclusion (STATE `$82`) is gone.
+- **The resources:** SID A (three voices, a filter, a volume), SID B (the same), the ES5503 (32 oscillators, in pairs
+  where a mode needs two), and the digital path (streams, MOD's mixer, the tone generator). A chip's filter and volume
+  are shared by its voices, so **a tune takes whole chips:** a one-SID tune takes SID A, a two-SID tune both. The 6510
+  is the tune's alone.
+- **The 6510's map** is revision 2's decode for now: a second SID at `$D420`, or `$D500` when the header names it, and
+  every other `$D400-$D7FF` address SID A. The spec's map (SID A mirrored over `$D400-$D7FF` for a one-SID tune, the
+  second SID where the header says) comes as a later firmware step with its own corpus baseline. The ES5503 isn't in
+  the 6510's map.
+- **A one-SID tune** plays on SID A alone, mixed into both ears through the ADC, so SID B is always free for effects
+  and music while it plays.
+- **Music** takes the voices its block names, given at MUSIC_PLAY: SID voices from the chips no tune holds, sample
+  voices from the ES5503, the tone generator. If they aren't free it is refused with `E_BUSY`; music is never stolen.
+- **Effects** take a free voice of the chip asked for (any: a SID first for a SID effect, the ES5503 for a sample),
+  else the lowest-priority, oldest effect voice at or below their priority, which gets VOICE_STOLEN. Never a tune's
+  chip, never music's voice.
+- **MOD takes no chip:** its four channels are the mixer's.
+- **The ES5503 is the card's:** its oscillators are voices for effects and music, and its interrupt is the firmware's,
+  never the host's.
+- **The register shadows** of both SIDs are kept for every write, so SIDREGS answers at any time.
+- **MIX's sources reach every chip by its holder.** Each SID is mixed at its holder's level: a tune's chip at the
+  tunes' (with the tune's fade), else music's while a music voice is on it, else the effects'. The ES5503's music
+  voices play on its channels 2 and 3, at music's level; its effects and the boot sound on channels 0 and 1, at the
+  effects'. So muting one source leaves the others heard.
 
-##### The beep (`$6x`) #####
+### Gapless streaming ###
 
-| Cmd | Name | Parameters | Reply's results |
-|---|---|---|---|
-| `$60` | BEEP | +3–4 the pitch in Hz (20–20,000), +5–6 the length in ms, +7 the volume (0: the default) | none; `BEEP_DONE` when it ends |
-| `$61` | BELL | none | none: the console's bell, a sound in the card's flash |
+Carried from revision 3, with a stream named by its handle:
 
-The beep is the firmware's **tone generator** on the digital path, a band-limited square wave, so it takes no SID
-voice or oscillator, plays whatever else is playing, and is exact at any pitch. A second BEEP replaces the first.
+- **The ring.** A stream's chunks go into its ring, the size STREAM_OPEN gave. The decoder reads the ring as one byte
+  stream: chunk boundaries mean nothing to it, so a frame split across two chunks plays.
+- **Who asks.** The card: NEED (the stream, the room, the ms buffered) whenever it has room for a whole chunk of the
+  size STREAM_OPEN named and no NEED is outstanding. A STREAM_DATA answers it. So the host never polls, and never sends
+  what the card can't hold.
+- **When it plays.** After the prebuffer (500 ms of audio by default, by the stream's byte rate; for MP3 by the first
+  frames' bitrate), or at STREAM_END, whichever comes first.
+- **The low-water mark.** Below 1 s buffered, NEED carries an urgent flag, so a player can put its disk reads ahead of
+  its drawing.
+- **Underrun.** The ring empty with no STREAM_END: silence, and UNDERRUN. Data again plays from the next frame due,
+  with no new prebuffer; UNDERRUN_END says when sound came back, and the count is in STREAM_STATUS.
+- **Between songs.** STREAM_NEXT queues a second stream behind the first: when the first's data ends, the second's
+  first frame follows the first's last with no gap, at its own rate. An MP3 with an encoder's gapless header has its
+  leading delay and trailing padding taken off. TRACK says the second has started, and the first is then closed.
+- **An MP3 stream is read as a file would be:** an ID3v2 tag is skipped by its size; a frame in step with the stream is
+  decoded once its end and the next header have come (or the data has ended); one out of step only once the decoder's
+  own sync rule has decided on it. An ID3v1 record at a frame in step's end is skipped as a tag is, and a frame in step
+  followed by a valid header of another format is taken by its own length, so files joined end to end play as each
+  decodes on its own, with no audio lost at a join (the owner, 2026-11-26).
+- **STREAM_END waits for the chunk coming:** sent while the stream's own STREAM_DATA transfer is open, it takes effect
+  when that transfer ends.
+- **Arithmetic for the rule.** At CD quality with 32 KB chunks the card asks about five times a second; at 128 kbit/s
+  MP3, once every two seconds. With 8 MB a CD-quality minute can be buffered.
 
-##### Mixing, EQ and the vis page (`$7x`) #####
+### The beep, the bell and the built-in sounds ###
 
-| Cmd | Name | Parameters | Reply's results |
-|---|---|---|---|
-| `$70` | VOLUME | +3 left, +4 right (0–255, 255 unity) | none: the master volumes (`SN_VOLUME`'s) |
-| `$71` | MIX | +3 a source (0 tunes, 1 music, 2 effects, 3 streams, 4 the beep), +4 its level (255 unity) | none |
-| `$72` | EQ | +3 a band (0 the preamp, 1–10), +4 a gain in signed half-dB (±24) | none |
-| `$73` | EQ_ALL | +3–13 the preamp's gain and the ten bands' | none; each checked before any is set |
-| `$74` | EQ_ON | +3 0 off, 1 on | none |
-| `$75` | VIS | none | the vis page, 98 bytes, revision 2's layout, taken at this moment |
-| `$76` | SIDREGS | none | both SIDs' 25 registers as last written, 50 bytes, `SID_VOICES`'s layout |
-| `$77` | LEVELS | none | ten bytes: eight bands and the VU pair, `PB_LEVELS`'s layout, for every source |
+**OO-2 (decided 2026-12-02, batch 4's dispositions): carried** from revision 3 (the owner, 2026-11-21): **the beep is
+the card's** tone generator, and **the console's bell** a sound of its own in the card's flash. No card, no sound, not
+even a beep. The USB card's speaker stays, for Apple IIe mode and the diagnostics. The card's flash holds the built-in
+sounds beside its two firmware images: the boot sound (BOOTSOUND, [the splash's sound](#the-splashs-sound)), the bell
+(BELL) and a small default sound bank. The ROM's console rings the bell on BEL; the ROM's BEEP and STOP entries, in its
+new jump table, are the ROM work's, as BIOS 0.21's `$C818` entries were the OO-1's.
 
-The EQ's bands, the vis page's layout and the volume's meaning are revision 2's ([sound-rev2.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/sound-rev2.md)).
-With the SIDs in the digital path the EQ, the vis page and the volumes cover them too.
+### The SNES sound, reserved ###
 
-#### The records' layouts ####
+**OO-2 (decided 2026-12-02, the kickoff's 15):** the SNES's sound chips (the SPC700 with its 64 KB and its DSP) would be
+a core in the sound card's firmware, as the 6510 and the SIDs are now, and the sound card's command set reserves a
+place. **OO-2 (decided 2026-12-02, batch 4's dispositions):** what is reserved, and what it would need. Nothing here is
+designed.
 
-The layouts the draft left open, approved on 2026-11-23 ([the decision](#the-interface-details-decided-2026-11-23)).
-Every multi-byte field is little-endian. "ms" is the card's own millisecond count (TIME's); "µs" lengths are 32 bits.
+- **Reserved now:** the commands and events `$90-$9F`; DP_FEATURES's byte 3 bit 4, SNES; in a SNES mode, the card's
+  `+$000-$003`.
+- **The core:** the SPC700 at its own clock (the console's sound crystal, batch 1's reserved SNES domain), its 64 KB
+  of RAM, and the DSP's eight voices of compressed samples with their envelopes and echo, at the DSP's 32 kHz,
+  resampled into the 48 kHz path like any other source.
+- **In a SNES mode** the console's four sound ports (`$2140-$2143`, mirrored up to `$217F`), its program's only way to
+  the sound CPU, which games poll in tight loops, reach the card as `+$000-$003` of its block, answered at once by the
+  front end, as the protocol's registers are, with the core's side of each port beside it.
+- **Without a SNES mode,** the natural first use is playing a `.spc` file (a snapshot of the 64 KB and the DSP's
+  registers) by commands, as a `.sid` is played now.
 
-##### Event kinds and their records #####
+### Boot, reset and Apple II mode ###
 
-Every event record is the kind (+0), n (+1: the bytes after +1), the object (+2), the card's ms stamp when it
-happened (+3-6, 4 bytes), then the payload (+7 on). A REPLY has no object or stamp: +2 the tag, +3 the status (0 or
-an [error](#errors)), +4 on the results. The kind's high nibble is the group, as the commands' is; group 1 is the
-transfers and the flash, which no one command group owns.
+- **Power-on:** the firmware starts from the card's flash, tests the store briefly, and sets READY within the
+  protocol's 250 ms (the card's own aim stays revision 3's 100 ms). The ROM waits for it as the protocol says; the
+  splash's sound, with no READY in time, is left out.
+- **/RESET and DP_CTRL's RESET:** the protocol's (the transfer abandoned, the rings emptied, the event mask all ones,
+  card memory and its handles kept), and the card's own: every sound stops, the volumes go to 255 and the EQ off.
+  Break's QUIET strobes DP_CTRL's RESET, so a record half written is never published.
+- **FWRESTART:** the protocol's: the firmware starts again, the store emptied. A watchdog in the firmware does the same
+  if it stops answering.
+- **Apple II mode:** the card is idle and its block can't be reached; entering the mode pulses /RESET, which stops
+  everything. Apple software never addresses the card, and nothing here plans an Apple sound card; the IIe's speaker
+  is the USB card's.
 
-| Kind | Name | Object (+2) | Payload (+7 on) | n |
-|---|---|---|---|---|
-| `$00` | none | | (EVT reads 0 with nothing waiting) | |
-| `$01` | REPLY | the tag | +3 status, +4 on the command's results | 2 + results |
-| `$10` | XFERDONE | the tag of the command that opened the transfer | +7 that command, +8 the status (0, `E_DATA`, `E_MEMORY`), +9 on its results (below) | 7 + results |
-| `$11` | FWRESULT | 0 | +7 the status (0: written and marked to boot; `E_FIRMWARE`), +8-9 the image's version (major, minor) | 8 |
-| `$20` | TUNE_STARTED | the tune slot | +7-8 the song (1-based) | 7 |
-| `$21` | TUNE_STALL | the tune slot | +7-10 ms since the last play call | 9 |
-| `$22` | TUNE_JAM | the tune slot | +7-8 the 6510's address of the JAM opcode | 7 |
-| `$23` | TUNE_ENDED | the tune slot | +7-10 ms played (its length and fade ran out) | 9 |
-| `$30` | VOICE_DONE | the voice handle | +7 the effect | 6 |
-| `$31` | VOICE_STOLEN | the voice handle | +7 the effect, +8 the priority that took it | 7 |
-| `$40` | MUSIC_MARK | the logical voice (0-7) | +7 the marker (0-254), +8 the music slot | 7 |
-| `$41` | MUSIC_COUNT | 0 | +7-8 the notes waiting (all voices), +9 the threshold | 8 |
-| `$42` | MUSIC_DONE | the last block's slot | +7-10 ms played since MUSIC_PLAY began the queue | 9 |
-| `$50` | NEED | the stream | +7-10 the room in bytes, +11-14 ms buffered, +15 bit 0 urgent (under 1 s buffered) | 14 |
-| `$51` | UNDERRUN | the stream | +7-10 the frame position, +11-12 the underruns so far | 11 |
-| `$52` | UNDERRUN_END | the stream | +7-10 the frame position sound came back at, +11-14 the frames missed in that underrun | 13 |
-| `$53` | TRACK | the stream now playing | +7 the stream that ended (now closed) | 6 |
-| `$54` | STREAM_ENDED | the stream | +7-10 the frames played | 9 |
-| `$60` | BEEP_DONE | 0 | none (BEEP's or BELL's sound ended, or a second BEEP replaced it) | 5 |
+### Bare metal ###
 
-- **XFERDONE's results** by the command that opened the transfer: TUNE_LOAD +9-10 the songs, +11-12 the start song,
-  +13 the clock (0 unknown, 1 PAL, 2 NTSC, 3 either), +14 the SIDs (1 or 2), +15 bit 0 RSID, bit 1 the start song
-  CIA-timed; SAMPLE_LOAD none; EFFECT_LOAD +9 the definitions taken; MUSIC_LOAD +9-12 the entries; STREAM_DATA and
-  FW_BEGIN none.
-- **EVENTS' mask** (+3) is by group: bit n wants kinds `$n0-$nF` (bit 1 the transfers and the flash, 2 tunes, 3
-  voices, 4 music, 5 streams, 6 the beep). REPLY is always sent. After power-on, FWRESTART, CTRL's RESET and
-  /RESET the mask is `$FF`.
+The card's command and event records, now the protocol's, are its documented interface: a program with no OODOS (the
+ROM, the monitor, the diagnostics) writes records into the command ring and reads the event ring as OODOS does, by
+the protocol's rules ([commands](#commands)). Under OODOS a program goes through OODOS alone: how OODOS 2.x offers the
+card (and whether it keeps OODOS 1.x's function 82 for 1.x programs, translating its records) is OODOS's.
 
-##### The replies' results #####
+### The card's logic ###
 
-| Command | Results (after the reply's +3 status), by offset from the first |
+The spec says what the card does, not the part (the owner, 2026-11-21: "treat it like the Video Card here as well, its
+good to know the specs, but assume the hardware can be built to support those specs"), the ES5503 excepted, which is
+the design. **"The firmware"** is the card's logic, whatever implements it: a microcontroller, an FPGA, or both.
+
+What the card does, as specs the hardware meets:
+
+- **The backplane:** the protocol's front end: its registers and both rings answered within the I/O wait state, with
+  /WAIT where it must; DP_DATA taking a byte a cycle (or a word) for as long as a transfer lasts; the front end
+  answering while the firmware restarts.
+- **The 6510:** cycle-exact at the SID clock with its C64-like map. **The SIDs:** two (6581 or 8580 behaviour), each
+  register write reaching the chip on the 6510's cycle. **The ES5503:** 32 oscillators and 128 KB of wave RAM.
+- **The digital path at 48 kHz:** the ES5503's output, raw PCM, MP3, MOD's mixer, the tone generator and the SIDs from
+  the ADC, then the EQ, the vis tap, the volumes and the mix, all at once, out through the codec.
+- **The sequencers:** music, effects, MOD and the voice manager, stepped each millisecond (MOD at its ticks).
+- **Time:** every timed thing on the card's own clock, never the host's.
+
+**An example build** (one way to meet the spec, not a choice; parts from memory, to check when a card is built): an
+RP2350B-class microcontroller runs the firmware from the card's QSPI flash and keeps its working state in its own
+SRAM; one 8 MB QSPI PSRAM on its second chip-select is the store (CD-quality PCM is about 176 KB/s and the bus's DMA
+about 10 MB/s at most; a QSPI PSRAM moves tens of MB/s); the 6510's 64 KB and the wave RAM, read cycle by cycle at
+their own clocks, are fast SRAM or an FPGA's block RAM. **New on the OO-2:** the protocol's rings are memory the bus
+reads and writes at once, so the bus side is a small FPGA or CPLD with about 4 KB of dual-ported RAM in front of the
+microcontroller, which also keeps the front end answering through a firmware restart. An FPGA build carries the
+6510, the SIDs and the ES5503 itself, with the store beside it, as the video card carries its memory.
+
+<a id="flash-and-the-update"></a>
+
+**The SIDs and the codec:** two SIDs driven only by the card, and a stereo codec with an ADC, whose DAC plays the
+digital path and whose ADC takes the SIDs' outputs back in. **The flash:** two images (A and B), a settings page and
+the built-in sounds; the update is the protocol's (FW_BEGIN, FW_COMMIT, FWRESULT, the on-trial boot), its image with
+the protocol's `OOFW` header, vendor `$4F4F` and device `$00A3` (revision 3's `OOSD` header goes). A card whose images
+are both bad is recovered by a programming header, not by software.
+
+### The firmware's port ###
+
+Carried: the firmware talks to the chips through one interface, so the same code drives the emulator's chips, a
+microcontroller's pins or an FPGA's cores: the 6510 (its RAM, reset, run, hold, stop; its play-call signal, which
+reaches the firmware and not the host; its JAM; its cycle count); the SIDs (a register write by chip, register and
+value; the model; the ADC's samples); the ES5503 (a register write, wave RAM, its output and interrupt); the codec's
+DAC; and the card's clock, in SID clocks and 48 kHz samples. MOD's mixer reads the store and writes the digital path,
+inside the firmware. What the firmware promises beyond the tables:
+
+- **A refused load leaves its handle as it was;** a load taken and then failed leaves its handle free
+  ([above](#card-memory-typed-handles)). The card keeps no second copy of an object.
+- **A sample PLAY checks wave RAM first:** an effect needing room in wave RAM that playing voices hold is refused
+  `E_BUSY` before a voice is taken.
+- **A paused sample note starts again** from the sample's start, for the rest of its length, at MUSIC_RESUME (the
+  ES5503 starts a halted oscillator from the top).
+- **An update is written at the end of its flash write,** and marked to boot only then, just before FWRESULT.
+- **XABORT runs at once,** the protocol's rule: a command naming an object whose transfer is still open waits for it,
+  in order, but XABORT is a strobe, not a command, and ends the transfer; the waiting command then finds its object's
+  handle free (`E_HANDLE`).
+
+### The records' layouts ###
+
+**OO-2 (decided 2026-12-02, batch 4's dispositions):** revision 3's layouts (approved 2026-11-23), with handles where
+they had slots. Every multi-byte field is little-endian; "ms" is the card's own millisecond count (DP_TIME's); "µs"
+lengths are 32 bits.
+
+#### The replies' results ####
+
+| Command | Results |
 |---|---|
-| IDENTIFY (32) | +0 the card type (`$A3`), +1-2 the firmware version (major, minor), +3-4 its build, +5 MEMSIZE, +6 FEATURES, +7 FEATURES2 (bit 0 the tone generator, bit 1 the SIDs' model set per tune, bit 2 the firmware update), +8-11 the store free, +12-15 the store's size (bytes), +16 tune slots (4), +17 music slots (32), +18 streams (2), +19 sample slots less 1 (255), +20 effects less 1 (255), +21 the SID voices, +22 the oscillators, +23 SID A's model, +24 SID B's (0 not known, 1 6581, 2 8580), +25 the image running (0 A, 1 B), +26-31 reserved, 0 |
-| LOSTCLR | +0-1 the events lost since the last |
-| TIME | +0-3 ms |
-| SELFTEST | +0 the parts tested (the request's bits that the card has), +1 those that failed |
-| CHECKSUM | +0-3 the CRC-32, +4-7 the bytes it covers |
-| XFERABORT | +0-2 the bytes that had come; of a stream's chunk, the bytes kept (those already played: the rest is dropped, and the host resends from there) |
-| TUNE_STATUS (16) | +0 the state (0 stopped, 1 starting, 2 playing, 3 paused, 4 stalled, 5 jammed, 6 ended), +1 the slot, +2-3 the song, +4-7 ms played (paused time out), +8-11 play calls, +12-13 the 6510's cycles in the last frame, +14-15 ms since the last play call (held at 65,535) |
+| TUNE_STATUS (18) | +0 the state (0 stopped, 1 starting, 2 playing, 3 paused, 4 stalled, 5 jammed, 6 ended), +1 reserved, +2-3 the tune (0 none), +4-5 the song, +6-9 ms played (paused time out), +10-13 play calls, +14-15 the 6510's cycles in the last frame, +16-17 ms since the last play call (held at 65,535) |
 | TUNE_INFO (104) | +0-1 the songs, +2-3 the start song, +4 the clock (as XFERDONE's), +5 bit 0 RSID, bit 1 two SIDs, bit 2 written for the 8580, bit 3 the start song CIA-timed, +6-7 the second SID's address (0 none), +8-39 the name, +40-71 the author, +72-103 the released field, 32 bytes each as the file has them |
-| PLAY | +0 the voice handle (1-255) |
+| PLAY | +0 the voice (1-255) |
 | MUSIC_STATUS (24) | +0 the state (0 stopped, 1 playing, 2 paused), +1 the blocks queued, +2-17 the notes waiting on each logical voice (8 × 2), +18-21 ms played, +22-23 the notes waiting on all (held at 65,535) |
-| STREAM_STATUS (21) | +0 the state (revision 2's: 0 idle, 1 buffering, 2 playing, 3 paused, 4 underrun, 5 ended, `$80` up an error), +1 the codec, +2-3 the rate, +4 the format, +5-8 the bytes buffered, +9-12 ms buffered, +13-16 frames played, +17-18 kbit/s, +19-20 underruns |
-| VIS (98), SIDREGS (50), LEVELS (10) | as the command set says |
+| STREAM_STATUS (21) | +0 the state (0 idle, 1 buffering, 2 playing, 3 paused, 4 underrun, 5 ended, `$80` up an error), +1 the codec, +2-3 the rate, +4 the format, +5-8 the bytes buffered, +9-12 ms buffered, +13-16 frames played, +17-18 kbit/s, +19-20 underruns |
+| MOD_STATUS (16) | +0 the state (0 stopped, 1 playing, 2 paused, 3 ended), +1 reserved, +2-3 the MOD (0 none), +4 the position, +5 its pattern, +6 the row, +7 the speed (ticks a row), +8 the tempo, +9 reserved, +10-13 ms played, +14-15 reserved |
+| MOD_INFO (28) | +0 the samples (15 or 31), +1 the song's positions, +2 the patterns, +3 the restart position, +4-7 the tag as the file has it (0 for a 15-sample file), +8-27 the title, 20 bytes as the file has it |
+| INFO (16) | +0 the effects less 1 (255), +1 the streams open at once (2), +2 the music blocks that can be queued (32), +3 the SID voices (6), +4 the oscillators (32), +5 SID A's model, +6 SID B's (0 not known, 1 6581, 2 8580), +7 MOD's channels (4), +8-15 reserved, 0 |
+| VIS (98), SIDREGS (50), LEVELS (10) | as the commands say |
 
-- **CHECKSUM's kind** (+3) is the command that loaded the object (`$20` a tune, `$30` a sample, `$32` the effect
-  table last loaded, `$40` a music block, `$51` a stream's last chunk, `$0D` the firmware image last received), +4 its
-  slot (the stream, for `$51`; ignored for `$32` and `$0D`). The CRC is of the bytes as they came through DATA,
-  before any conversion (a sample's sign, its `$00` bytes).
-- **The CRC-32** everywhere (CHECKSUM, the firmware image) is the common one: polynomial `$04C11DB7` reflected
-  (`$EDB88320`), starting at `$FFFFFFFF`, the result inverted.
 - **"Notes waiting"** are a block's note, frequency and rest entries not yet begun; the one sounding isn't counted.
-  MUSIC_COUNT comes when the total falls from the threshold n to n − 1.
+  MUSIC_COUNT comes when the total falls from the threshold *n* to *n* − 1.
+- **The CRC-32** everywhere (CHECKSUM, the firmware image) is the protocol's: polynomial `$04C11DB7` reflected,
+  starting at `$FFFFFFFF`, the result inverted.
 
-##### The note block #####
+#### The note block ####
 
 A block is a header, an instrument table and its entries, in one transfer (MUSIC_LOAD).
 
 | Part | Bytes | What |
 |---|---|---|
-| Header | 8 | +0 the version (1), +1 the logical voices used (bit n voice n), +2-3 reserved (0), +4-7 the entries that follow the instruments |
+| Header | 8 | +0 the version (1), +1 the logical voices used (bit *n* voice *n*), +2-3 reserved (0), +4-7 the entries that follow the instruments |
 | Instruments | 8 each | one for each voice in +1's mask, in voice order: the voice's sound until an instrument entry changes it |
 | Entries | 2-12 each | in time order per voice; the voices' entries may be interleaved, and each voice keeps its own time |
 
-**An instrument** (8 bytes): +0 the source (0 a SID voice, 1 an ES5503 sample, 2 the tone generator); for a SID voice
+**An instrument** (8 bytes): +0 the source (0 a SID voice, 1 an ES5503 sample, 2 the tone generator). For a SID voice:
 +1 the control register's waveform, ring and sync bits (the gate is the entries'), +2 AD, +3 SR, +4-5 the pulse width
-(12 bits); for a sample +1 the sample slot, +2 the note it plays at its recorded rate, +3 0 one-shot or 1 looped at
-the sample's loop points; +6 the volume (0-255, 255 unity: the sample's or the tone generator's; for a SID voice its
-chip's volume while music holds the chip), +7 the pan (0 left, 128 centre, 255 right; a SID voice takes its chip's
-place in the mix, so it is ignored). Unused bytes are 0.
+(12 bits). **For a sample (changed: a handle where revision 3 had a slot):** +1-2 the sample's handle, +3 the note it
+plays at its recorded rate, +4 0 one-shot or 1 looped at the sample's loop points, +5 reserved. For all: +6 the volume
+(0-255, 255 unity), +7 the pan (0 left, 128 centre, 255 right; a SID voice takes its chip's place in the mix, so it
+is ignored there). Unused bytes are 0.
 
 **An entry:** +0 the kind in the high nibble, the logical voice (0-7) in the low.
 
@@ -2866,266 +2976,47 @@ place in the mix, so it is ignored). Unused bytes are 0.
 | 4 volume | 2 | +1 the voice's volume (0-255) from here |
 | 5 marker | 2 | +1 the marker (0-254): MUSIC_MARK when the voice reaches it |
 
-On the tone generator's voice a note or frequency entry above 20,000 Hz, BEEP's top, is a rest: the voice is silent
-(released, if it was gated) for the entry's length and its next entry begins on time, so the square never aliases.
-The block is not refused for it. (SID and sample voices take any pitch the entry gives.)
+32-bit lengths in µs reach 71 minutes. On the tone generator's voice a note or frequency above 20,000 Hz, BEEP's top,
+is a rest. A block whose header, counts or entries don't parse is refused at XFERDONE with `E_DATA` (a voice outside
+the mask, an entry past the transfer's end, a gate longer than its length, a kind above 5). An instrument's handle
+that isn't a sample is found at MUSIC_PLAY: `E_KIND`.
 
-A block whose header, counts or entries don't parse is refused at XFERDONE with `E_DATA` (a voice outside the mask,
-an entry past the transfer's end, a gate longer than its length, a kind above 5).
+#### The sound bank's definitions ####
 
-##### The sound bank's definitions #####
+**A SID effect** (EFFECT_DEF kind 0): +0 the steps (1-16), +1 the step to loop back to after the last (`$FF` none: the
+effect ends), then 13 bytes a step: +0-1 its length in ms (1-65,535), +2 the control register (waveform, ring, sync and
+gate bits as the chip's, the test bit 0), +3-5 the frequency, Hz × 16, +6-7 the pulse width (12 bits), +8 AD, +9 SR,
++10-11 a frequency sweep, signed Hz × 16 a ms, +12 a pulse-width sweep, signed, a ms.
 
-**A SID effect** (EFFECT_DEF kind 0): +0 the steps (1-16), +1 the step to loop back to after the last (`$FF` none:
-the effect ends), then 13 bytes a step:
-
-| Step | What |
-|---|---|
-| +0-1 | its length in ms (1-65,535) |
-| +2 | the control register: waveform, ring, sync and gate bits as the chip's (the test bit kept 0) |
-| +3-5 | the frequency, Hz × 16 (24 bits) |
-| +6-7 | the pulse width (12 bits) |
-| +8 | AD |
-| +9 | SR |
-| +10-11 | a frequency sweep, signed Hz × 16 a ms, over the step |
-| +12 | a pulse-width sweep, signed, a ms, over the step |
-
-**A sample effect** (EFFECT_DEF kind 1), 11 bytes: +0 the sample slot, +1-2 the rate to play it at in Hz (0: the rate
-it was recorded at), +3 0 one-shot or 1 looped at the sample's loop points, +4-5 the attack in ms, +6-7 the hold in ms
-(0: to the sample's end, or to VOICE_STOP when looped), +8-9 the release in ms, +10 reserved (0). PLAY's pitch offset
-in cents applies to both kinds.
+**A sample effect** (EFFECT_DEF kind 1), 11 bytes, **changed: a handle where revision 3 had a slot:** +0-1 the
+sample's handle, +2-3 the rate to play it at in Hz (0: the rate it was recorded at), +4 0 one-shot or 1 looped at the
+sample's loop points, +5-6 the attack in ms, +7-8 the hold in ms (0: to the sample's end, or to VOICE_STOP when
+looped), +9-10 the release in ms. PLAY's pitch offset in cents applies to both kinds.
 
 **EFFECT_LOAD's table** is a run of definitions, each +0 its length (the bytes after it), +1 the kind, +2 on the
 definition, numbered from the command's first effect on.
 
-##### The firmware image #####
+<a id="the-drafts-questions-decided"></a>
 
-A 32-byte header, then the body:
+### What carries from revision 3's decisions ###
 
-| Bytes | What |
-|---|---|
-| +0-3 | the magic, `OOSD` in ASCII |
-| +4 | the card type, `$A3` |
-| +5 | the header's version, 1 |
-| +6-7 | the image's version (major, minor), as FWVER will read |
-| +8-9 | its build |
-| +10-11 | reserved, 0 |
-| +12-15 | the body's length |
-| +16-19 | the body's CRC-32 |
-| +20-27 | reserved, 0 |
-| +28-31 | the CRC-32 of +0-27 |
+Revision 3's decisions of 2026-11-21 and 2026-11-23 (oo-1 v1.0.1 has them, with their numbers) that still bind the card,
+carried: **one code base** for the card's logic and the emulator, the firmware model portable C++ with no emulator
+dependencies, the card's code or the FPGA's reference model (Q2); **the note block's units** (Q8); **the SID effect
+format**, our own (Q9); **a tune's length** given by the program, with a fade, since a `.sid` has no end (Q10);
+**gapless MP3 trimming** (Q11); **the SIDs' model** set per tune, as the header asks (Q13); **"plays identically"**
+meaning the 6510's SID writes and each chip's own output, the corpus the acceptance test (ruling 2); **the boot sound**
+played by the firmware from the card's flash (ruling 9). The rest were OODOS 1.x's (its claims, function 82's table,
+the `MU_` calls, its older cards), and are OODOS's to carry or not. **Revision 3's later steps** (the spec's 6510 map,
+fuller C64 support for RSIDs, a load from an open file through OODOS's buffer) stay later steps.
 
-FW_BEGIN's length is the header's and the body's. FW_COMMIT's reply comes at once (the image is taken for checking);
-FWRESULT says, once the image is checked and written into the slot not running, whether it will boot. A wrong magic,
-card type, length or either CRC is `E_FIRMWARE`, and the old image stays the one that boots. `tools/mksndfw.py` makes
-images for the tests.
+### Sound card revision 3: in the emulator ###
 
-#### How the firmware shares the chips ####
-
-A tune can play while effects run on the other SID or the ES5503 (decided). The rules:
-
-- **The resources:** SID A (three voices, a filter, a volume), SID B (the same), the ES5503 (32 oscillators, in
-  pairs where a mode needs two), and the digital path (streams, the tone generator). A chip's filter and volume are
-  shared by its voices, so **a tune takes whole chips:** a one-SID tune takes SID A, a two-SID tune both. The 6510 is
-  the tune's alone; nothing else runs on it.
-- **The 6510's map** is revision 2's decode for now (the owner's ruling 2): a second SID at `$D420`, or `$D500` when
-  the header names it, and every other `$D400-$D7FF` address SID A; a one-SID tune's reads of `$D420-$D43F` answer
-  SID A, its mirror, as a C64's do. The spec's map (SID A mirrored over `$D400-$D7FF` for a one-SID tune, the second
-  SID where the header says) comes as a later firmware step with its own corpus baseline. The ES5503 isn't in the
-  6510's map.
-- **A one-SID tune** plays on SID A alone, mixed into both ears through the ADC, so SID B is always free for effects
-  and music while it plays. Revision 2's BOTH, writing SID B as well, isn't needed.
-- **Music** takes the voices its block names, given at MUSIC_PLAY: SID voices from the chips no tune holds, sample
-  voices from the ES5503, the tone generator. If they aren't free it is refused with `E_BUSY`; music is never stolen.
-- **Effects** take a free voice of the chip asked for (any: a SID first for a SID effect, the ES5503 for a sample),
-  else the lowest-priority, oldest effect voice at or below their priority, which gets `VOICE_STOLEN`. Never a
-  tune's chip, never music's voice.
-- **The ES5503 is the card's:** its oscillators are voices for effects and music, and its interrupt is the
-  firmware's, never the host's.
-- **The register shadows** of both SIDs are kept for every write, by the 6510 or by the firmware, so SIDREGS answers
-  at any time and nothing reads the chips' write-only registers.
-- **MIX's sources reach every chip by its holder.** Each SID is mixed at its holder's level: a tune's chip at the
-  tunes' (with the tune's fade), else music's while a music voice is on it, else the effects'. The ES5503's music
-  voices play on its channels 2 and 3, mixed at music's level; its effects and the boot sound on channels 0 and 1, at
-  the effects'. So muting one source leaves the others heard, whichever chips they share.
-
-#### Gapless streaming ####
-
-A song that doesn't fit card memory is fed in chunks without skips, the card asking for the next chunk while enough
-is buffered, underruns reported (decided). The rules:
-
-- **The ring.** A stream's chunks go into a ring in the store, as big as the store allows after the bank and the
-  tunes. The decoder reads the ring as one byte stream: chunk boundaries mean nothing to it, so a frame split across
-  two chunks plays.
-- **Who asks.** The card. It sends `NEED` (the stream, the bytes it has room for, the ms buffered) whenever it has room
-  for a whole chunk of the size STREAM_OPEN named, and no NEED is outstanding. A STREAM_DATA answers it; the next NEED
-  comes once there is room again. So the host never polls, and never sends what the card can't hold.
-- **When it plays.** After the prebuffer (500 ms of audio by default, by the stream's byte rate; for MP3 by the first
-  frames' bitrate), or at STREAM_END, whichever comes first.
-- **The low-water mark.** Below 1 s buffered, NEED carries an urgent flag, which OODOS passes on, so a player can put
-  its disk reads ahead of its drawing (the event area's `EV_SNEED` and `EV_SBUFMS`, `SN_STATUS`'s +15 and +16-19:
-  the stream playing's last NEED; [function 82](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#function-82-one-clean-table)).
-- **Underrun.** The ring empty with no STREAM_END: silence, and an `UNDERRUN` event (the stream, the frame position,
-  the count). Data again plays from the next frame due, with no new prebuffer. An `UNDERRUN_END` event says when
-  sound came back, and the count is in STREAM_STATUS.
-- **Between songs.** STREAM_NEXT queues a second stream behind the first: when the first's data ends, the second's
-  first frame follows the first's last with no gap and no silence, at its own rate (the mix follows the rate). An
-  MP3 with an encoder's gapless header has its leading delay and trailing padding taken off
-  ([Q11](#the-drafts-questions-decided)). A `TRACK` event says the second has started, and the first is then closed;
-  the player opens the third and queues it.
-- **An MP3 stream is read as a file would be:** an ID3v2 tag is skipped by its size; a frame in step with the stream
-  is decoded once its end and the next header have come (or the data has ended); one out of step only once
-  minimp3's own sync rule has decided on it; until a decision can be made, the stream waits for more. So a stream fed
-  as it plays decodes as the whole file would. An ID3v1 record ("TAG", 128 bytes) at a frame in step's end is
-  skipped as a tag is, the frame before it taken by its own length: files joined with their records between play
-  as if back to back, the decoder run on from one into the next (cleanup review 1, 2026-11-26). A frame in step
-  followed by a valid header of another format (MPEG version, layer or sample rate: the next file) is taken by its
-  own length too, where minimp3 on the whole data drops it as out of step; the next file is then found by a search
-  and the decoder starts afresh on it. So no audio is lost at a join: files that change format play as each
-  decodes on its own, end to end, with or without a record or a tag between (the owner, 2026-11-26).
-- **STREAM_END waits for the chunk coming.** Sent while the stream's own STREAM_DATA transfer is open, it takes effect
-  when that transfer ends: what is in plays out, the chunk in flight included.
-- **Arithmetic for the rule.** At CD quality with 32 KB chunks the card asks about five times a second; at 128 kbit/s
-  MP3, once every two seconds. With 8 MB a whole CD-quality minute can be buffered, so a host that falls behind by
-  seconds loses nothing.
-
-#### Boot, reset and Apple II mode ####
-
-- **Power-on:** the firmware starts from the card's flash, tests the store briefly, and sets READY and ISR's bit 3,
-  within 100 ms (a spec; the emulator's model takes 20 ms). The BIOS waits up to 250 ms for READY.
-- **The boot sound:** the BIOS's splash sends one command, `BOOTSOUND`, at the vertical blank the splash's frame 0
-  begins on. The sound is in the card's flash and plays in the firmware, so the BIOS loads nothing ([The splash's
-  sound](#the-splashs-sound)). With no READY in time, the splash runs silent.
-- **The ROM's 6510 programs** went: both splash players, the ES5503's 80 KB wave image in flash blocks 24–28, and the
-  diagnostics' own 6510 program; stage 10 drives the card by its records ([hw/diag.md](diag.md#the-rom-bios-021-sound-card-revision-3)).
-- **The USB card's speaker stays** (USB_SPKR): Apple II mode's speaker is it, and the diagnostics' U5 tests it. Only
-  `SN_BEEP` and the bell stopped using it.
-- **/RESET (as the storage card):** abandons an open transfer, empties both FIFOs, stops every sound, sets CTRL, IEN
-  and ISR to 0 and the volumes to 255 and the EQ off. The firmware keeps running (READY stays) and the store keeps
-  what is loaded, as the storage card keeps its mounts. OODOS's cold boot sends FREEALL, so a new session starts
-  empty.
-- **CTRL's RESET** does what /RESET does to the sound and the FIFOs, from software (Break's QUIET writes it: a record
-  half written is dropped, not continued). **FWRESTART** starts the firmware over, READY clear until it is up, the
-  store emptied. A watchdog in the firmware does the same if it stops answering.
-- **Apple II mode:** the card is idle and its block hidden. Entering the mode pulses /RESET, which stops everything;
-  Apple software never addresses the card. Nothing here plans an Apple sound card.
-- **The north bridge's I²C** isn't used by the card: nothing of it is on the bus beside the DS3231 and the ATECC608B.
-
-#### Bare metal ####
-
-The card's command records are its documented interface, and the BIOS has entry points for BEEP and STOP-ALL
-(decided):
-
-- **The Technical Reference's chapter 7** documents the registers, the records, every command, event and error, as
-  chapter 10 documents the storage card's commands: a program with no OODOS (WOZMON, a ROM program, the diagnostics)
-  writes records to CMD and reads EVT as OODOS does.
-- **Two BIOS functions** on `$C818`: X = `$A2` BEEP (800 Hz for A × 10 ms, A = 0 250 ms: any other pitch is the BEEP
-  record itself) and X = `$A3` STOPALL. Each waits for READY and for its REPLY, with a time-out, and returns carry set
-  with no card. QUIET writes CTRL's RESET. The ROM's console has no bell to send (it handles no BEL).
-- **Under OODOS** a program goes through function 82 alone; the bare-metal interface is for code that runs without
-  OODOS.
-
-#### The firmware's port ####
-
-The firmware talks to the chips through one interface (`SoundFwPort`), so the same code can drive the emulator's
-chips, a microcontroller's pins or an FPGA's cores: the 6510 (write its RAM, reset, run, hold, stop; its play-call
-signal, the stub's `$DE00` write, which reaches the firmware and not the host; its JAM; its cycle count); the SIDs (a
-register write by chip, register and value; the model; the ADC's samples); the ES5503 (a register write, wave RAM, its
-output and interrupt); the codec's DAC; and the card's clock, in SID clocks and 48 kHz samples.
-
-What the firmware promises beyond the tables, each a rule of the model the real card keeps:
-
-- **A refused load leaves the slot as it was.** A command that loads (TUNE_LOAD, SAMPLE_LOAD, MUSIC_LOAD,
-  EFFECT_LOAD, FW_BEGIN) checks everything first: a transfer already open (`E_XFER`) and room for its length, counting
-  the slot's own object as free (`E_MEMORY`); refused, it changes nothing. Taken, it frees the slot's old object at
-  once and opens the transfer into the room: a transfer that then fails (XFERABORT, CTRL's RESET, or `E_DATA` at
-  XFERDONE) leaves the slot empty. The card keeps no second copy of the old object.
-- **A sample PLAY checks wave RAM first.** A sample effect needing room in wave RAM that voices playing hold is
-  refused `E_BUSY` before a voice is taken: no voice is stolen for it.
-- **A paused sample note starts again.** MUSIC_PAUSE halts a music voice's ES5503 note; MUSIC_RESUME starts it
-  again, from the sample's start, for the rest of its length (the ES5503 starts a halted oscillator from the top).
-- **An update is written at the end of its flash write.** FW_COMMIT's image is written into the slot not running,
-  and marked to boot, only when the write's 50 ms end, just before FWRESULT. A power-on or FWRESTART before then
-  drops the update: the old image boots, FWVER is unchanged and no FWRESULT comes; the host sends the update again.
-- **XFERABORT runs at once.** A command naming an object whose transfer is still open waits for it, in order, with
-  everything behind it; XFERABORT alone doesn't wait behind such a command: it runs as soon as it is due, ends the
-  transfer, and its reply comes before the waiting command's (which then finds the object gone: `E_SLOT`). So a host
-  can always end a load it can't finish.
-
-#### Removed with revision 2's interface ####
-
-Named for the owner under AGENTS.md's rule, decided: function 82's `SN_LOAD`, `SN_START`, `SN_SEND`, `SN_WAVE`,
-`SN_DOCHOOK`, `SN_HOLD` and `SN_GO`, `SC_6510` and `SC_DOC`; the event area's mailbox stamp and `EV_SFLAGS` (+108–115,
-then reserved); `EK_SOUND`'s mailbox byte (it is now the card's event: the kind in its code, the object in its value);
-OOLIB's music driver for the 6510 (`mudrv/`) and the `.sid` stub; the ROM's two splash players, the WAVE image and
-the diagnostics' 6510 program (`card6510.s`).
-
-#### Under OODOS (OODOS 0.17, OOLIB interface 18) ####
-
-OODOS drives the card itself (`oodos/sys/sound.s`, in block 61; [hw/oodos.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oodos.md#oodos-017-sound-card-revision-3)):
-
-- **Records** go to CMD whole with interrupts off, so a program's and the interrupt handler's never mix. A function
-  82 call waits for its own REPLY (its tag, 1–127) by reading EVT itself, with the card's interrupt off meanwhile,
-  and handles any other record it meets as the handler would; the wait is 100 ms (a beep's its length more), then
-  `SN_BUSY`. The handler's own records (a stream's data, the frame's status requests, the bell) carry tags of `$80`
-  up. This keeps the reply's results out of SYSBSS: the call copies them straight into the program's block.
-- **Loads** go by channel 2 into DATA in 4 KB pieces, each under a tick of the millisecond counter, each address
-  checked as function 51 checks a segment.
-- **The stream:** two buffers of the program's, sent in turn when the card asks (NEED), each from the handler as
-  pieces at each terminal count.
-- **The frame's status:** with a part claimed and a layout-2 event area open, the frame sends that part's status
-  request and the reply, when it comes, writes the event area's sound part: one frame late, since a handler can't
-  wait for a reply.
-- **Events** the program cares for (a tune's start, stall, jam and end; an effect done or stolen; music's marks,
-  counts and end; underruns, tracks, a stream's end; a beep done) become `EK_SOUND` events in the queue.
-- **The cold boot** strobes CTRL's RESET, waits up to 250 ms for READY, sets DRQ and empties the store (FREEALL).
-  **The warm boot**, at every program's end: CTRL's RESET, DRQ, FREEALL, channel 2 aborted, every claim released.
-- **The console's BEL** sends BELL and doesn't wait.
-
-**In the ROM (BIOS 0.21):** QUIET's one write, the splash's BOOTSOUND, `$C818`'s BEEP and STOPALL, and stage 10 of
-the diagnostics, which drives the card by its records ([diag.md](diag.md#plan2-card-tests)).
-
-#### Sound card revision 3: in the emulator ####
-
-- **The card** (`sound_card3.{h,cpp}`, the front end; the machine file's sound line, `memsize=2|4|8` in MB, 8 the
-  default, and no `rev=`: revision 3 is the only card): the registers at `$C500-$C57F`, the command and event FIFOs
-  (1 KB and 2 KB), DATA and its landing buffer, channel 2's request, the interrupt (ISR and IEN, EVT a level), CTRL's
-  strobes, /RESET and READY. `Machine::sound_device()` returns it. It implements the firmware's port over the card's
-  parts.
-- **The firmware** (`sound_fw.{h,cpp}`, portable C++ with no knowledge of the bus, [Q2](#the-drafts-questions-decided)):
-  the command parser, the store (a byte array of MEMSIZE × 64 KB, first fit, each object one run), the object slots,
-  the voice manager, the tune player, the music sequencer, the effect players, the stream rings and decoders
-  (minimp3, and our own parser of an encoder's gapless header), the tone generator, the digital path (the ADC
-  input, the mix, `sound_dsp`'s EQ and vis, the volumes) and the event FIFO. Its version is 1.0.
-- **The chips** are revision 2's models used as parts: `sound_card.h`'s `SoundCard` (the 6510, `cpu6502`, with its
-  C64-like map, CIA 1 and the frame interrupt, both SIDs, `sid.h`, and the 64 KB the 6510 sees), the ES5503
-  (`es5503.h`); nothing on the bus reaches them. The `.sid` parser and planner are `sid_plan.{h,cpp}` (split out of
-  `sid_file.cpp` unchanged); `sid_file.h` keeps playing a tune on the chips through their registers, for `sidcheck`
-  and the tests.
-- **The card's flash** (`sound_flash.h`, made by `tools/mksndflash.py` from `tools/sndflash/`): the boot sound's
-  samples and sequence, re-expressed as a built-in bank and note block played by the firmware's own sequencer (heard
-  the same, not sample-identical), and the bell.
-- **Time:** every timed thing derives from the host's cycle count by exact integer ratios: the firmware's 48 kHz
-  sample k falls at the first host cycle at or past k × host Hz / 48,000, and its millisecond steps on exact counts.
-  A command runs at the first 48 kHz sample at least 20 µs after its record's last byte came (the byte's card time,
-  its place within a sample included); the start-up after power-on or FWRESTART takes 20 ms (inside the spec's
-  100 ms). Both are constants with test hooks (`set_latency_us`, `set_startup_ms`). So results are the same at any
-  audio rate and however the card is ticked. The ADC path's float arithmetic is built `-ffp-contract=off`, and a
-  cross-target case holds the mix to the same bits natively and in WebAssembly.
-- **DMA:** DRQ only while CTRL's DRQ is set, a transfer is open and the landing buffer has room; the buffer drains
-  into the store at a rate that is never the limit, so a load runs at a byte a cycle. WIDE is modelled (two bytes a
-  word grant) but nothing sets it.
-- **The firmware's slots** live in the card object, so they last a FWRESTART and a /RESET; a session power cycle that
-  rebuilds the machine starts from the built-in image (a `fwslots=` file option is possible later). The model can't
-  change its own C++, so an update changes FWVER and nothing else: what is tested is the update's path.
-- **Fault hooks for the diagnostics' tests:** a card that never comes READY, a SELFTEST bit, a dropped or corrupted
-  DMA byte, a dead interrupt (`fault_devices.h`).
-- **The WebUI:** Play .sid hands the file to the firmware model's tune player directly, outside the bus, and the
-  tune bar reads TUNE_STATUS; `soundRunning` is "a tune is playing"; `soundCpu` and `soundVoice` read the firmware
-  model's 6510 and the SIDs' shadows, as a debugger may (nothing on the OO-1's bus can). The debugger's sound pane
-  shows the device's registers, its FIFOs and the firmware's objects, voices and streams. `apps/sidcheck` plays on
-  `sid_plan`. The USB card's speaker model stays; the session's mix keeps its audio for Apple II mode.
-  `e2e/sound.spec.ts` tests the bare-metal interface: a BEEP record typed at WOZMON into CMD (`$C503`), the event
-  read back from EVT (`$C505`).
+Batch 6 details it. The OO-1's model is most of the protocol already, split along the protocol's line (batch 3's 22):
+the front end (`sound_card3`) becomes the protocol's base with the card's ID; the firmware model (`sound_fw`) keeps
+the command parser, the store's allocator (now by handle), the voice manager, the players, the sequencers, the stream
+rings and decoders, the tone generator and the digital path, and gains MOD's player and mixer; the chips (the 6510, the
+SIDs, the ES5503) are unchanged. Its `memsize=` option goes: the card is 8 MB.
 
 
 ## Storage ##
@@ -3951,8 +3842,9 @@ aperture's read wait state, and /WAIT's timing below.
   with no wait states and pulls /WAIT on a miss. At 10.23 MHz a miss can't be signalled in time on a zero-wait cycle
   (by the estimate the card knows about 75 ns in, against the 70 ns sample point). So the bridge inserts one wait
   state on every aperture read, a hit answered within it and a miss stretched by /WAIT, as the kickoff's own table
-  for 13b has it ("writes buffered, reads with wait states"); writes stay at none. **Proposed, for batch 4:** the video
-  card's batch may win the zero-wait read back with a faster tag check, measured on its RTL.
+  for 13b has it ("writes buffered, reads with wait states"); writes stay at none. **Decided 2026-12-02 (batch 4's
+  dispositions, its 13):** the zero-wait read is not promised; the one wait state stays, and [Video](#the-aperture)
+  says what a later card would need to win it back, measured on its RTL.
 - **The CPU's RDY pin.** The W65C816S drives RDY low itself while it waits after WAI. The CPU card keeps the CPU's
   pin apart from the backplane's RDY (an open-drain buffer each way), so a WAI never reads as a master's halt and the
   CPU's pin is never driven against.
