@@ -1,0 +1,6 @@
+# The build's output when BUILD is left at "." (Makefile): objects, warnings, the images and labels.
+*.o
+*.warn
+*.rom
+*.rom.lbl
+*.tmp
