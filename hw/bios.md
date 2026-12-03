@@ -326,6 +326,10 @@ stops (STP).
 
 ## Open points
 
+**Decided by the owner on 2026-12-03, as recommended:** 1 (a FAT reader over the card's units, once OODOS 2.x's file
+system is decided; until then images come into RAM by the bus spy or a program), 2 (the self-update as built; a
+recovery strap is a question for the CPU card's next revision) and 3 (the rule for the Console card's software).
+
 1. **The file reader.** Loading an image from the SD card into RAM for `W` needs a read-only file system reader in
    the ROM: FAT (what a PC writes, and what the OO-1's update read the IIe images from) or OOFS (OODOS 2.x's, if it
    has one by then). The card's MOUNT and LIST let a reader be small (the card walks the FAT); a reader of our own
