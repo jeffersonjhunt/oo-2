@@ -1,6 +1,6 @@
 # What could carry over from the OO-1
 
-**Candidates only. Nothing is ported yet.** The kickoff has decided (2026-12-02, [hw/kickoff.md](hw/kickoff.md)); where it differs from a note below (Apple II mode and the Disk II are kept, for one), the kickoff stands. The owner chooses what the OO-2 takes in an OO-2 kickoff. A chosen file
+**Candidates, of which the kickoff's choice was ported on 2026-12-02 (each marked "Ported 2026-12-02").** The kickoff has decided (2026-12-02, [hw/kickoff.md](hw/kickoff.md)); where it differs from a note below (Apple II mode and the Disk II are kept, for one), the kickoff stands. The owner chooses what the OO-2 takes in an OO-2 kickoff. A chosen file
 is ported with its history (`git filter-repo` from its repository) and is the OO-2's from then on: a port, never a
 dependency. Paths are as of each repository's `v1.0`.
 
@@ -32,55 +32,55 @@ Each line has one of three notes:
 ## From oo-1: the bus and the backplane
 
 - `hw/design.md`, "Backplane Signals" and "The new bus" (memory by address, DMA by module ID, one backplane,
-  24-bit addresses, /WAIT): **as-is**, the bus was designed with the 65C816 in mind.
+  24-bit addresses, /WAIT): **as-is**, the bus was designed with the 65C816 in mind. **Ported 2026-12-02.**
 - `hw/design.md`, "One backplane: the slots and the reserved pins", and the pin map work (B6): **redesign**, if
-  the OO-2 changes slots or the connector.
-- `hw/design.md`, "Wait states and the read budget": **redesign**, recomputed for the OO-2's clock.
-- `hw/design.md`, "The 62-pin bus, the first design's": **OO-1 only**, a superseded record.
+  the OO-2 changes slots or the connector. **Ported 2026-12-02.**
+- `hw/design.md`, "Wait states and the read budget": **redesign**, recomputed for the OO-2's clock. **Ported 2026-12-02.**
+- `hw/design.md`, "The 62-pin bus, the first design's": **OO-1 only**, a superseded record. **Ported 2026-12-02,** with the whole of `hw/design.md`.
 - `hw/modules.md` (the chain of cards) and the module IDs (`hw/design.md`, "Module decode"): **as-is**, IDs are
-  per card, not per memory size.
-- `hw/design.md`, "Interrupts" (the /IACK poll, IRQL/IRQH): **redesign**, with the vectored IRQs left for the 65816.
+  per card, not per memory size. **Ported 2026-12-02.**
+- `hw/design.md`, "Interrupts" (the /IACK poll, IRQL/IRQH): **redesign**, with the vectored IRQs left for the 65816. **Ported 2026-12-02.**
 
 ## From oo-1: the CPU card and the north bridge
 
-- `hw/design.md`, "CPU and clocks": **redesign**, for a W65C816S.
+- `hw/design.md`, "CPU and clocks": **redesign**, for a W65C816S. **Ported 2026-12-02.**
 - `hw/clock-8mhz.md` (the Si5351, the 4:3 shape, the early write strobe, 3.3 V SRAM): **redesign**, from its
-  10.23 MHz section.
-- `hw/design.md`, "Memory" (1 MB in 16 banks, four 16 KB windows): **redesign**, for 16 MB and 24-bit addressing.
+  10.23 MHz section. **Ported 2026-12-02.**
+- `hw/design.md`, "Memory" (1 MB in 16 banks, four 16 KB windows): **redesign**, for 16 MB and 24-bit addressing. **Ported 2026-12-02.**
 - `hw/design.md`, "The north bridge, revision 3" and "revision 4" (the timebase and tick hook, the common hole,
   the window shadow, the ATECC608B random number chip): **redesign**; the timebase, RNG and common hole are
-  candidates to keep in kind, the shadow exists for the 6502's windows.
-- `hw/design.md`, "Real-time clock" (the DS3231 behind the bridge's I2C): **as-is**.
-- `hw/design.md`, "Boot" (ROM shadowed into RAM; the bus spy's override): **redesign**.
+  candidates to keep in kind, the shadow exists for the 6502's windows. **Ported 2026-12-02.**
+- `hw/design.md`, "Real-time clock" (the DS3231 behind the bridge's I2C): **as-is**. **Ported 2026-12-02.**
+- `hw/design.md`, "Boot" (ROM shadowed into RAM; the bus spy's override): **redesign**. **Ported 2026-12-02.**
 - `hw/design.md`, "DMA" and "The DMA controller, revision 3" (eight channels, a CARD byte a channel, 24-bit
-  addresses, WIDE), "16-bit transfers": **as-is**, already 24-bit.
+  addresses, WIDE), "16-bit transfers": **as-is**, already 24-bit. **Ported 2026-12-02.**
 - `hw/design.md`, "Apple II Mode" and the Disk II card: **OO-1 only**, unless the owner wants the OO-2 to keep a
-  IIe mode.
+  IIe mode. **Ported 2026-12-02,** with the whole of `hw/design.md` (the kickoff keeps both).
 
 ## From oo-1: the cards
 
 - **Video,** `hw/video-rev2.md` (2 MB private memory, the 64 KB aperture, layers), `hw/video640.md`,
   `hw/sprites640.md`: **as-is** for the register model, **redesign** for the aperture if the CPU reaches card memory
-  directly.
+  directly. **Ported 2026-12-02.**
 - **Video hardware,** `hw/video-card-hw.md` (the FPGA, SDRAM, the DAC, the Si5351A) and `hw/video/` (KiCad, the
-  pin maps, the FPGA constraints, the generators): **as-is**, a card that has not been built yet.
+  pin maps, the FPGA constraints, the generators): **as-is**, a card that has not been built yet. **Ported 2026-12-02.**
 - **Sound,** `hw/design.md`, "Sound card revision 3" (a device: an RP2350 with firmware, DMA and commands, the
-  6510, SIDs and ES5503): **as-is**.
+  6510, SIDs and ES5503): **as-is**. **Ported 2026-12-02.**
 - `hw/sound-rev2.md`: **OO-1 only**, a replaced revision's emulator record.
 - **Serial,** `hw/design.md`, "Input and Ports" (the TL16C552A, the parallel port, "The VIA and the joystick
-  ports", "The serial card's stream select"): **as-is**.
-- **SD storage,** `hw/design.md`, "Storage" and "Mass storage registers" (an RP2350, module 7, DMA): **as-is**.
+  ports", "The serial card's stream select"): **as-is**. **Ported 2026-12-02.**
+- **SD storage,** `hw/design.md`, "Storage" and "Mass storage registers" (an RP2350, module 7, DMA): **as-is**. **Ported 2026-12-02.**
 - **USB,** `hw/design.md`, "Input and Ports" (an RP2350 with TinyUSB, the game port with a 558, the speaker):
-  **as-is**; the speaker and 558 serve Apple II mode.
-- **Console,** `hw/console.md` and `hw/design.md`, "Front Panel" and "Console registers": **as-is**.
+  **as-is**; the speaker and 558 serve Apple II mode. **Ported 2026-12-02.**
+- **Console,** `hw/console.md` and `hw/design.md`, "Front Panel" and "Console registers": **as-is**. **Ported 2026-12-02.**
 - **The OO-AP,** `hw/expansion/ooap-design.md` and `ooap-emulator-spec.md`: **as-is**, its roadmap ends with the
-  OO-2 port.
-- **The GPU,** `hw/future/gpu-lvgl.md`: **redesign**, parked for this machine.
-- **The bus spy (ESP32)** in `hw/design.md` and `hw/modules.md`: **as-is**.
+  OO-2 port. **Ported 2026-12-02.**
+- **The GPU,** `hw/future/gpu-lvgl.md`: **redesign**, parked for this machine. **Ported 2026-12-02.**
+- **The bus spy (ESP32)** in `hw/design.md` and `hw/modules.md`: **as-is**. **Ported 2026-12-02.**
 
 ## From oo-1: the ROM, the register map and the machine file
 
-- `backplane/bios/backplane.inc`: **redesign**, the starting register map; OODOS 2.x takes the OO-2's from here.
+- `backplane/bios/backplane.inc`: **redesign**, the starting register map; OODOS 2.x takes the OO-2's from here. **Ported 2026-12-02.**
 - `backplane/bios/` structure: the jump table at `$C800`, the flash blocks' layout, `bios.cfg`: **redesign**, the
   6502-mode entries and a 65C816's native vectors to decide.
 - The BIOS's boot, SD, video and input code (`bios.s`, `sd.s`, `video.s`, `input.s`): **redesign**, ported per
@@ -90,7 +90,7 @@ Each line has one of three notes:
 - `backplane/bios/font/` (the VGA 8x16 font, CC BY-SA 4.0) and `splash/` (the splash generators): **as-is**.
 - `backplane/bios/demo/` and `demo.s`: **OO-1 only**, the video demo.
 - The diagnostics (`diag*.s`, `diag*.inc`, `hw/diag.md`) and `backplane/oohw/`: **redesign**, per card, from the
-  same plan.
+  same plan. **`hw/diag.md` ported 2026-12-02;** the sources stay behind for the ROM work.
 - `machine/backplane.machine`: **redesign**, as a new `oo-2.machine` for ooe-6502, with its clock as config.
 - `tools/clock_literals.py`: **as-is**, the rule that the clock is one constant.
 - `docs/` (the OO-1 Technical Reference and its check against `backplane.inc`): **redesign**, the same book and
