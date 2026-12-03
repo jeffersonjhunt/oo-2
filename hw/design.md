@@ -762,6 +762,10 @@ the hardware side,** EMUCTL. OODOS's side, whether and when it sets the bits, is
 - **ABORT** makes a dropped write also pull the 65C816's ABORTB, so OODOS 2.x can stop the program that wrote
   ([ABORT](#abort)). Without it the write is lost silently.
 - **All three are 0 at every reset,** so the ROM and Apple IIe mode never meet them.
+- **IOVIEW comes before the boot shadow:** with both set, an emulation-mode read of `$00C000-$00C7FF` is an I/O cycle,
+  not a flash read. **ABORT never meets an interrupt's pushes:** the guard acts only in emulation mode, where the stack
+  is page 1 (`$0100-$01FF`) and an interrupt's pushes can't reach `BANK0_SYS`; the emulator ignores ABORTB while the
+  CPU pushes for an interrupt or reads a vector. **OO-2 (decided 2026-12-03, the emulator's M2, points 1 and 3).**
 
 **The bank-0 relocation register** (several 1.x programs at once, each in its own bank) is **not in the first
 OO-2** (the owner, 2026-12-02, batch 1's 6): nothing here reserves it, and the room at `$40-$4F` is a dual-CPU CPU card's.
@@ -3400,7 +3404,8 @@ that fetch itself:
 1. In the vector fetch's first cycle (`$00FFEE`) it makes the poll cycle on the backplane instead of a memory read,
    and takes the interrupting ID of highest priority.
 2. It gives the CPU, as the vector, **IVBASE + 4 × ID**: an entry in a table of 16 four-byte entries in bank 0,
-   which IVBASE (IVBASEL, IVBASEH) places on a 64-byte boundary. An entry holds a long jump (`JML`, 4 bytes) to that
+   which IVBASE (IVBASEL, IVBASEH) places on a 64-byte boundary. The fetch's first cycle takes the I/O wait state, for
+   the poll; its second (`$00FFEF`) takes none (**decided 2026-12-03, the emulator's M2, point 2**). An entry holds a long jump (`JML`, 4 bytes) to that
    ID's handler anywhere in the 16 MB, or a short jump to a common one.
 3. **No card interrupting** (one let go between /IRQ and the fetch) gives **entry 15,** ID `0xF`'s, which no card
    has: the spurious entry, which returns.
