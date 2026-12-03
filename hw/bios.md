@@ -1,10 +1,12 @@
 # The OO-2's ROM BIOS
 
-**Roadmap C6, stages R0 and R1 (the plan approved by the owner, 2026-12-03, "as recommended").** This is the design
-note for the BIOS in [`backplane/bios/`](../backplane/bios/): its layout, its PROVISIONAL jump table, its boot and its
-monitor. The machine is [design.md](design.md)'s: this note says only what the BIOS does with it. R1 ends at the
-kickoff's "done" ([design.md, "The order of work"](design.md#the-order-of-work), item 6). The splash, the flash
-update and the diagnostics are R2's ([what R2 inherits](#what-r2-inherits)).
+**Roadmap C6, stages R0 and R1 (the plan approved by the owner, 2026-12-03, "as recommended"), and R2a (the owner,
+2026-12-03: "start R2").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
+layout, its PROVISIONAL jump table, its boot, its monitor, the boot splash and the flash update. The machine is
+[design.md](design.md)'s: this note says only what the BIOS does with it. R1 ended at the kickoff's "done"
+([design.md, "The order of work"](design.md#the-order-of-work), item 6). R2a adds [the boot splash](#the-boot-splash)
+and [the flash update](#the-flash-update), as BIOS 0.2 and the kit `oo2/0.2`. The diagnostics (pages 6-7) are R2b's,
+after the emulator's fault injection ([what R2b inherits](#what-r2b-inherits)).
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -18,9 +20,21 @@ The owner's decisions for R0 and R1 (2026-12-03):
 7. The first kit is `oo2/0.1`; the banner says "OO-2 BIOS 0.1".
 8. No splash in R1.
 
+R2a's (the owner's brief, 2026-12-03):
+
+9. The splash as design.md's ["Boot splash"](design.md#boot-splash) says, between `video_init` and the banner, its
+   image built by the OO-1's `splashgen.py`, ported into [`splash/`](../backplane/bios/splash/README.md) with its
+   assets and their licences. No sound: the sound card's model isn't there yet.
+10. The flash update runs from bank 0's RAM, FLWE set only while it writes. Its source is RAM (BIOS 0.2 has no file
+    reader): a monitor command, `W`. It asks before erasing, asks twice for the BIOS's own pages, and keeps page 0's
+    top 2 KB the system area's image.
+11. The jump table gets entries only if R2a needs them: it needs none.
+12. The kit is `oo2/0.2`; the banner says "OO-2 BIOS 0.2". `oo2/0.1` stays as it is.
+
 ## The build
 
-`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `cards.s` and `sd.s` with `bios.cfg`:
+`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s` and `splash.s` with
+`bios.cfg`:
 
 - **`bios.rom`**: the whole 2 MB flash, its 32 pages of 64 KB in order;
 - **`bios.rom.lbl`**: its labels from ld65 `-Ln`, at 24-bit addresses (`al FF0000 .BIOS_COLD`);
@@ -30,13 +44,19 @@ The owner's decisions for R0 and R1 (2026-12-03):
 `make check` builds them with any ca65 or ld65 warning an error. Then `romcheck.py` checks:
 
 - the size;
-- pages 4-31 erased and pages 0-3 written;
+- pages 4-7 and 9-31 erased, and pages 0-3 and 8 written;
+- page 8 the splash's image, `splash/splash.bin` byte for byte at its start (version 3), and erased after it;
+- the flash update's writer linked to run at `SECBUF` and no larger;
 - the jump table and the IRQ table are all JMLs;
 - the reset vector is the label `reset`;
 - the font is in page 3 at its label;
 - the halves interleave to the image.
 
 `BUILD=dir` puts it all in another folder.
+
+`splash/splash.bin`, the splash's image, is committed, so the BIOS builds with cc65 alone; `make -C
+backplane/bios/splash` remakes it from the logo, with Python's numpy and Pillow and the stamp's font, which isn't in
+git ([splash/README.md](../backplane/bios/splash/README.md)).
 
 [`tools/make_kit.py`](../tools/make_kit.py) writes the kit (design.md, ["The kit"](design.md#the-kit)) into an
 ooe-6502 checkout: `oo2/<version>/` with the machine file, the four images, the font's licence, and a MANIFEST of
@@ -46,11 +66,13 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 
 | Page | Linked at | What | Used (R1) |
 |---|---|---|---|
-| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,138 bytes of code and text, and the 2 KB image |
-| 1 | slot 0, `$FC0000` | the monitor | 1,022 bytes |
-| 2 | slot 1, `$FD0000` | the video card's console (`video_init`) and the card table | 1,504 bytes |
+| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image |
+| 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF` | 2,929 bytes, and the writer's 446 |
+| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table | 1,729 bytes |
 | 3 | slot 1, `$FD0000` | the SD card (`sd_boot`); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font |
-| 4-31 | | erased (`$FF`); design.md's plan: 4-5 the IIe images, 6-7 the diagnostics, 8 the splash's image | |
+| 4-7 | | erased (`$FF`); design.md's plan: 4-5 the IIe images (the flash update writes them), 6-7 the diagnostics (R2b) | |
+| 8 | none: DMA reads it | the boot splash's image (`splash.s`), linked at its flash offset, `$080000` | 31,795 bytes |
+| 9-31 | | erased, free | |
 
 Pages 2 and 3 are both linked in slot 1, so the drivers' slot is really switched. The monitor's `B` runs page 3 in
 slot 1 and puts page 2 back after.
@@ -60,11 +82,11 @@ addresses, and the boot copies the whole of it at once:
 
 | Bank 0 | What |
 |---|---|
-| `$F800-$F8FF` | the BIOS's direct page (`BIOS_DP`): its variables, zero in the image (101 bytes used) |
+| `$F800-$F8FF` | the BIOS's direct page (`BIOS_DP`): its variables, zero in the image (140 bytes used) |
 | `$F900-$FAFF` | the code that must be in bank 0: RTI, the BRK and NMI entries, the IRQ handlers, the key ring's `ring_put` |
 | `$FB00-$FB7F` | the monitor's input line |
 | `$FB80-$FBBF` | the key ring (64 bytes), filled by the interrupts |
-| `$FC00-$FDFF` | a sector's buffer (`SECBUF`): `B` reads LBA 0 here |
+| `$FC00-$FDFF` | a sector's buffer (`SECBUF`): `B` reads LBA 0 here; the flash update's writer runs here while it writes |
 | `$FE00-$FF7F` | the stack, from `$FF7F` down |
 | `$FF80-$FFBF` | the IRQ vector table at IVBASE's reset value: 16 JMLs, one for each module ID |
 | `$FFC0-$FFDF` | free |
@@ -86,6 +108,8 @@ four bytes (a JML) at `$FF0000`:
 | `$FF0014` | `BIOS_PUTHEX` | A as two hex digits |
 | `$FF0018` | `BIOS_FARCALL` | the far call: `JSL`, then the target's 3-byte address and its flash page |
 | `$FF001C` | `BIOS_VERSION` | A the major version, X the minor |
+
+R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor.
 
 **How to call them:**
 
@@ -127,9 +151,10 @@ its page's slot.
      flash page 3 to the card by DMA channel 1 (ASPACE FLASH, WIDE grants).
    - It allocates an 80×30 text surface, mapped through the aperture, and clears it.
    - It sets layer 0 to it and turns the display on.
+   - It starts [the boot splash](#the-boot-splash), which covers the screen for 5 s while the boot goes on.
 
-   If any of this fails, the BIOS says why on COM1 and goes on without the screen.
-9. **The banner,** "OO-2 BIOS 0.1", on COM1 and the screen.
+   If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
+9. **The banner,** "OO-2 BIOS 0.2", on COM1 and the screen (behind the splash, until it ends).
 10. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -169,6 +194,7 @@ again.
 | `2000 R` | run at `2000` by JML: native, A/X/Y 8 bits, D = 0, the data bank `2000`'s |
 | `2000 C` | call `2000` by JSL; its RTL comes back to the monitor (native, its own D and data bank again) |
 | `B` | read the SD card's boot sector into `$00FC00` by DMA, and dump it |
+| `W 20000 2000 90000` | the [flash update](#the-flash-update): write `2000` bytes of RAM from `20000` into the flash at offset `90000` (page 9), asked first |
 | `?` | the commands |
 
 **What `B` does** (`sd_boot`, page 3, through the far call):
@@ -194,19 +220,137 @@ again.
 - Comments in plain words.
 - `tmp` is the core's scratch, and `putc` changes it, so a page's code keeps its own variables in the direct page.
 
-## What R2 inherits
+## The boot splash
 
-- **The splash** (design.md's page 8):
-  - The text console is up before the banner, so the splash fits between `video_init` and the banner.
-  - Its image comes from flash by DMA, as the font does (`font_dma`, ASPACE FLASH).
-  - Its sound waits for the sound card's model (design.md's order of work, item 7).
-- **The flash update:**
-  - ROMCTL's FLWE and the flash's command set, run from RAM (bank 0 or the stack area), since the flash can't be
-    read while it is being written.
-  - The far call and the page layout above are what it rewrites.
-  - Keep page 0's top 2 KB the system area's image.
+design.md's ["Boot splash"](design.md#boot-splash), the ROM's side (`cards.s`'s `splash_start` and `splash_poll`).
+
+**The image** is `splashgen.py`'s version 3, 31,795 bytes, which design.md's table describes: the OO-1's own,
+unchanged (`splashgen.py` rebuilds it byte for byte). `splash.s` puts it at the start of flash page 8; the rest of the
+page is erased. The emulator's `dpvideo` reads the same layout (its `raster::Splash`), so there is no format question.
+
+**How the ROM starts it,** at the end of `video_init` (boot step 8), once the console's screen is up and before the
+banner, by design.md's four steps:
+
+1. READY: `video_init` has waited for it already.
+2. MEM_ALLOC: handle 4 (`H_SPLASH`), 32 KB (`SPLASH_SIZE`).
+3. MEM_WRITE of all 32 KB, fed by DMA channel 1 from flash offset `$080000` (ASPACE FLASH, WIDE, on demand), as the
+   font is: the image and the page's erased bytes after it. No ROM slot, and no CPU time but the wait.
+4. SPLASHSRC written with 4, then SPLASH's bit 0 with 1.
+
+Then `spl_on`'s bit 7 is set, and the boot carries on: the banner, the card table and the monitor print behind the
+splash, on COM1 at once and on the text layer, which shows when the splash ends. A step that fails prints "video: the
+splash didn't start", and the boot goes on without it. An image that isn't valid (page 8 erased, say) shows nothing:
+the card clears SPLASH at once.
+
+**How its handle is freed:** by the monitor, while it waits for a key. Its `key` routine, with `spl_on` set, polls
+for keys instead of waiting in `getc`, and between polls far-calls `splash_poll` (page 2), which reads SPLASH; once
+it reads 0 (the 300 frames are over and the card shows its layers again), it frees handle 4 (MEM_FREE) and clears
+`spl_on`. So the handle goes within a poll of the splash's end if the monitor is waiting, or at its next prompt if a
+command runs meanwhile. The jump table's `getc` never touches the card, so a program that calls it isn't disturbed.
+A program run by `R` or `C` while the splash plays may stop it (SPLASH written 0) or free everything; the monitor's
+next poll then frees a handle that may already be gone, which the card refuses harmlessly.
+
+**No skip key:** design.md names none; a program that wants the screen sooner writes SPLASH 0. **No sound:** the
+sound card's model doesn't exist yet (design.md's order of work, item 7); when it does, the ROM sends BOOTSOUND at
+the vertical blank the splash starts on ([the splash's sound](design.md#the-splashs-sound)).
+
+## The flash update
+
+`flash.s`, in page 1 with the monitor, reached by `W S L F`: write `L` bytes of RAM from `S` into the flash at offset
+`F` (21 bits, the page in bits 20-16: page 9 is `90000`). The source is RAM because BIOS 0.2 has no file reader
+([open points](#open-points)): something else puts the image there first (the monitor's deposits, a program, the bus
+spy).
+
+**The flash's command set** is the emulator's model's (`flash.h`): two byte-wide chips side by side, the even and the
+odd bytes, each with its own commands at chip addresses `$5555` and `$2AAA`, which a chip compares on A0-A14 alone. So
+in any 64 KB page the even chip's command addresses are offsets `$AAAA` and `$5554`, the odd chip's one more. Its
+smallest erase is a 4 KB sector of each chip: 8 KB of the flash.
+
+**What it checks, before anything is erased.** Each refusal says why and changes nothing:
+
+| Check | Refused with |
+|---|---|
+| `L` isn't 0, and `F + L` is inside the 2 MB | "nothing to write, or past the flash's end" |
+| `F` starts an 8 KB sector | "the flash offset must start an 8 KB sector" |
+| `S` to `S + L - 1` is the CPU's RAM (below `TOPMB`) and clear of bank 0's system area, `$00F800-$00FFFF`, where the direct page, the stack and the writer are | "the source must be RAM below F00000, clear of 00F800-00FFFF" |
+| Pages 0-3, the BIOS: only all together, one write from offset 0 of at least 256 KB, its page 0 a BIOS's (a JML at `+0`, the jump table's first entry, and a reset vector at `+$FFFC` that isn't `$FFFF`) | "pages 0-3 are the BIOS: ..." |
+| Page 4, the IIe ROM images: whole 16 KB images on their boundaries, each a IIe's (`IIE_ID`, `$06`, at `IIE_ID_AT`, its `$FBB3`) | "page 4 is the IIe ROM images: ..." |
+| Page 5, their character sets: the page's first 32 KB (four of 8 KB) | "page 5 is the IIe character sets: ..." |
+| Pages 6-7, the diagnostics: whole pages | "pages 6-7 are the diagnostics: whole pages" |
+| Page 8, the splash's image: from the page's start, beginning `OOES` | "page 8 is the splash's image: ..." |
+| Pages 9-31 | free: anything |
+
+A write may cross pages; each page's part meets its page's rule. **Page 0's top 2 KB** is the system area's image,
+which the boot copies into bank 0 and which jumps into the BIOS's code by its addresses, so it must always match the
+code beside it. Page 0 is only ever written whole, as part of the BIOS's four pages, so its top 2 KB is always the new
+BIOS's own: never the old one's left behind, and never erased alone.
+
+**Then it asks:** "flash: erase and write 090000-091FFF from RAM 020000? (Y/N)". Anything but Y: "flash: not
+written". A write of the BIOS asks again, saying what a power cut would do; only a second Y goes on.
+
+**The writer** is copied into `SECBUF` (`$00FC00`, 446 of its 512 bytes) and run there by JSL, with interrupts off
+and the USB keyboard's Pause/Break NMI off (the NMI's handler is in the ROM), because the flash can't be read while a
+chip is busy: nothing that runs meanwhile may fetch from it. It reaches the flash, the bridge, the millisecond counter
+and COM1 by long addresses; its variables are the direct page's and its stack bank 0's; it fetches nothing from the
+flash. It:
+
+1. sets ROMCTL's FLWE;
+2. puts both chips back to reading: `$FF` (which ends a program sequence left half-sent, and programs nothing), then
+   `$F0`;
+3. erases every 8 KB sector the write touches, both chips at once;
+4. programs each byte by its own chip (the unlock pair, `$A0`, the byte); a byte of `$FF` is left as the erase left
+   it;
+5. clears FLWE;
+6. reads every byte back and compares it with the RAM.
+
+It writes through slot 2, which nothing else uses, ROMPG2 set to each page in turn and put back to 3 after. Every
+erase and program is polled until two reads in a row agree (the toggle bit stops), 1 s at most by the bridge's
+millisecond counter. Then interrupts and the NMI come back, and it says "flash: written and verified", or what failed
+and where: an erase that didn't finish, a byte that didn't program, a byte that doesn't read back.
+
+**A write of the BIOS doesn't come back** to the monitor, whose page it may have changed. Verified, it jumps to
+`BIOS_COLD`, and the new BIOS starts afresh (the splash again, the new banner). Failed, it tries again, three times in
+all, then prints "flash: the BIOS's write failed; the flash needs the bus spy or a programmer" on COM1, from RAM, and
+stops (STP).
+
+**What is safe:**
+
+- **Pages 4-31** never stop the boot: it reads pages 0-3 alone, and page 8 only by DMA, where a bad image shows no
+  splash and nothing worse. A power cut while one of them is written leaves that page part written; the next `W`
+  writes it again.
+- **Pages 0-3** are the window of risk. From the first erase until the last byte is programmed (about a second for
+  BIOS 0.2, most of whose four pages are erased bytes the writer skips), a power cut or a reset leaves the machine
+  unable to start. The way back is the bus spy (/BOOTSEL, and a RAM image that writes the flash with FLWE, as
+  design.md's [bus spy](design.md#the-bus-spy) says), or the flash out of its socket and into a programmer with
+  `bios-even.rom` and `bios-odd.rom`.
+
+## Open points
+
+1. **The file reader.** Loading an image from the SD card into RAM for `W` needs a read-only file system reader in
+   the ROM: FAT (what a PC writes, and what the OO-1's update read the IIe images from) or OOFS (OODOS 2.x's, if it
+   has one by then). The card's MOUNT and LIST let a reader be small (the card walks the FAT); a reader of our own
+   over raw sectors is larger but works on any card. **Recommendation:** once OODOS 2.x's file system is decided, a
+   FAT reader over the card's units first, and `W` taking a file name in place of `S` and `L` (the size from the
+   directory). Until then, images come into RAM by the bus spy or a program.
+2. **Page 0's safety.** A self-update can leave the machine unable to start for as long as it runs.
+   **Recommendation:** keep it as it is (asked twice, verified, retried), with the bus spy as its recovery, and for
+   the CPU card's next revision consider a recovery strap: a jumper (or a key held at power-on) that makes the bridge
+   show another page, say 31, as the fixed page, holding a small recovery ROM the update never writes. That is a
+   bridge change, so it is the owner's and the CPU card's, not the ROM's.
+3. **The Console card's breakpoint NMI** still reaches the CPU while the writer runs (only the USB card's Pause/Break
+   is turned off), and its handler is in the ROM, so a breakpoint mid-write would wreck the write. Rare by hand;
+   worth a rule in the Console card's software (no breakpoint while ROMCTL's FLWE is set) when it gets one.
+
+## What R2b inherits
+
 - **The diagnostics** (pages 6-7, [diag.md](diag.md)):
   - They get the far call, the console, the timeouts and the card probe.
-  - Their stages want the fault hooks of design.md's ["Fault injection"](design.md#fault-injection-for-the-diagnostics).
-- **The jump table** is PROVISIONAL: R2 may add entries after `$FF001C` or change them, until OODOS 2.x freezes them.
-- **Pages:** slot 2 is unused; pages 4-31 are free but for design.md's plan above.
+  - Their stages want the fault hooks of design.md's ["Fault injection"](design.md#fault-injection-for-the-diagnostics),
+    which the emulator is building.
+  - The flash update writes pages 6-7 whole, so a diagnostics build can be tried by `W` without rewriting the BIOS.
+  - Slot 2 is free but while the flash update runs, which leaves ROMPG2 at 3.
+- **The splash** may still be playing when the diagnostics start; a diagnostics mode that wants the screen at once
+  writes SPLASH 0 first, and the monitor's poll frees the handle later.
+- **The jump table** is still PROVISIONAL: R2b may add entries after `$FF001C` or change them, until OODOS 2.x
+  freezes them.
+- **Pages:** 9-31 are free.
