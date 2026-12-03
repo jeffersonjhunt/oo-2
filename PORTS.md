@@ -1,6 +1,6 @@
 # What could carry over from the OO-1
 
-**Candidates only. Nothing is ported yet.** The owner chooses what the OO-2 takes in an OO-2 kickoff. A chosen file
+**Candidates only. Nothing is ported yet.** The kickoff has decided (2026-12-02, [hw/kickoff.md](hw/kickoff.md)); where it differs from a note below (Apple II mode and the Disk II are kept, for one), the kickoff stands. The owner chooses what the OO-2 takes in an OO-2 kickoff. A chosen file
 is ported with its history (`git filter-repo` from its repository) and is the OO-2's from then on: a port, never a
 dependency. Paths are as of each repository's `v1.0`.
 
