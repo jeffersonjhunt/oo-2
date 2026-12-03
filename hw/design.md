@@ -4069,8 +4069,10 @@ grades, else eight 1M × 16** (batch 1's 14). **OO-2 (decided 2026-12-02, batch 
 **OO-2 (decided 2026-12-02):** /WAIT, open drain, pulled up on the backplane, is how any card asks for wait states;
 the north bridge turns it into RDY for the CPU and the DMA controller stretches its grant by it; RDY stays the DMA
 controller's, and the Console card's and the bus spy's as a request the CPU card's arbiter passes on and grants
-([taking the bus](#taking-the-bus-the-cpu-cards-grant)); 8 ns SRAM with no wait states, one wait state on every I/O cycle and on the ROM
-(the kickoff's 2, batch 1's 13). **OO-2 (decided 2026-12-02, batch 2's dispositions):** the per-module wait registers dropped, the
+([taking the bus](#taking-the-bus-the-cpu-cards-grant)); 8 ns SRAM with no wait states, one wait state on every I/O cycle and on a ROM read
+(the kickoff's 2, batch 1's 13). A write to the flash (ROMCTL's FLWE set) takes none: PHI2's high half, 55.9 ns, is longer
+than the flash's write pulse. A card's /WAIT adds to a built-in wait state; it doesn't replace it. **OO-2 (decided 2026-12-03, the
+emulator's M1, points 1-2).** **OO-2 (decided 2026-12-02, batch 2's dispositions):** the per-module wait registers dropped, the
 aperture's read wait state, and /WAIT's timing below.
 
 **The budget at 10.23 MHz,** a cycle 97.8 ns, PHI2 low 41.9 ns then high 55.9 ns, with the OO-1's assumed delays
