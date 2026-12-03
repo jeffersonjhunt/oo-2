@@ -22,11 +22,11 @@
 ## Chain ##
 
 CPU card (CPU, north bridge, clock, DS3231, DMA controller, the flash) -> RAM card -> the cards (serial, SD, video,
-sound, USB, Disk II, Console, the OO-AP, later Ethernet) -> Bus Spy (ESP32)
+sound, USB, Disk II, Console, the OO-AP, later Ethernet) -> the bus spy
 
 *(2026-11-17, B6: the "LSD (Level Shift Driver)" element is dropped. The bus is 5 V only and every card meets it at
-5 V, so no level shifting is needed between cards; a card with 3.3 V parts, such as the bus spy's ESP32 or an
-RP2350 card, shifts its own levels on the card. The ROM is ROM A, on the CPU card; the RAM is one card.)*
+5 V, so no level shifting is needed between cards; a card with 3.3 V parts, such as the bus spy (an ESP32 in the OO-1's design) or an
+RP2350 card, shifts its own levels on the card. The ROM is the CPU card's flash; the RAM is one card.)*
 
 ## Notes: ##
 
@@ -165,7 +165,7 @@ drives (a BE handover, between one master letting go and the next driving) selec
 (`$FF`, or `$FFFF` as a word); /WORD, /MEM, /DMA, /IACK and /OE, so that such a cycle selects no memory and makes no
 poll; PS0-PS3, to `0xF`, the idle bus's ID, which no card is given, so that no card's registers answer it; and RWB,
 so that it is a read, with /OE high. A0-A23 have no pull-ups and float then, which is harmless with nothing selected.
-A pull-up alone raises a released line slowly on a loaded passive bus, many cycles at 8.18 MHz, so the Console card
+A pull-up alone raises a released line slowly on a loaded passive bus, many cycles at 10.23 MHz, so the Console card
 and the bus spy leave none of the lines they drive to the pull-ups. In the cycle it pulls BE low, such a master
 enables its own drivers, with /MEM and /OE high, RWB a read and PS0-PS3 `0xE`, its ID. Before it releases BE, it
 drives /MEM and /OE inactive (high), RWB to read, PS0-PS3 to `0xF` and /WORD high if it drives /WORD, for at least
