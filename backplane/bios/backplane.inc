@@ -10,9 +10,13 @@
 ;     hw/design.md's text. The common hole (HOLE), WAIT0-WAIT3 and the OO-1's bridge and controller IDs are deleted.
 ;   - OO-2 (batch 3, 2026-12-02, the owner's dispositions the same day): the device protocol's offsets and values (DP_), in the
 ;     same part, after DMA. Every name in it is in hw/design.md's text.
-;   - Still the OO-1's: everything after it, the cards. Every card keeps the OO-1's registers, at the OO-1's I/O
-;     addresses ($C000 + module ID x $80), until its batch places them in its OO-2 block (IO_BASE + ID x $1000, the
-;     OO-1's 128 bytes first) and rewrites them: 4 video and sound (onto the device protocol), 5 the rest.
+;   - OO-2 (batch 4, 2026-12-02, the owner's dispositions the same day): the video card (VIDEO_) and the sound card
+;     (SOUND_), on the device protocol, rewritten in place below, each headed so, at their OO-2 blocks (IO_BASE + ID x
+;     $1000). Every name in them is in hw/design.md's text. Revision 2's slots, port and MEMSIZE, and sound revision
+;     3's own registers, device commands and protocol-level codes (now the DP_ names), are deleted.
+;   - Still the OO-1's: the other cards, after the second rule. Each keeps the OO-1's registers, at the OO-1's I/O
+;     addresses ($C000 + module ID x $80), until batch 5 places them in its OO-2 block (IO_BASE + ID x $1000, the
+;     OO-1's 128 bytes first) and rewrites them.
 
 ; Batch 5's parts (spec/batch5, 2026-12-02, proposed until the owner's dispositions): the cards batch 5 rewrites stay
 ; where they were in this file, each now at its OO-2 block and marked "OO-2 (batch 5)": the Apple IIe images (in
@@ -186,7 +190,7 @@ DMA_GO          = $03                  ; CTRL: ENABLE + REQ
 DMA_ON          = $71                  ; CONTROL: master enable, no burst limit
 DMA_MASTER      = $01                  ; CONTROL: master enable
 DMA_CH0         = $01                  ; ABORT, STATUS, REQ, IEN, ACTIVE: channel 0, the SD card's
-DMA_CH1         = $02                  ; channel 1, the video card's port
+DMA_CH1         = $02                  ; channel 1, the video card's DP_DATA
 DMA_CH2         = $04                  ; channel 2, the sound card's
 DMA_CH3         = $08                  ; channel 3, memory to memory
 DMA_CH4         = $10                  ; channels 4-7: free (7 the mirror's when MIRCTL asks)
@@ -462,23 +466,27 @@ VIA_IRQ_T1      = $40                  ; IFR, IER: timer 1
 VIA_IRQ_OTHERS  = $3F                  ; IFR, IER: timer 2, CB1, CB2, the shift register, CA1, CA2
 VIA_IER_SET     = $80                  ; IER: write 1 to turn on the bits that are 1 (0: turn them off)
 
-; Video card (module 9, revision 2, ID $92, hw/video-rev2.md, proposed): VGA 640x480
-; from 2 MB of its own memory, through the aperture and the port.
-VIDEO           = $C480
-VIDEO_CTRL      = VIDEO + $00
-VIDEO_BORDER    = VIDEO + $01
-VIDEO_IEN       = VIDEO + $04
-VIDEO_ISR       = VIDEO + $05          ; pending: write 1s to clear
+; OO-2 (batch 4, decided 2026-12-02, the owner's dispositions): the video card (module 9), on the device protocol, its
+; block at IO_BASE + $9000 (hw/design.md, "Video"). Its own registers are +$000-$07F, the ID at +$07F; the protocol's
+; registers, rings and DP_ values follow from +$080 (VIDEO + DP_name). Every name here is in hw/design.md's text. A
+; register naming a surface takes a handle, 2 bytes, latched at the next vertical blank; the aperture is
+; VIDEO_APERTURE, in the OO-2 part at the head.
+VIDEO           = IO_BASE + $9000      ; $F89000
+VIDEO_CTRL      = VIDEO + $00          ; bit 0 display, 1 layer 0, 2 layer 1, 3 sprites
+VIDEO_BORDER    = VIDEO + $01          ; a palette index
+VIDEO_IEN       = VIDEO + $04          ; VIDEO_IRQ_*
+VIDEO_ISR       = VIDEO + $05          ; pending: write 1s to clear; ISR AND IEN sets DP_ISR's OWN
 VIDEO_LINE      = VIDEO + $06          ; 2 bytes: write the line to interrupt at; read the beam's line
-VIDEO_STATUS    = VIDEO + $08          ; bit 7: in vertical blank
-VIDEO_SPLASH    = VIDEO + $09          ; the boot splash (splash.s)
-VIDEO_PALBASE   = VIDEO + $0A          ; 2 bytes, card address / 256
-VIDEO_SPRBASE   = VIDEO + $0C          ; 2 bytes, card address / 256
-VIDEO_SPRCTL    = VIDEO + $0E          ; sprite control, bit 0 FULL (hw/sprites640.md)
+VIDEO_STATUS    = VIDEO + $08          ; VIDEO_ST_*, and bits 3-0 the last collision's groups
+VIDEO_SPLASH    = VIDEO + $09          ; the boot splash, from SPLASHSRC's handle
+VIDEO_PAL       = VIDEO + $0A          ; 2 bytes: the palette's handle
+VIDEO_SPRTAB    = VIDEO + $0C          ; 2 bytes: the sprite table's handle
+VIDEO_SPRCTL    = VIDEO + $0E          ; sprite control, bit 0 FULL
+VIDEO_VMODE     = VIDEO + $0F          ; VIDEO_VMODE_*
 VIDEO_L0        = VIDEO + $10          ; layer 0
 VIDEO_L0_CONFIG = VIDEO_L0 + 0
-VIDEO_L0_MAP    = VIDEO_L0 + 1         ; 2 bytes, card address / 256
-VIDEO_L0_TILE   = VIDEO_L0 + 3         ; 2 bytes, card address / 256
+VIDEO_L0_MAP    = VIDEO_L0 + 1         ; 2 bytes, a handle
+VIDEO_L0_TILE   = VIDEO_L0 + 3         ; 2 bytes, a handle
 VIDEO_L0_HSCROLL = VIDEO_L0 + 5        ; 2 bytes
 VIDEO_L0_VSCROLL = VIDEO_L0 + 7        ; 2 bytes
 VIDEO_L0_PALOFS = VIDEO_L0 + 9
@@ -489,39 +497,72 @@ VIDEO_L1_TILE   = VIDEO_L1 + 3
 VIDEO_L1_HSCROLL = VIDEO_L1 + 5
 VIDEO_L1_VSCROLL = VIDEO_L1 + 7
 VIDEO_L1_PALOFS = VIDEO_L1 + 9
-VIDEO_SLOT0     = VIDEO + $30          ; aperture slot 0's 16 KB page, 2 bytes
-VIDEO_SLOT1     = VIDEO + $32
-VIDEO_SLOT2     = VIDEO + $34
-VIDEO_SLOT3     = VIDEO + $36
-VIDEO_PADDR     = VIDEO + $38          ; the port's address, 3 bytes
-VIDEO_PDATA     = VIDEO + $3B          ; the port's data: each access moves PADDR by PSTEP
-VIDEO_PSTEP     = VIDEO + $3C          ; 2 bytes
-VIDEO_PCTL      = VIDEO + $3E
-VIDEO_MEMSIZE   = VIDEO + $3F          ; card memory in 64 KB units, read-only
+VIDEO_SPRIMG    = VIDEO + $40          ; 2 bytes: the sprite images' handle (an entry's offset x 256 into it)
+VIDEO_SPLASHSRC = VIDEO + $42          ; 2 bytes: the boot splash's image's handle
+VIDEO_APBASE    = VIDEO + $44          ; 2 bytes, read-only: the aperture's run in card memory, 64 KB units
 VIDEO_ID        = VIDEO + $7F
+VIDEO_ID_V3     = $93                  ; module 9, revision 3: the OO-2's card
+VIDEO_TYPE      = $90                  ; ID's high nibble, the module: the card at any revision
+VIDEO_DEVICE    = $0093                ; DP_DEVICE (DP_CLASS_VIDEO, DP_VENDOR_OO)
 
 VIDEO_ON_L0     = $03                  ; CTRL: display on, layer 0 on
-VIDEO_TEXT80B   = $80                  ; CONFIG: text 80x30, attribute bit 7 blinks
-VIDEO_TEXT40    = $01                  ; CONFIG: text 40x30
-VIDEO_TILE      = $02                  ; CONFIG: tiles, 8x8 at 4 bits...
-VIDEO_MAP_W64   = $20                  ; ...from a map 64 wide (32 high)
-VIDEO_BITMAP640 = $06                  ; CONFIG: bitmap 640, 1,024-byte rows of palette indices
-VIDEO_DIRECT640 = $07                  ; CONFIG: direct 640, 1,280-byte rows of $0RGB words
-VIDEO_DIRECT_T  = $80                  ; direct 640: a pixel's byte 1 bit 7, transparent (hw/video640.md)
-VIDEO_SPR_FULL  = $01                  ; SPRCTL: an entry's byte 3 bit 7 makes that sprite full resolution
-VIDEO_SPRX_FULL = $80                  ; a sprite entry's byte 3 (X high) bit 7: full resolution, 640x480 units
 VIDEO_ALL       = $0F                  ; CTRL: display, both layers, sprites
-VIDEO_ID_V2     = $92
+VIDEO_TEXT80    = $00                  ; CONFIG's TYPE: text 80x30
+VIDEO_TEXT40    = $01                  ;   text 40x30
+VIDEO_TILE      = $02                  ;   tiles
+VIDEO_BITMAP256 = $03                  ;   bitmap 256, an I8 surface
+VIDEO_BITMAP512 = $04                  ;   bitmap 512, an I4 surface
+VIDEO_MONO      = $05                  ;   mono, an I1 surface
+VIDEO_BITMAP640 = $06                  ;   bitmap 640, an I8 surface
+VIDEO_DIRECT640 = $07                  ;   direct 640, an RGB444 surface
+VIDEO_TILE16    = $08                  ; CONFIG: 16x16 tiles (else 8x8)
+VIDEO_TILE8BPP  = $10                  ; CONFIG: tiles at 8 bits a pixel (else 4)
+VIDEO_MAP_W64   = $20                  ; CONFIG: a map 64 entries wide (else 32)
+VIDEO_MAP_H64   = $40                  ; CONFIG: 64 high (else 32)
+VIDEO_BLINK     = $80                  ; CONFIG, text: attribute bit 7 blinks
+VIDEO_TEXT80B   = $80                  ; CONFIG: text 80x30 with blinking
 VIDEO_IRQ_VBLANK = $01                 ; IEN, ISR: vertical blank
 VIDEO_IRQ_LINE  = $02                  ; IEN, ISR: the scan line LINE
 VIDEO_IRQ_COLLIDE = $04                ; IEN, ISR: sprite collision
 VIDEO_IRQ_ALL   = $07
+VIDEO_ST_VBLANK = $80                  ; STATUS: in vertical blank
+VIDEO_ST_SURFBAD = $40                 ; STATUS: a handle latched at the last vertical blank shows nothing
 VIDEO_SPLASH_ON = $01                  ; SPLASH: play it (clears itself at the end)
-VIDEO_PCTL_DRQ  = $01                  ; PCTL: request DMA (/DREQ), served by channel 1 (CARD 9)
-VIDEO_PCTL_FROM = $02                  ; PCTL: DMA reads the card (0: DMA writes it)
-VIDEO_PCTL_DOWN = $04                  ; PCTL: PADDR steps down
-VIDEO_MEMSIZE_2MB = 32                 ; MEMSIZE on a 2 MB card
-; VIDEO_APERTURE, the OO-2's 512 KB aperture, is in the OO-2 part at the head (batch 1).
+VIDEO_SPR_FULL  = $01                  ; SPRCTL: an entry's byte 3 bit 7 makes that sprite full resolution
+VIDEO_SPRX_FULL = $80                  ; a sprite entry's byte 3 (X high) bit 7: full resolution, 640x480 units
+VIDEO_VMODE_NATIVE = 0                 ; VMODE: the card's own layers and sprites
+VIDEO_VMODE_SNES = 1                   ; VMODE: the SNES mode, reserved (DP_FEATURES's VIDEO_F_SNES)
+VIDEO_APBASE_PAGED = $FFFF             ; APBASE on a card that maps the aperture by pages
+VIDEO_FMT_I1    = 1                    ; surface formats: 1 bit a pixel, the leftmost in bit 7
+VIDEO_FMT_I4    = 2                    ;   4 bits, the left pixel high
+VIDEO_FMT_I8    = 3                    ;   a byte, a palette index
+VIDEO_FMT_RGB444 = 4                   ;   a word, $0RGB; bit 15 transparent
+VIDEO_DIRECT_T  = $80                  ; RGB444: a pixel's byte 1 bit 7, transparent
+
+VIDEO_SURF_ALLOC = $20                 ; the class's commands: surfaces
+VIDEO_SURF_INFO = $21
+VIDEO_RECT_WRITE = $30                 ; rectangle transfers through DP_DATA
+VIDEO_RECT_READ = $31
+VIDEO_FILL      = $40                  ; drawing (VIDEO_F_DRAW)
+VIDEO_COPY      = $41
+VIDEO_BLIT      = $42
+VIDEO_DRAWLINE  = $43
+VIDEO_DRAWTEXT  = $44
+VIDEO_VSYNC     = $50                  ; the reply at the next vertical blank
+VIDEO_APPLE_CHARS = $70                ; the IIe's character set, a transfer (VIDEO_F_APPLE)
+VIDEO_BL_AND    = $01                  ; BLIT's flags: OP (bits 1-0; 0 copy), KEY, EXPAND
+VIDEO_BL_OR     = $02
+VIDEO_BL_XOR    = $03
+VIDEO_BL_KEY    = $04
+VIDEO_BL_EXPAND = $08
+VIDEO_TX_TRANSP = $01                  ; DRAWTEXT's flags: no background
+VIDEO_T_MEMORY  = $01                  ; SELFTEST's bits: card memory, the line buffers and palette, the draw engine
+VIDEO_T_LINES   = $02
+VIDEO_T_DRAW    = $04
+VIDEO_E_FORMAT  = $40                  ; the class's error: not a surface, or the wrong format
+VIDEO_F_DRAW    = $01                  ; DP_FEATURES byte 2: the draw commands and VSYNC
+VIDEO_F_APPLE   = $02                  ;   the Apple II modes
+VIDEO_F_SNES    = $04                  ;   the SNES mode: reserved, 0
 
 ; Zero page and low RAM, and who has them:
 ;
@@ -640,74 +681,35 @@ SD_ID_V2        = $72                  ; module 7, revision 2: the OO-2's (the w
 NB_IRQ_SD       = $80                  ; IRQL bit 7, ID 7: the SD card
 
 
-; The sound card (module A), revision 3: the card as a device (hw/design.md, "Sound card revision 3"). A program writes
-; command records to CMD and reads event records from EVT; data goes in through DATA, by DMA channel 2.
-SOUND           = $C500
-SOUND_CTRL      = SOUND + $00          ; DRQ; FWRESTART and RESET, strobes
-SOUND_STATUS    = SOUND + $01          ; READY, CMDRDY, EVT, XFER, DATA, EVLOST, ERR, the card interrupting
-SOUND_ERROR     = SOUND + $02          ; why the last record was refused at the door (SOUND_E_*)
-SOUND_CMD       = SOUND + $03          ; W: a command record's bytes, in order
-SOUND_CMDFREE   = SOUND + $04          ; the command FIFO's room in bytes (255: 255 or more)
-SOUND_EVT       = SOUND + $05          ; the event FIFO's next byte, taken by the read (0: none waiting)
-SOUND_EVTLEN    = SOUND + $06          ; the bytes waiting in the event FIFO (255: 255 or more)
-SOUND_DATA      = SOUND + $07          ; W: the open transfer's bytes (DMA channel 2)
-SOUND_XLEFT     = SOUND + $08          ; 3 bytes: the bytes the transfer still wants; reading the low latches
-SOUND_XTAG      = SOUND + $0B          ; the tag of the command that opened the transfer
-SOUND_IEN       = SOUND + $0C          ; the interrupts on: ISR's bits
-SOUND_ISR       = SOUND + $0D          ; EVT (a level), XDONE, CMDROOM, READY; write 1 to clear bits 1-3
-SOUND_MEMSIZE   = SOUND + $0E          ; the store in 64 KB units: 32, 64 or 128
-SOUND_FEATURES  = SOUND + $0F          ; SOUND_FT_*
-SOUND_FWVER     = SOUND + $10          ; 2 bytes: the firmware's version, major then minor
+; OO-2 (batch 4, decided 2026-12-02, the owner's dispositions): the sound card (module A), revision 3 on the device
+; protocol, its block at IO_BASE + $A000 (hw/design.md, "Sound"). Revision 3's registers are the protocol's (SOUND +
+; DP_name); its own 128 bytes hold only the ID at +$07F. Commands go in the command ring, events come in the event
+; ring, data goes in through DP_DATA by DMA channel 2. Every name here is in hw/design.md's text.
+SOUND           = IO_BASE + $A000      ; $F8A000
 SOUND_ID        = SOUND + $7F
 SOUND_ID_V3     = $A3
 SOUND_TYPE      = $A0                  ; ID's high nibble, the module: the card at any revision
-SOUND_CTRL_DRQ  = $01                  ; CTRL: DATA asks for DMA while a transfer is open and has room
-SOUND_CTRL_FWRESTART = $40             ; CTRL: the firmware starts again (READY clear until it is up)
-SOUND_CTRL_RESET = $80                 ; CTRL: as /RESET: the transfer, both FIFOs and every sound gone
-SOUND_ST_READY  = $01                  ; STATUS: the firmware is up
-SOUND_ST_CMDRDY = $02                  ; STATUS: CMD has room for a whole record
-SOUND_ST_EVT    = $04                  ; STATUS: an event record waits
-SOUND_ST_XFER   = $08                  ; STATUS: a transfer is open
-SOUND_ST_DATA   = $10                  ; STATUS: DATA can take a byte now
-SOUND_ST_EVLOST = $20                  ; STATUS: events were lost since the last LOSTCLR
-SOUND_ST_ERR    = $40                  ; STATUS: the last record was refused before it ran
-SOUND_ST_IRQ    = $80                  ; STATUS: the card is interrupting (ISR AND IEN)
-SOUND_INT_EVT   = $01                  ; IEN, ISR: an event waits (a level)
-SOUND_INT_XDONE = $02                  ;   a transfer took its last byte
-SOUND_INT_CMDROOM = $04                ;   CMD had been full and has room again
-SOUND_INT_READY = $08                  ;   the firmware came up
-SOUND_FT_TWOSID = $01                  ; FEATURES: two SIDs, the 6510 (tunes), the ES5503, raw PCM, MP3,
-SOUND_FT_TUNES  = $02                  ;   the EQ, the vis page, more in IDENTIFY
+SOUND_DEVICE    = $00A3                ; DP_DEVICE (DP_CLASS_SOUND, DP_VENDOR_OO)
+SOUND_FT_TWOSID = $01                  ; DP_FEATURES byte 2, revision 3's FEATURES: two SIDs, the 6510 (tunes),
+SOUND_FT_TUNES  = $02                  ;   the ES5503, raw PCM, MP3, the EQ, the vis page, byte 3 has bits
 SOUND_FT_DOC    = $04
 SOUND_FT_PCM    = $08
 SOUND_FT_MP3    = $10
 SOUND_FT_EQ     = $20
 SOUND_FT_VIS    = $40
 SOUND_FT_MORE   = $80
-; A command record: +0 the command, +1 n (the parameters' bytes), +2 a tag, +3 on the parameters. An event
-; record: +0 the kind, +1 n (the bytes after +1); a REPLY's +2 the tag, +3 the status (0 or SOUND_E_*), +4 on
-; the results; another event's +2 its object, +3-6 the card's ms, +7 on its payload.
-SOUND_NOP       = $00                  ; the commands: the device
-SOUND_IDENTIFY  = $01
-SOUND_STOPALL   = $02
-SOUND_FREEALL   = $03
-SOUND_EVENTS    = $04
-SOUND_LOSTCLR   = $05
-SOUND_TIME      = $06
-SOUND_SELFTEST  = $07
-SOUND_CHECKSUM  = $08
-SOUND_BOOTSOUND = $09
-SOUND_FW_BEGIN  = $0D
-SOUND_FW_COMMIT = $0E
-SOUND_XFERABORT = $0F
-SOUND_TUNE_LOAD = $20                  ; tunes
+SOUND_FT2_TONE  = $01                  ; DP_FEATURES byte 3, revision 3's FEATURES2: the tone generator,
+SOUND_FT2_SIDMODEL = $02               ;   the SIDs' model per tune, the update,
+SOUND_FT2_FWUPDATE = $04
+SOUND_FT2_MOD   = $08                  ;   MOD playback (the $8x commands)
+SOUND_FT2_SNES  = $10                  ;   an SNES sound core: reserved, 0
+SOUND_TUNE_LOAD = $20                  ; the class's commands: tunes
 SOUND_TUNE_PLAY = $21
 SOUND_TUNE_STOP = $22
 SOUND_TUNE_PAUSE = $23
 SOUND_TUNE_RESUME = $24
 SOUND_TUNE_STATUS = $25
 SOUND_TUNE_INFO = $26
-SOUND_TUNE_FREE = $27
 SOUND_SAMPLE_LOAD = $30                ; the sound bank
 SOUND_EFFECT_DEF = $31
 SOUND_EFFECT_LOAD = $32
@@ -730,8 +732,9 @@ SOUND_STREAM_RESUME = $55
 SOUND_STREAM_FLUSH = $56
 SOUND_STREAM_STATUS = $57
 SOUND_STREAM_CLOSE = $58
-SOUND_BEEP      = $60                  ; the beep
+SOUND_BEEP      = $60                  ; the beep, the bell and the boot sound
 SOUND_BELL      = $61
+SOUND_BOOTSOUND = $62
 SOUND_VOLUME    = $70                  ; the mix, the EQ and the vis page
 SOUND_MIX       = $71
 SOUND_EQ        = $72
@@ -740,11 +743,24 @@ SOUND_EQ_ON     = $74
 SOUND_VIS       = $75
 SOUND_SIDREGS   = $76
 SOUND_LEVELS    = $77
-SOUND_EV_REPLY  = $01                  ; the event kinds (0: none)
-SOUND_EV_XFERDONE = $10
-SOUND_EV_FWRESULT = $11
-SOUND_EV_TUNE_STARTED = $20
-SOUND_EV_TUNE_STALL = $21
+SOUND_MOD_LOAD  = $80                  ; MOD playback (SOUND_FT2_MOD)
+SOUND_MOD_PLAY  = $81
+SOUND_MOD_STOP  = $82
+SOUND_MOD_PAUSE = $83
+SOUND_MOD_RESUME = $84
+SOUND_MOD_STATUS = $85
+SOUND_MOD_INFO  = $86
+SOUND_INFO      = $A0                  ; the card's own report (revision 3's IDENTIFY's class part)
+SOUND_MOD_LOOP  = $01                  ; MOD_PLAY's flags: loop, the NTSC clock, interpolated
+SOUND_MOD_NTSC  = $02
+SOUND_MOD_SMOOTH = $04
+SOUND_SRC_MOD   = 5                    ; MIX's source: MOD
+SOUND_T_STORE   = $01                  ; SELFTEST's bits: the store, wave RAM, the SIDs, the codec's loop
+SOUND_T_WAVE    = $02
+SOUND_T_SIDS    = $04
+SOUND_T_CODEC   = $08
+SOUND_EV_TUNE_STARTED = $20            ; the class's event kinds (the protocol's REPLY, XFERDONE, FWRESULT, LOST:
+SOUND_EV_TUNE_STALL = $21              ;   DP_EV_*)
 SOUND_EV_TUNE_JAM = $22
 SOUND_EV_TUNE_ENDED = $23
 SOUND_EV_VOICE_DONE = $30
@@ -758,17 +774,10 @@ SOUND_EV_UNDERRUN_END = $52
 SOUND_EV_TRACK  = $53
 SOUND_EV_STREAM_ENDED = $54
 SOUND_EV_BEEP_DONE = $60
-SOUND_E_UNKNOWN = 1                    ; the errors: ERROR's, and a REPLY's status
-SOUND_E_PARAM   = 2
-SOUND_E_SLOT    = 3
-SOUND_E_MEMORY  = 4
-SOUND_E_BUSY    = 5
-SOUND_E_DATA    = 6
-SOUND_E_XFER    = 7
-SOUND_E_STATE   = 8
-SOUND_E_NOTREADY = 9
-SOUND_E_JAM     = 10
-SOUND_E_FIRMWARE = 11
+SOUND_EV_MOD_POSITION = $80
+SOUND_EV_MOD_ENDED = $81
+SOUND_E_JAM     = $40                  ; the class's errors: the 6510 met a JAM opcode
+SOUND_E_KIND    = $41                  ;   a handle of the wrong kind
 
 ; Disk II controller (module C), slot 6 in Apple II mode. In native mode its block has slot 6's sixteen
 ; switches, in the same order, and its ID. OO-2 (batch 5, proposed): its block at IO_BASE + $C000 (hw/design.md,

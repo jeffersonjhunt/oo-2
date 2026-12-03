@@ -1,153 +1,220 @@
-# OO-1 Video Card — the Hardware
+# OO-2 Video Card — the Hardware
 
-> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
-> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+> **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point.
+>
+> **Rewritten for the OO-2 by batch 4 of the spec (2026-12-02; the owner's dispositions the same day,
+> [the plan](plans/spec.md#batch-4s-dispositions-2026-12-02)).** What the card
+> does is [design.md's Video](design.md#video); this file is how a card could do it. The OO-1's card it started
+> from (2 MB of SRAM, then the SDRAM with the interleave; the 64 KB aperture with four slots; the port; the splash
+> ROM in block RAM) is the OO-1's record: oo-1 v1.0.1 keeps it. Marks: **decided** where the owner decided (the
+> answers of 2026-11-20 and 2026-11-27, carried, the kickoff and batch 2); **OO-2 (decided
+> 2026-12-02, batch 4's dispositions)** where batch 4 chose; **proposed** where the OO-1's proposals for the board
+> and the prototype stand, for the hardware work.
 
-Nov 20, 2026 · @Jefferson
+Nov 20, 2026, rewritten Dec 2, 2026 · @Jefferson
 
-**Status: draft (2026-11-20).** The owner's answers of 2026-11-20 are decided: a BGA part is fine, no audio, a
-video DAC, the same FPGA family for OO-AP, no upscaler, the Si5351A fitted, and **card memory in SDRAM** (which
-replaces the two-SRAM plan of the same day). The rest is proposed, owner to confirm. This file is the physical card:
-the FPGA, the memory, the bus interface and the display outputs. It answers [video-rev2.md](video-rev2.md)'s open
-question 7 (the FPGA part) and adds what that file leaves out. The register map stands. One decision of
-video-rev2.md's changes: card memory is SDRAM, not asynchronous SRAM, and MEMSIZE reads 128 (8 MB) instead of 32
-([below](#card-memory-sdram)); aperture reads keep their zero wait states.
+**Status: decided (batch 4's dispositions, 2026-12-02), but the board and the prototype, still proposed.** The spec says *what* the card does, not which part does it (the owner's rule for the sound card,
+2026-11-21, and the kickoff's for the OO-2), and design.md's Video names no part. **The parts named here are the
+OO-1's choices of 2026-11-20, carried as an example build, not as the spec:** the Lattice ECP5 LFE5U-25F on Muse
+Lab's iCESugar-Pro module, its ISSI IS42S16160B SDRAM, the TI TFP410, the ADV7123, the TPD12S016, the Si5351A and the
+74LVC16T245, 74LVC245 and 74LVC07A. Where the owner decided a part on 2026-11-20 (the video DAC, DVI with no audio,
+the Si5351A fitted, the ECP5 family shared with the OO-AP, SDRAM for card memory) the decision is carried as a
+decision about the example build, and the spec stays free of it. **Decided 2026-12-02 (batch 4's dispositions,
+its 14):** that reading, and the LFE5U-45F planned for the OO-2's card ([below](#the-candidates)).
 
 ## Summary
 
-| Topic | Recommendation |
-| --- | --- |
-| FPGA | Lattice ECP5 **LFE5U-25F-6BG256C**, on a Muse Lab **iCESugar-Pro** module (DDR2 SODIMM-200, 106 user I/O) |
-| Card | The module in a socket on an **OO carrier**: the 98-contact edge, level shifters, clocks, DVI and VGA. A chip-down card with the same parts is the alternative |
-| Toolchain | Yosys, nextpnr-ecp5 and Project Trellis, all open, so the build runs in the same container as the emulator; Verilator checks the RTL against the emulator's golden frames |
-| Card memory | **SDRAM** (decided, the owner, 2026-11-20): the module's IS42S16160B, 32 MB, 16 bits, at 100.7 MHz. Software sees 8 MB (MEMSIZE 128) |
-| CPU access | **An aperture read cache in block RAM with /WAIT on a miss** (decided 2026-11-27 for 8.18 MHz: [clock-8mhz.md](clock-8mhz.md#the-video-card-the-aperture-cache-and-wait)): no wait states on a hit, one or two on a miss, and the card no longer depends on the CPU's clock. It replaces the Apple II-style interleave below, kept as the record |
-| Bandwidth | About 115 MB/s for scanout, about 227 burst fetches a line: enough for every 640×480 mode |
-| Pixel clock | A **Si5351A** clock synthesizer, fitted (decided, the owner, 2026-11-20), beside the 25.175 MHz oscillator |
-| On-chip memory | Block RAM shadows of the palette, the sprite table and the font, kept coherent by the card, plus line buffers and the splash ROM |
-| Bus interface | 74LVC16T245 dual-supply transceivers for the data lanes, 74LVC245 (5 V-tolerant inputs) for address and control, 74LVC07A for the open-drain lines and the two poll bits |
-| Outputs | **VGA** (DE-15) and **DVI over an HDMI connector**, both at 640×480 at 60 Hz, from one 24-bit pixel bus |
-| Digital transmitter | TI **TFP410** (DVI, video only; no audio, decided, the owner, 2026-11-20) |
-| VGA DAC | The **ADV7123** (10 bits, 330 MHz), decided, the owner, 2026-11-20; Analog Devices no longer recommends the 8-bit ADV7125 for new designs |
-| Other timings | None on OO-1, and no upscaler (decided, the owner, 2026-11-20). The card can drive up to 720p-class modes later ([headroom](#headroom-and-future-proofing)) |
-| Discrete chips | Not as a replacement. Only a cut-down text and mono card is practical in discrete parts or 5 V CPLDs |
+| Topic | Example build | What changed for the OO-2 |
+| --- | --- | --- |
+| FPGA | Lattice ECP5 **LFE5U-25F-6BG256C**, on a Muse Lab **iCESugar-Pro** module (DDR2 SODIMM-200, 106 user I/O) | the protocol's front end, a draw engine and a soft processor added; the splash ROM gone |
+| Card | The module in a socket on an **OO carrier**: the 98-contact edge, level shifters, clocks, DVI and VGA. A chip-down card with the same parts is the alternative | /TOPRAM an input; both polls on D9 |
+| Toolchain | Yosys, nextpnr-ecp5 and Project Trellis, all open; Verilator checks the RTL against the emulator's golden frames | none |
+| Card memory | **SDRAM** (decided, the owner, 2026-11-20): the module's IS42S16160B, 32 MB, 16 bits, at 100.7 MHz. Software sees **8 MB** (DP_MEMSIZE 128; the kickoff's 13d) | named by handles; the OO-1's frozen layout gone |
+| CPU access | **The 512 KB aperture** at `$F00000`, one run of card memory from APBASE, through **a read cache in block RAM** (decided 2026-11-27) and **a combining write FIFO** | one built-in wait state on every read (batch 2); the four slots gone |
+| Data | **The protocol's transfers** through DP_DATA, by DMA on channel 1, a word a cycle | the port (PADDR, PDATA, PSTEP) gone |
+| Bandwidth | About 170 MB/s from the SDRAM: **about 335 fetches of 16 bytes a line** | the interleave's 227 gone |
+| On-chip memory | the protocol's registers and rings (3 KB), the read cache, the shadows of the palette, the sprite table and the font, line buffers, the draw engine's buffers | the 32 KB splash ROM gone |
+| Pixel clock | A **Si5351A**, fitted (decided, the owner, 2026-11-20), beside the 25.175 MHz oscillator | none |
+| Outputs | **VGA** (DE-15) and **DVI over an HDMI connector**, both at 640×480 at 60 Hz | none |
+| Digital transmitter | TI **TFP410** (DVI, video only; decided, the owner, 2026-11-20) | none |
+| VGA DAC | The **ADV7123** (decided, the owner, 2026-11-20) | none |
 
 ## What the card has to do
 
-These are the demands that size the parts. Each comes from a decision already in the record.
+These are the demands that size the parts, from design.md's Video and the bus.
 
-- **Be a bus target with no wait states at ÷2.** Aperture reads (`$E00000–$E0FFFF`) and register reads must
-  return data within the read budget of [design.md](design.md#wait-states-and-the-read-budget). Register reads have
-  about 45 ns to spare. An aperture read must reach card memory and come back in the same cycle.
-- **Snoop in Apple II mode.** It catches every write to banks 0–1 and every access to the soft switches, one bus
-  cycle at a time (978 ns in Apple timing, so this is the easy case).
-- **Serve the data port by DMA.** It answers a grant naming module 9 with a byte, or a word with WIDE, in one bus
-  cycle at 7.16 MHz.
-- **Scan out 640×480 at 60 Hz** (25.175 MHz) with two layers, 64 sprites (32 per line) and the palette, all
-  read from card memory, plus the Apple modes with NTSC artifact colour.
-- **Play the boot splash** from a 32 KB ROM of its own, with the running-sum blur and the zoom.
-- **Leave room for draw commands** that OO-AP will feed: Wolfenstein 3D's scaled column first, then DOOM's
-  textured columns and spans with colormap lighting ([ooap-design.md](expansion/ooap-design.md)).
-- **Answer the interrupt poll on D1 and the DMA request poll on D9,** pulling one data bit and no others (ID 9:
-  D(ID mod 8) for /IACK, D(ID) for the request poll).
+- **Answer its registers and the protocol's within the I/O wait state** ([wait states](design.md#wait-states-and-the-read-budget)):
+  the card's own 128 bytes, the protocol's `+$080-$0BF` and both rings, from block RAM.
+- **Answer the aperture** (`$F00000-$F7FFFF`, /MEM low, /TOPRAM high): a read within its one built-in wait state on a
+  cache hit, with /WAIT on a miss; a write posted, with /WAIT only while the write FIFO is full.
+- **Serve DP_DATA by DMA:** answer a grant naming module 9 with a byte, or a word with WIDE, every bus cycle (about
+  20.5 MB/s at most).
+- **Answer both polls on D9** (batch 2: each card on D(ID), the interrupt poll and the DMA request poll alike),
+  pulling that bit and no other.
+- **Snoop in Apple IIe mode:** every write to banks `$00`-`$01` with /TOPRAM high, and every access to the display
+  switches, at the IIe's 1.0205 MHz (978 ns a cycle: the easy case).
+- **Scan out 640×480 at 60 Hz** (25.175 MHz): two layers, 64 sprites (32 a line, either size), the palette, read from
+  card memory through the handles the registers latched; the Apple modes with NTSC artifact colour.
+- **Play the boot splash** from a handle in card memory, with the running-sum blur and the zoom.
+- **Run the protocol's commands and the draw commands** (fill, copy, blit, line, text, the rectangle transfers):
+  a small processor for the protocol and a draw engine in logic beside it.
+- **Keep the front end answering through a firmware restart** ([below](#the-firmware-on-an-fpga)).
 
 ## Card memory: SDRAM
 
 ### The choice
 
-| Kind | Example | For the OO-1 | Against | Verdict |
+**Decided (the owner, 2026-11-20): SDRAM,** which replaced a two-SRAM plan of the same day. The kickoff's 8 MB (13d)
+fits it: one 32 MB part gives 8 MB to software and 24 MB to the card.
+
+| Kind | Example | For | Against | Verdict |
 | --- | --- | --- | --- | --- |
-| SDR SDRAM | IS42S16160B, W9825G6KH: 32 MB, 16 bits, TSOP-54 | Already on the iCESugar-Pro, off its 106 edge pins; a few dollars as a chip; 32 MB; bursts suit scanout | Row opens, CAS latency and refresh; a harder controller; random reads take 60 ns or more | **Use** (decided, the owner, 2026-11-20), with the interleave below for zero-wait aperture reads |
-| Async SRAM | IS61WV102416 / 204816, 10 ns, TSOP-48 | No refresh, a fixed 20 ns access, a simple arbiter; about 200 MB/s on 32 bits | $15–50 for 2–8 MB, and 58 FPGA pins for a 32-bit bus, more than the module has | Was the plan earlier on 2026-11-20; replaced |
-| HyperRAM / OPI PSRAM | 8 MB, x8 DDR, BGA-24 | 12 pins, 333–400 MB/s streamed | Latency like SDRAM's, and BGA; QSPI PSRAM in SOIC-8 is too slow (about 66 MB/s) | No |
-| Dual-port SRAM | IDT70V-class | CPU on one port and scanout on the other, no arbiter | Expensive, small (a few Mbit), and the FPGA arbitrates for free | No |
-| VRAM (1980s sense) | TMS4461, MT42C4256: DRAM with a serial shift-out port | The classic answer to scanout against CPU access | Out of production since the late 1990s, NOS only. The interleave and the line buffers below do its job | No; the interleave and line buffers *are* the VRAM |
-| FPGA block RAM | ECP5-25F: 1,008 Kbit (126 KB) | Single-cycle and dual-ported | Far too small for card memory | Use for shadows, line buffers and the splash |
+| SDR SDRAM | IS42S16160B, W9825G6KH: 32 MB, 16 bits, TSOP-54 | on the iCESugar-Pro, off its edge pins; a few dollars; bursts suit scanout | row opens, CAS latency and refresh; random reads 60 ns or more | **Use** (decided 2026-11-20), with the read cache below |
+| Async SRAM | IS61WV102416 / 204816, 10 ns, TSOP-48 | no refresh, fixed 20 ns access | $15–50 for 8 MB, and 58 FPGA pins for 32 bits | No: replaced 2026-11-20 |
+| HyperRAM / OPI PSRAM | 8 MB, x8 DDR, BGA-24 | 12 pins, 333–400 MB/s streamed | latency like SDRAM's, BGA | No |
+| FPGA block RAM | ECP5-25F: 126 KB | single-cycle, dual-ported | far too small for card memory | for the rings, the cache, the shadows and line buffers |
 
-### The part
+### The part (example build)
 
-- **The module's SDRAM:** ISSI IS42S16160B, 4 banks × 8,192 rows × 512 columns × 16 bits, 32 MB. It is wired to
-  the FPGA on the module, so it uses none of the 106 edge pins.
-- **Clock:** 100.7 MHz (the pixel clock × 4, from the PLL), CAS latency 2, bursts of 8 words. The module's speed
-  grade and its routing are to be checked at 100 MHz on the bench ([the prototype](#the-prototype)); if they only
-  hold about 50 MHz, the bandwidth below halves and this section is revisited.
-- **Refresh:** 8,192 rows every 64 ms, one AUTO REFRESH every 7.8 µs, about four a scan line, each in the
-  scanout part of a CPU cycle.
-- **What software sees: 8 MB, MEMSIZE 128.** Card addresses are 24 bits and MEMSIZE is one byte in 64 KB units, so
-  16 MB less 64 KB is the most the register map can name, and sprite images reach exactly 8 MB. 8 MB matches that
-  reach. The other 24 MB is the card's own, unseen by software, for later features (a copy engine's scratch, an
-  OO-2 mode).
-- **Card memory layout.** video-rev2.md's frozen layout stands: OODOS owns `$000000–$03FFFF`, Apple II mode
-  `$1C0000–$1FFFFF`. Programs get `$040000–$1BFFFF` as before and, new, `$200000–$7FFFFF` (6 MB). OOLIB's allocator
-  serves both ranges (proposed).
+- **The module's SDRAM:** ISSI IS42S16160B, 4 banks × 8,192 rows × 512 columns × 16 bits, 32 MB, wired to the FPGA on
+  the module, so it uses none of the edge pins.
+- **Clock:** 100.7 MHz (the pixel clock × 4), CAS latency 2, bursts of 8 words. The module's speed grade and its
+  routing are to check at 100 MHz on the bench ([the prototype](#the-prototype)); at 50 MHz the bandwidth below
+  halves, and two direct 640 layers would no longer fit.
+- **Refresh:** 8,192 rows every 64 ms, one AUTO REFRESH every 7.8 µs, about four a scan line.
+- **What software sees: 8 MB** (DP_MEMSIZE 128), named by handles. The card keeps a table from handle to place; a
+  handle is one run of card memory (a surface's rows end to end at its pitch), which keeps the scan-out's and the
+  draw engine's address arithmetic to one base and one pitch.
+- **The other 24 MB** is the card's own: the Apple II modes' copy of banks `$00`-`$01` and their character set
+  (about 140 KB), and room for later features (a SNES mode's memory, a larger screen).
+- **No fixed layout:** the OO-1's frozen layout (OODOS's `$000000-$03FFFF`, Apple II mode's `$1C0000-$1FFFFF`) goes;
+  the card places handles as it likes, and may move one between frames (design.md).
 
-### The interleave: zero-wait aperture reads
+### The aperture: the read cache and the write FIFO
 
-*Replaced (decided, the owner, 2026-11-27): at 8.18 MHz the interleave doesn't fit a CPU cycle, so the aperture is
-answered from a block-RAM cache that pulls /WAIT on a miss, with posted writes combined into bursts and no CPU
-window; the bandwidth budget is then about 335 fetches of 16 bytes a line ([clock-8mhz.md](clock-8mhz.md#the-video-card-the-aperture-cache-and-wait)).
-The emulator models the aperture with no wait states until the card's RTL gives the misses (its open question 3).
-This section is the first design's.*
+**Decided (the owner, 2026-11-27, for the OO-1's 8.18 MHz, carried):** the aperture is answered from a read cache in
+block RAM that pulls /WAIT on a miss, with posted writes combined into bursts and no CPU window in the SDRAM's
+schedule. **Decided (batch 2, 2026-12-02):** at 10.23 MHz every aperture read takes one built-in wait state, a hit
+answered within it. **OO-2 (decided 2026-12-02, batch 4's dispositions):** the 512 KB run and APBASE. This was clock-8mhz.md's section
+"the video card: the aperture cache and /WAIT", moved here by batch 4; the OO-1's interleave it replaced (the
+Apple II's way of sharing DRAM by time, in step with PHI2) doesn't fit a 97.8 ns cycle, and is the OO-1's record.
 
-An SDRAM read on an idle bank takes about 60 ns at 100.7 MHz: ACTIVE, two clocks, READ, two clocks of CAS latency
-and the capture. If a scanout burst or a refresh were under way, a CPU read could wait 150–200 ns, more than a whole
-CPU cycle (139.7 ns). So the card does what the Apple II did with its DRAM: it shares memory by time, in step with
-the CPU.
+**Why not read the SDRAM directly.** An SDRAM read on an idle bank takes about 60 ns from ACTIVE (ACTIVE, two clocks,
+READ, two clocks of CAS latency, the capture); with a scanout burst or a refresh under way, 150-200 ns. The address
+reaches the card about 54 ns into the cycle and is captured on its clock by about 60-70 ns, so even an idle bank's
+data is at the CPU near 145 ns: past a zero-wait cycle (97.8 ns) and, with a burst in the way, past one wait state
+too. So the card answers from block RAM, and goes to the SDRAM only on a miss.
 
-- **The CPU's window.** Each CPU cycle is about 14 card clocks. The controller follows PHI2 (sampled each clock, not
-  counted, since 100.7 / 7.16 isn't a whole number) and keeps the SDRAM idle for about 6 clocks from the moment the
-  CPU's address is valid, about 30 ns into the cycle.
-- **A read in the window** issues ACTIVE and READ at once and has its data about 60 ns later, about 100 ns into the
-  cycle; through the transceiver it is on the bus with about 20 ns to spare before the cycle ends. No /WAIT.
-- **Writes** (aperture, port, Apple snoop) are posted into a small FIFO and done in the next window, so they never
-  wait either.
-- **The port** reads ahead: PADDR moves in order, so the card fetches the next bytes into block RAM before DMA asks
-  for them.
-- **When the cycle isn't the card's,** found once the address decodes (about 40 ns in), the rest of the window goes
-  back to scanout.
-- **The other ~8 clocks** of each CPU cycle carry one 8-word scanout burst, or a refresh.
+- **The aperture's address.** Aperture offset *o* (A0-A18 of an address in `$F00000-$F7FFFF`) is card address
+  APBASE × 64 KB + *o*: one adder on A16-A18, so a hit's path is the address, the adder, the cache's tag compare
+  and its data. The card answers only with /MEM low and /TOPRAM high.
+- **The read cache:** 32 lines of 16 bytes (512 bytes; one 8-word SDRAM burst a line), tagged by **card address**,
+  not CPU address, so moving APBASE needs no flush. A hit is known in about one card clock after the address is
+  captured (about 75 ns), and its data is on the bus well inside the read's two cycles (195.6 ns); CPU reads of card
+  memory are mostly in order (a copy, a save-under, a scroll), so a line hits about 15 times in 16.
+- **A miss pulls /WAIT** (the 74LVC07A already on the card). With the built-in wait state the bridge first samples
+  /WAIT at about 167.7 ns (69.9 + 97.8), so the card has about 90 ns from knowing to pulling: easy. The arbiter gives
+  a pending miss the next slot after the burst or refresh under way: about two cycles more in the worst case. The line
+  is then in the cache, and the card lets /WAIT go.
+- **Coherence.** Everything that writes card memory goes through the card: the aperture, DP_DATA's transfers, the
+  draw engine, the protocol's MEM_ commands and the Apple mirror. Each write updates a cached line that holds its
+  address (write-update), so a hit is never stale. A miss's fetch waits for the posted writes to that line to drain,
+  or merges them, so a write and then a read of the same byte returns the write.
+- **The write FIFO** (16-32 entries) **combines** writes in order into bursts, so a CPU's run of stores costs one
+  burst every 8 words, not a row open each. A full FIFO holds /WAIT low as a level before the next cycle (batch 2's
+  rule); with a CPU storing at most a word a cycle and the FIFO draining a burst every few cycles, that is rare.
+- **No CPU window.** Scanout, refresh, the cache's fills, the FIFO, DP_DATA and the draw engine share the SDRAM
+  through the arbiter, not in step with PHI2. The card samples PHI2 only to find a bus cycle's edges, so **it doesn't
+  depend on the CPU's clock.**
+- **Ordering** (design.md's rule): a doorbell write to DP_CMDHEAD is taken only after the FIFO's earlier aperture
+  writes are applied, so a command never sees memory older than the host's last store.
+- **Apple IIe mode:** the aperture is inert; the snoop's writes are posted into the same FIFO.
+- **Costs:** about 512 bytes of block RAM and a few hundred LUTs for the cache and the combining FIFO.
 
-The window costs bandwidth: one burst per CPU cycle is 16 bytes every 139.7 ns, **about 115 MB/s**. Without the
-interleave (aperture reads with /WAIT instead), the same SDRAM would give about 170 MB/s; a later high-resolution
-mode could make that trade ([headroom](#headroom-and-future-proofing)).
+**A zero-wait read** is not promised (design.md says what it would need). On this build the tag check lands about
+70-75 ns into the cycle, past the bridge's /WAIT sample at 69.9 ns, so a miss could not be signalled in time without
+the built-in wait state; a card that wanted it would need its tag compare made straight from the pins, outside the
+100.7 MHz clock, and its data out in about 20 ns. That is design.md's question for a later card, not this build's.
 
 ### The bandwidth budget
 
-Scanout renders line *n* + 1 into a line buffer while line *n* is shown, so every fetch for a line has the whole
-line period, 31.78 µs. That is **227 CPU cycles, so 227 fetches a line**, each one burst of up to 8 words from one
-row. Small scattered fetches (a tile row, a sprite row) cost a whole fetch, so the budget counts fetches, not bytes.
+Scanout renders line *n* + 1 into a line buffer while line *n* is shown, so each line's fetches have the whole line
+period, 31.78 µs. With no CPU window the SDRAM gives about 170 MB/s, about 5.4 KB a line: **about 335 fetches of 16
+bytes a line**. Refresh takes about 3; the CPU's and DMA's traffic, combined into bursts, a few tens at most (a word
+DMA through DP_DATA at its fastest, 20.5 MB/s, is about 41 fetches a line). Small scattered fetches (a tile row, a
+sprite row) cost a whole fetch, so the budget counts fetches, not bytes.
 
 | What | Fetches a line | Note |
 | --- | --- | --- |
-| Text 80×30 | 10 | The cells only; the font comes from its block RAM shadow |
-| Tile, 8×8, 4 or 8 bpp | 47 | 41 tile rows and 6 bursts of map entries (320 wide, scrolled) |
-| Bitmap 256 or 512 | 16 | One 256-byte row |
+| Text 80×30 | 10 | the cells; the font from its block RAM shadow |
+| Tile, 8×8, 4 or 8 bpp | 47 | 41 tile rows and 6 bursts of map entries |
+| Bitmap 256 or 512 | 16 | |
 | Mono | 5 | |
-| Type 7, 640×480 RGB444 | 80 | Two bytes a pixel |
-| 32 sprites, 16 px, 4 bpp | 32 | Typical; one fetch a sprite row; the table comes from its shadow |
-| 32 sprites, 64 px, 8 bpp | 128 | The worst case |
-| CPU and DMA | 0 | They have their own window |
+| Bitmap 640 | 40 | a byte a pixel |
+| Direct 640 | 80 | two bytes a pixel |
+| 32 sprites, 16 px, 4 bpp | 32 | typical; the table from its shadow |
+| 32 sprites, 64 px, 8 bpp | 128 | the worst case; full-resolution sprites fetch the same rows |
 
-- **Fits:** two type 7 layers (160 of 227); type 7, a tile layer and typical sprites (159); every Apple mode.
-- **Doesn't fit:** the worst-case sprites beside type 7 and a tile layer (255). The card drops the pixels of the
-  last sprites on such a line, as VERA does when a line runs out of time.
-- **Draw commands** get what scanout leaves: about 60–200 fetches a line, depending on the layers shown. A
-  scaled-column Wolfenstein view at 60 fps needs about 30.
+- **Fits:** two direct 640 layers (160 of about 300 left after refresh and the bus); direct 640, a tile layer and
+  typical sprites (159); the worst-case sprites beside direct 640 and a tile layer (255); every Apple mode. This is
+  the owner's assumption of 2026-11-20 for the real board (design.md), met on this build with room to spare.
+- **The draw engine** gets what scanout leaves: about 40-280 fetches a line, by the layers shown. A full-screen
+  FILL of an I8 640×480 surface (300 KB) takes about 2 ms with one layer shown; a COPY about twice that.
 
 ### Shadows in block RAM
 
-All writes to card memory pass through the card (aperture, port, Apple mirror), so the card can keep exact copies
-of small, hot structures in block RAM at no cost in fetches:
+Every write to card memory passes through the card, so it keeps exact copies of small, hot structures in block RAM:
 
-- **The palette** (512 bytes): reloaded from PALBASE when PALBASE latches at line 480; any write that lands in its
-  range is written to the shadow too. A palette change still shows from the next line, which is what video-rev2.md's
-  answer 5 promises ("in card memory, read each line"), without spending 32 fetches on every line.
-- **The sprite table** (512 bytes, SPRBASE): the same.
-- **The font** (4 KB, the text layer's TILEBASE): the same, reloaded during vertical blank.
+- **The palette** (512 bytes, PAL's handle): reloaded when PAL latches at line 480; a write that lands in the
+  handle's memory updates the shadow too, so a palette change shows from the next line, as design.md says, without
+  32 fetches a line.
+- **The sprite table** (512 bytes, SPRTAB's handle): the same.
+- **The font** (4 KB, a text layer's TILE handle): the same, reloaded in the vertical blank.
 
-This is invisible to software and in the emulator, which reads card memory directly.
+Invisible to software; the emulator reads card memory directly.
 
-## The FPGA
+## The protocol's front end
+
+**OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's block (`$F89000-$F89FFF`) is answered from block RAM by logic, never
+by the processor: the card's own registers (`+$000-$07F`), the protocol's (`+$080-$0BF`), the command ring (`+$400`,
+1 KB) and the event ring (`+$800`, 2 KB), with the rest reading `$FF`. The block RAM is dual-ported: the bus on one
+port, the card's processor and draw engine on the other.
+
+- **The doorbell.** A write of DP_CMDHEAD's high byte wakes the processor, which parses the records from the ring's
+  RAM. It writes events into the event ring and moves DP_EVTHEAD; the front end raises DP_ISR's EVT and /IRQ.
+- **DP_DATA** is a FIFO of a few hundred bytes each way between the bus and the SDRAM's arbiter, so a word a bus
+  cycle in a transfer never waits on the SDRAM; it raises /DREQ while it has room (or data), as the protocol's
+  demand transfers ask.
+- **The card's own registers** are logic the scan-out reads directly (CTRL, the layers, the handles' latches); the
+  processor turns a latched handle into an SDRAM base and pitch at each vertical blank.
+- **The draw engine** is logic: FILL, COPY, BLIT, DRAWLINE and DRAWTEXT, and RECT_WRITE's and RECT_READ's strides
+  through DP_DATA, at the SDRAM's bursts. The processor decodes each command and hands it the bases, pitches and
+  clip rectangles.
+
+<a id="the-firmware-on-an-fpga"></a>
+
+### The firmware on an FPGA
+
+The protocol's firmware ([design.md](design.md#firmware)) is, on this card, two parts: **the FPGA's configuration**
+(the bitstream: the front end, the scan-out, the SDRAM's controller, the draw engine) and **the program** of a small
+processor inside it (a RISC-V-class soft core, about 1.5-3 k LUT4 with its 32-64 KB of program and data in block RAM
+or the SDRAM's own part). Both are in each of the two images in the card's flash, under one `OOFW` header.
+
+**The problem.** The protocol asks that the front end keep answering while the firmware restarts (DP_STATUS's READY
+clear, the rings still readable, never a hung bus). An ECP5's reconfiguration takes its pins away for about 50-100
+ms: during it the card's address decode, its /WAIT and its poll bits are gone, and a cycle to the aperture or the
+block would read the bus's pull-ups or, worse, find /WAIT floating.
+
+**OO-2 (decided 2026-12-02, batch 4's dispositions): FWRESTART restarts the program, not the bitstream.** The program reloads from the
+image in flash into the soft core's memory and starts again, with the bitstream and its front end running throughout
+(READY clear until the program is up). A new bitstream is loaded only at power-on, by the FPGA's own configuration
+from the flash (which image, by the protocol's on-trial and fallback rule, chosen by a small loader at the start of
+the flash, as the ECP5's multi-boot allows). So an update of the bitstream takes effect at the next power cycle; FW_COMMIT
+says so (its FWRESULT notes "power cycle needed"), and the program alone can be updated with a restart. The other way,
+a small CPLD in front (the address decode, /WAIT held high, the polls answered "not me", every read `$FF`) while the
+FPGA reconfigures, costs a part and its pins, and was batch 4's open point 15's alternative, not taken.
+
+## The FPGA (example build)
 
 ### The requirements
 
@@ -155,8 +222,8 @@ This is invisible to software and in the emulator, which reads card memory direc
 
   | Group | Pins |
   | --- | --- |
-  | Backplane, through the shifters: A0–A23, D0–D15, PS0–PS3, RWB, /OE, /WORD, /MEM, PHI2, /RESET, /IACK, /DMA, AMODE, TC | 54 |
-  | Open-drain outputs: /IRQ, /DREQ, /WAIT, the D1 and D9 poll bits | 5 |
+  | Backplane, through the shifters: A0–A23, D0–D15, PS0–PS3, RWB, /OE, /WORD, /MEM, /TOPRAM, PHI2, /RESET, /IACK, /DMA, AMODE, TC | 55 |
+  | Open-drain outputs: /IRQ, /DREQ, /WAIT, the D9 poll bit | 4 |
   | Data transceiver direction and enable | 4 |
   | Pixel bus: 24 bits, DE, HSYNC, VSYNC, pixel clock | 28 |
   | I²C (Si5351A) | 2 |
@@ -165,82 +232,65 @@ This is invisible to software and in the emulator, which reads card memory direc
   | **Total** | **97, leaving 9** |
 
   The SDRAM, the configuration flash and the USB debugger are on the module, off the edge pins.
-- **Block RAM:** the splash ROM 32 KB, the font shadow 4 KB, the palette and sprite shadows 1 KB, line buffers and
-  the sprite line buffer about 4 KB, the write FIFO and port read-ahead under 1 KB: **about 42 KB** of 126.
-- **Logic (an estimate):** VERA fits in an iCE40UP5K's 5,280 LUTs. This card adds the Apple renderer with NTSC
-  artifact colour, the splash, the aperture, port and the SDRAM controller with its interleave: about **9–13 k
-  LUT4**. Draw commands for Wolfenstein 3D and DOOM add perhaps 3–6 k.
-- **Speed:** 100.7 MHz for the memory side and the pixel pipeline, 25.175 MHz for pixels.
-- **Open tools,** so the bitstream builds in CI next to the emulator.
+- **Block RAM:** the rings and the protocol's registers 3.1 KB; the read cache 0.5 KB; the font shadow 4 KB; the
+  palette and sprite shadows 1 KB; line buffers and the sprite line buffer about 4 KB; DP_DATA's and the write
+  FIFO's buffers about 1 KB; the draw engine's buffers about 2 KB; the soft core's program and data 32-64 KB:
+  **about 48-80 KB** of 126. The splash's image is in card memory now, not block RAM.
+- **Logic (an estimate):** the OO-1's estimate of 9-13 k LUT4 for the renderer, the Apple modes, the splash and the
+  SDRAM controller, less the interleave and the port, plus the front end (about 1 k), the soft core (1.5-3 k) and the
+  draw engine (2-4 k): **about 14-20 k LUT4** of 24 k. Tight; the LFE5U-45F (44 k) is the same package and pins.
+- **Speed:** 100.7 MHz for the memory side, the pixel pipeline and the soft core; 25.175 MHz for pixels.
 
 ### The candidates
 
-| Part | LUT4 | Block RAM | Multipliers | Package, user I/O | Tools | Fit |
-| --- | --- | --- | --- | --- | --- | --- |
-| iCE40UP5K (VERA's) | 5.3 k | 15 KB + 128 KB SPRAM | 8 | SG48, 39 | Open | Too few pins for external memory; VERA's memory is the 128 KB inside it |
-| iCE40HX8K | 7.7 k | 16 KB | 0 | TQ144, about 107 | Open | Too little block RAM (the splash alone is 32 KB) |
-| **ECP5 LFE5U-25F** | 24 k | 126 KB | 28 | caBGA-256, 197 (106 on the iCESugar-Pro's edge) | **Open (Trellis)** | **Chosen** |
-| ECP5 LFE5U-45F | 44 k | 243 KB | 72 | caBGA-256, 197 | Open | Headroom on a chip-down card; OO-AP's choice if it wants the multipliers |
-| Gowin GW2A-18 | 20.7 k | 104 KB | 48 | EQ144 (QFP) or PG256 | Gowin EDA (free licence); Apicula supports the PG256 | The best non-BGA choice; not needed |
-| Xilinx Spartan-7 XC7S25 | 14.6 k LUT6 | about 200 KB | 80 | BGA only | Vivado | Strong, but a closed, heavy toolchain |
+| Part | LUT4 | Block RAM | Package, user I/O | Tools | Fit |
+| --- | --- | --- | --- | --- | --- |
+| iCE40UP5K (VERA's) | 5.3 k | 15 KB + 128 KB SPRAM | SG48, 39 | Open | too few pins for external memory |
+| iCE40HX8K | 7.7 k | 16 KB | TQ144, about 107 | Open | too little block RAM and logic |
+| **ECP5 LFE5U-25F** | 24 k | 126 KB | caBGA-256, 197 (106 on the module's edge) | **Open (Trellis)** | the OO-1's choice; tight with the soft core |
+| ECP5 LFE5U-45F | 44 k | 243 KB | caBGA-256, 197 | Open | **the headroom the OO-2 card likely wants**; pin-compatible |
+| Gowin GW2A-18 | 20.7 k | 104 KB | EQ144 (QFP) or PG256 | Gowin EDA; Apicula for the PG256 | the best non-BGA choice |
+| Xilinx Spartan-7 XC7S25 | 14.6 k LUT6 | about 200 KB | BGA only | Vivado | strong, but a closed toolchain |
 
-**Why the ECP5.** It is the only part with plenty of pins, block RAM and speed together with a mature, fully open
-toolchain: Yosys, nextpnr-ecp5 and Project Trellis run in the docker container that already builds the emulator.
-
-**BGA (decided, the owner, 2026-11-20): acceptable.** On the module the BGA is already soldered; a chip-down card
-needs a 4-layer board and reflow (JLCPCB and PCBWay assemble the caBGA-256 from stock).
-
-**OO-AP (decided, the owner, 2026-11-20): the same family.** One toolchain, one set of level shifters and one
-layout style for both cards; OO-AP can take the 45F for its 72 multipliers.
+**Why the ECP5** (the OO-1's reason, carried): plenty of pins, block RAM and speed, with a mature open toolchain that
+runs in the container that builds the emulator. **BGA (decided, the owner, 2026-11-20): acceptable.** **The OO-AP
+(decided, the owner, 2026-11-20): the same family.** **The 45F for the OO-2's card (decided 2026-12-02,
+batch 4's dispositions, its 14):** the logic estimate above leaves the 25F tight, and the 45F has the same package
+and pins, so the module's 25F serves the prototype and the card plans on the 45F.
 
 ### The RTL and the emulator
 
-The emulator's `VideoCard` (C++) is the reference, and `test_video` already compares it with `splashgen.py` pixel
-for pixel. The RTL gets the same treatment: a Verilator build of the FPGA design, driven by bus-cycle traces
-recorded from the emulator, must produce the same frames, with an SDRAM model in the testbench. The golden frames
-that exist today then cover both. The emulator changes only MEMSIZE (128); aperture timing is unchanged.
+The emulator's `VideoCard` is the reference, and the OO-1's `test_video` compares it with `splashgen.py` pixel for
+pixel. The RTL is held to the same: a Verilator build of the FPGA design, driven by bus-cycle traces recorded from
+the emulator, with an SDRAM model in the testbench, must give the same frames. The draw commands are checked the same
+way, by the CRCs of the surfaces they draw. The RTL also gives the emulator the aperture's real miss pattern
+([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)).
 
 ## The bus interface (5 V)
 
-The bus is 5 V only ([modules.md](modules.md)); the FPGA's banks are 3.3 V.
+The bus is 5 V only (design.md's Backplane Signals); the FPGA's banks are 3.3 V.
 
-| Lines | Direction | Part |
+| Lines | Direction | Part (example build) |
 | --- | --- | --- |
-| D0–D15 | Both | 1 × 74LVC16T245, dual supply (true 5 V levels out), a direction pin each byte lane, enabled only for the card's own read cycles |
-| A0–A23, PS0–PS3, RWB, /OE, /WORD, /MEM, PHI2, /RESET, /IACK, /DMA, AMODE, TC | In | 74LVC245 at 3.3 V: its inputs take 5 V; 38 lines, 5 parts (or 3 × 74LVC16245) |
-| /IRQ, /DREQ, /WAIT | Out, open drain | 74LVC07A: open-drain outputs that tolerate the bus's 5 V pull-ups |
-| D1 (interrupt poll), D9 (request poll) | Out, open drain | Two more gates of the 74LVC07A, wired straight to the bus lines, beside the transceivers |
+| D0–D15 | Both | 1 × 74LVC16T245, dual supply, a direction pin each byte lane, enabled only for the card's own read cycles |
+| A0–A23, PS0–PS3, RWB, /OE, /WORD, /MEM, /TOPRAM, PHI2, /RESET, /IACK, /DMA, AMODE, TC | In | 74LVC245 at 3.3 V (5 V-tolerant inputs): 39 lines, 5 parts (or 3 × 74LVC16245) |
+| /IRQ, /DREQ, /WAIT | Out, open drain | 74LVC07A |
+| D9 (both polls) | Out, open drain | a fourth gate of the 74LVC07A, wired to the bus line beside the transceivers |
 
-- **The polls need their own drivers.** In a poll, other cards pull other bits of the same lanes. If the card's
-  data transceivers were turned on, they would drive all 8 or 16 bits and fight them. So during /IACK and request
-  polls the transceivers stay off, and only the open-drain gate on D1 or D9 pulls.
-- **Through a stretched cycle** (/WAIT, used only in turbo, if ever) the transceivers stay enabled from the first
-  PHI2 rise to the final fall, as design.md requires.
-- **Sampling.** The FPGA samples PHI2 and the bus with its 100.7 MHz clock, about 12 samples a CPU cycle at
-  8.18 MHz (14 at 7.16). PHI2's edges find a bus cycle's start and end for the cache (in the first design they placed
-  the interleave's CPU window).
-- **Turbo (14.3 MHz), if ever:** a CPU cycle is about 7 card clocks, too short for a window and a burst both. Aperture
-  reads would then use /WAIT, as design.md already expects of memory at that speed.
+- **The polls need their own driver.** In a poll other cards pull other bits of the same lanes, so the data
+  transceivers stay off and only the open-drain gate on D9 pulls. On the OO-1 the interrupt poll was D1 (ID mod 8);
+  batch 2 put both polls on D(ID).
+- **/TOPRAM** is new: the aperture answers only while it is high, so a DMA cycle meant for the RAM under the top
+  megabyte never reaches the card.
+- **Through a stretched cycle** (a read's built-in wait state, a miss's /WAIT) the transceivers stay enabled from the
+  first PHI2 rise to the final fall.
+- **Sampling.** The FPGA samples PHI2 and the bus on its 100.7 MHz clock, about 10 samples a 10.23 MHz cycle; PHI2's
+  edges find a cycle's start and end. The OO-1's turbo note is gone: the card doesn't depend on the CPU's clock.
 
 ## Display outputs
 
-### The standards
-
-| Standard | Timing | Pixel clock | On OO-1 |
-| --- | --- | --- | --- |
-| VGA, 640×480 at 60 Hz | 800 × 525 | 25.175 MHz | **Yes: the only timing**, as decided |
-| SVGA, 800×600 at 60 Hz | 1,056 × 628 | 40 MHz | No: 640×480 content doesn't scale to it evenly, and no mode needs it |
-| XGA, 1024×768 at 60 Hz | 1,344 × 806 | 65 MHz | No: the parked LVGL GPU's MODE 1, for OO-2 or OO-3 |
-| 1280×960 at 60 Hz (2× 640×480) | 1,800 × 1,000 | 108 MHz | No: the upscaler is dropped (the owner, 2026-11-20) |
-| 720p, 1080p | | 74.25, 148.5 MHz | No: 480 lines don't double evenly into 720; 1080p is 2× with borders |
-| DVI-D | TMDS, 3 data pairs and a clock | as above | **Yes** |
-| HDMI | DVI plus data islands (audio, InfoFrames) | as above | No: no audio (the owner, 2026-11-20); DVI over the HDMI connector |
-
-640×480 at 60 Hz is the one format every HDMI display must accept, so a single timing is a safe choice on the
-digital output too. DVI over an HDMI connector is plain RGB without the packets, and televisions and monitors take
-it. Calling a sold product "HDMI" needs the HDMI adopter agreement; a one-off machine doesn't.
-
-### The outputs
+**Carried (the owner's answers of 2026-11-20).** One timing, 640×480 at 60 Hz (25.175 MHz, 800 × 525), on two
+outputs from one 24-bit pixel bus:
 
 ```
               ┌──────────── 24-bit RGB, DE, HSYNC, VSYNC, pixel clock ───────────┐
@@ -249,212 +299,117 @@ it. Calling a sold product "HDMI" needs the HDMI adopter agreement; a one-off ma
               └──▶ ADV7123 (triple 10-bit DAC) ──▶ 75 Ω ──▶ DE-15 VGA, H/VSYNC    │
 ```
 
-- **One pixel bus.** The pipeline expands 12-bit colour to 24 bits (each 4-bit value *n* becomes *n* × 17, so
-  `$F` is `$FF`) and drives both chips. The parts don't care how many bits are real, so a 24-bit mode on OO-2
-  needs no new board.
-- **VGA (decided, the owner, 2026-11-20): a video DAC.** The ADV7123 (10 bits a channel, 330 MHz, LQFP-48) is in
-  production; the 8-bit ADV7125 is marked not recommended for new designs. The FPGA drives its top 8 bits of each
-  channel and ties the bottom 2 low.
-- **DVI.** The TFP410 is spec-compliant, in a 64-pin TQFP, 3.3 V, good to 165 MHz, and still in production. It
-  keeps TMDS out of the FPGA, so no edge pin needs to carry 250 Mbit/s.
-- **The connector side.** A TPD12S016 protects the HDMI lines, shifts DDC and HPD, and supplies the 5 V the
-  display's EDID needs. Reading the EDID is not planned; HPD can show in STATUS later if wanted.
-- **Apple II mode** is unchanged on both outputs: 560×384 centred in 640×480, at the one timing.
+- **One pixel bus.** 12-bit colour expanded to 24 bits (each 4-bit value *n* becomes *n* × 17), driving both chips;
+  a later 24-bit mode needs no new board.
+- **VGA: a video DAC** (decided 2026-11-20), the ADV7123, its top 8 bits a channel driven.
+- **DVI** through the TFP410, with no audio (decided 2026-11-20): plain RGB over an HDMI connector, which every HDMI
+  display takes at 640×480. Calling a sold product "HDMI" needs the adopter agreement; a one-off machine doesn't.
+- **The connector side:** a TPD12S016 protects the lines, shifts DDC and HPD and supplies the display's 5 V.
+- **Apple II mode** is the same on both outputs: 560×384 centred.
 
-## Headroom and future-proofing
+| Standard | Timing | Pixel clock | On the OO-2 |
+| --- | --- | --- | --- |
+| VGA, 640×480 at 60 Hz | 800 × 525 | 25.175 MHz | **Yes: the only timing** |
+| XGA, 1024×768 at 60 Hz | 1,344 × 806 | 65 MHz | No: the parked LVGL GPU's mode ([future/gpu-lvgl.md](future/gpu-lvgl.md)) |
+| 720p, 1080p | | 74.25, 148.5 MHz | No |
+| DVI-D | TMDS | as above | **Yes** |
+| HDMI with audio | DVI plus data islands | as above | No (decided 2026-11-20) |
 
-**Proposed, owner to confirm.** How far these parts go before the card needs a different design. OO-1 ships with
-640×480 only; this is what a later bitstream could do on the same card, for OO-2 or a later OO-1 mode.
+## Headroom
 
-### What each part allows
+**Proposed, owner to confirm.** What a later bitstream could do on the same parts.
 
 | Part | Its limit | What that reaches |
 | --- | --- | --- |
-| TFP410 | 165 MHz pixel clock | 1080p and 1920×1200 at 60 Hz (reduced blanking); nothing above |
-| ADV7123 | 330 MHz | Well past 1080p on VGA; never the limit |
-| ECP5-25F | About 150 MHz for a pixel pipeline; no SERDES (the LFE5U) | 1080p with a 2-pixel pipeline; not HDMI 2.0 |
-| SDRAM, 16 bits | About 115 MB/s with the interleave, about 170 without | **The first limit:** see below |
-| SDRAM, size | 32 MB (8 MB visible today) | Room for double-buffered 1080p at 16 bits, if OO-2 widens the address model |
-| The CPU and DMA | One bus cycle per CPU cycle: about 7 MB/s, 14 with words | **The practical limit on OO-1:** a full 640×480 16-bit frame takes 0.04–0.09 s to fill |
+| TFP410 | 165 MHz pixel clock | 1080p and 1920×1200 at 60 Hz (reduced blanking) |
+| ADV7123 | 330 MHz | never the limit |
+| ECP5-25F | about 150 MHz in a pixel pipeline; no SERDES | 1080p with a 2-pixel pipeline |
+| SDRAM, 16 bits | about 170 MB/s | **the first limit:** 8-bit layers to 1280×1024, 16-bit to 720p |
+| SDRAM, size | 32 MB, 8 MB of it software's | double-buffered 1080p at 16 bits, if a later card shows more |
+| The bus | about 10.2 MB/s by DMA, 20.5 with words | the CPU can't fill a large screen: higher resolutions need the card to draw for itself |
 
-### Scanout against memory bandwidth
-
-One full-screen layer, fetched a line at a time into the line buffers:
-
-| Timing | Needs, 8 bits a pixel | Needs, 16 bits a pixel | Of 115 MB/s (8 / 16) | Of 170 MB/s (8 / 16) |
-| --- | --- | --- | --- | --- |
-| 640×480 at 60 Hz | 20 MB/s | 40 MB/s | 17 % / 35 % | 12 % / 24 % |
-| 800×600 at 60 Hz | 30 MB/s | 61 MB/s | 26 % / 53 % | 18 % / 36 % |
-| 1024×768 at 60 Hz | 50 MB/s | 99 MB/s | 43 % / 86 % | 29 % / 58 % |
-| 1280×720 at 60 Hz | 58 MB/s | 115 MB/s | 50 % / 100 % | 34 % / 68 % |
-| 1280×1024 at 60 Hz | 82 MB/s | 164 MB/s | 71 % / **143 %** | 48 % / 96 % |
-| 1920×1080 at 60 Hz | 130 MB/s | 259 MB/s | **113 %** / **225 %** | 76 % / **152 %** |
-
-### What that means
-
-- **640×480, every mode:** plenty of room, which is all OO-1 needs.
-- **With the interleave (the first design's zero-wait reads):** 8-bit layers up to 1024×768 or 720p; 16-bit up to 800×600.
-- **Without it (aperture reads from the cache with /WAIT, the design since 2026-11-27):** 8-bit up to 1280×1024, 1080p tight; 16-bit up to
-  720p. The parked LVGL GPU's 1024×768 fits either way at 8 bits.
-- **Against the SRAM plan** (about 200 MB/s on 32 bits) this is about one step lower, 720p-class instead of
-  1080p-class. The limit is the module's 16-bit width, not SDRAM.
-- **More, later:** a chip-down card with two SDRAMs on 32 bits (about 300 MB/s or more) passes the SRAM plan with
-  the same controller.
-- **4K:** out of reach. It needs 297–594 MHz pixel clocks, TMDS at 3–6 Gbit/s (SERDES the LFE5U doesn't have),
-  DDR3 or DDR4 at 0.5–2 GB/s and 16–32 MB a frame. That is a new card.
-- **Beyond 640×480 the CPU can't draw the screen.** At about 7–14 MB/s, higher resolutions are useful only with the
-  card drawing for itself: the copy engine, OO-AP's draw commands, or the parked GPU.
-
-### What the card has now, for little
-
-- **The Si5351A, fitted** (decided, the owner, 2026-11-20); see [the board](#the-board).
-- **The TFP410 wired for 24-bit, single-edge input,** its clock on a clock-capable FPGA output, and the TMDS pairs
-  routed as 100 Ω differential pairs, so higher timings need only a bitstream.
-- **24 MB of SDRAM** software doesn't see yet.
-- **No register for it yet.** A timing-mode register would go in the reserved `$C4C0–$C4FE`; the parked GPU plan's
-  GMODE at `$C4B0` is SLOT0 now.
+- **More bandwidth, later:** a chip-down card with two SDRAMs on 32 bits (about 300 MB/s or more).
+- **4K:** out of reach: a new card.
+- **A timing-mode register** would go in the card's reserved `$46-$7E`, with a feature bit (design.md's rules).
+- **The Si5351A,** fitted, and the TFP410 wired for 24 bits, so higher timings need only a bitstream.
 
 ## Discrete chips instead of the FPGA
 
-**Not as a replacement.** Unlike OO-AP, where bit-slice parts did exactly this job in the 1970s, this card's work
-grows with the pixel rate and the feature list:
-
-- **The arbiter** shares one memory among scanout, the aperture, the port and the Apple mirror at 100 MHz. In
-  discrete logic that's a sequencer in 74AC or 74F parts with edges every 10 ns, on a hand-built board.
-- **The features:** two layers of six types, 64 sprites with priority and collision groups, a palette, the Apple
-  modes with NTSC artifacts and the splash's blur. The machines of the era did each of these with a custom chip
-  (TMS9918, the NES PPU, the IIgs's VGC). Done in TTL it's a few hundred parts.
-- **What's still made:** the 5 V ATF1508 CPLD (PLCC-84, socketable), 74AC and 74LVC logic and fast SRAM. The
-  1980s video chips (the 6845, the V9958) are NOS only.
-
-**What a discrete card could be:** a cut-down card with 80×30 text and 640×480 mono only. About 25–40 parts: two
-or three ATF1508s for timing, address generation and the bus, an SRAM, a font in flash, a shift register and the
-DAC, with the same register block for those two modes. OODOS's console and mono graphics would run on it. OOUI's
-palette layers, sprites and the games wouldn't. It would be worth building as a stream project, not as the card.
+**Not as a replacement** (carried): the arbiter at 100 MHz, two layers of eight types, 64 sprites with priority and
+collisions, the palette, the Apple modes, the splash's blur, the protocol and now the draw engine are custom-chip
+work. A cut-down card with 80×30 text and 640×480 mono in two or three 5 V ATF1508 CPLDs, an SRAM and a font would
+run OODOS's console, but not the protocol, which needs a processor: it would be a stream project, not the card.
 
 ## The board
 
-**Proposed (2026-11-20): the card is an iCESugar-Pro module on an OO carrier.** The module brings the FPGA, the
-SDRAM, its 25 MHz oscillator, the 32 MB configuration flash and a USB debugger (iCELink: drag-and-drop programming
-and a serial port to the FPGA). The carrier brings everything else:
+**Proposed (2026-11-20, carried): an iCESugar-Pro module on an OO carrier.** The module brings the FPGA, the SDRAM,
+its 25 MHz oscillator, the 32 MB configuration flash (which holds the protocol's two images as well as the bitstream)
+and a USB debugger (iCELink). The carrier brings everything else:
 
-- **Form:** the 98-contact keyed card edge ([modules.md](modules.md)); a DDR2 SODIMM-200 socket for the module; the
-  DE-15 and HDMI connectors on the bracket.
+- **Form:** the 98-contact keyed card edge; a DDR2 SODIMM-200 socket for the module; the DE-15 and HDMI connectors on
+  the bracket.
 - **Bus side:** the 74LVC16T245, five 74LVC245s and the 74LVC07A.
 - **Video:** the TFP410, the TPD12S016 and the ADV7123.
-- **Power from the bus's 5 V:** a 3.3 V buck for the carrier's parts, and whatever the module takes at its edge
-  (to check). The module makes its own core voltages. An estimate: 1–1.5 W.
-- **Clock:** a 25.175 MHz oscillator into a clock-capable edge pin (design.md: the video card keeps its own pixel
-  clock); the PLL makes 100.7 MHz from it. If no edge pin reaches a clock-capable ball, the PLL makes 25.2 MHz from
-  the module's 25 MHz instead (0.1 % fast, inside monitors' tolerance).
-- **The Si5351A (decided, the owner, 2026-11-20: fitted).** The Si5351A-B-GT, MSOP-10, with its own 25 MHz
-  crystal (the A variant takes a crystal, not a clock input), on the FPGA's I²C pins.
-  - **Why:** the ECP5's PLLs can't make every standard pixel clock (40, 65, 74.25, 108 and 148.5 MHz) exactly;
-    the Si5351A's fractional dividers can.
-  - **Its outputs:** CLK0 to a clock-capable FPGA input as the alternate pixel clock; CLK1 and CLK2 to test points.
-  - **Its boot state:** a stock part comes up with its outputs off until written, so the card never depends on it:
-    a later bitstream that wants another timing writes the Si5351A over I²C and switches its pixel clock with the
-    ECP5's glitchless clock mux (DCS), during vertical blank.
-  - **OO-1's bitstream** leaves it unprogrammed; bring-up checks it answers on I²C and can make 25.175 MHz.
-- **Debug:** two LEDs on the carrier and the module's RGB LED; the module's serial port and JTAG.
-- **Updating the bitstream:** over the module's USB today; from the OO-1 through a register is a possible later
-  feature.
+- **Power from the bus's 5 V:** a 3.3 V buck for the carrier, the module's own regulators for its core. About
+  1.5-2 W.
+- **Clock:** a 25.175 MHz oscillator into a clock-capable edge pin; the PLL makes 100.7 MHz from it.
+- **The Si5351A (decided 2026-11-20: fitted):** the Si5351A-B-GT with its own 25 MHz crystal, on the FPGA's I²C pins,
+  its outputs off until a later bitstream writes it.
+- **Updating the firmware:** the protocol's FW_BEGIN and FW_COMMIT, from the OO-2 ([above](#the-firmware-on-an-fpga));
+  the module's USB for bring-up and recovery when both images are bad.
 
-**The alternative: a chip-down card,** with the LFE5U-25F (or 45F), one IS42S16160 or W9825G6KH SDRAM (or two, for
-32 bits), a 64 Mbit SPI flash, a JTAG header and the ECP5's 1.1 V and 2.5 V supplies, on a 4-layer board. It is the
-answer if the module becomes hard to buy, or if OO-2 wants the 32-bit SDRAM's bandwidth. The RTL is the same.
+**The alternative: a chip-down card** (the LFE5U-25F or 45F, one or two SDRAMs, a 64 Mbit SPI flash, a JTAG header,
+the ECP5's supplies, on a 4-layer board), if the module becomes hard to buy or the card wants 32-bit SDRAM. The RTL
+is the same.
 
-**Parts cost, an estimate (single quantity, Nov 2026):** the iCESugar-Pro module about $47 (its 2020 launch price);
-TFP410 and TPD12S016 about $10; ADV7123 about $8–12; the Si5351A and its crystal about $3; the 25.175 MHz
-oscillator about $2; transceivers, buffers and the buck converter about $15; the SODIMM socket, connectors and
-edge-card hardware about $10. **About $95–100**, plus a 4-layer carrier board.
+**Parts cost, an estimate (single quantity, Nov 2026):** about $95-100, plus a 4-layer carrier board (the OO-1's
+estimate; the OO-2's changes add no parts).
 
 ## The prototype
 
-**Proposed (2026-11-20).** The prototype is the card itself, built up in phases.
+**Proposed (2026-11-20, carried), its phases updated for the OO-2.** **Design files: [video/](video/README.md):** the
+carrier's KiCad project (a netlist, to arrange by hand), the direct board's skeleton, the module's pin map and the
+carrier's LPF. They are the OO-1's carrier: **/TOPRAM** needs an edge pin and a 74LVC245 input (one of the 9 spares),
+and the D1 poll gate goes (batch 4: to do when the files are next generated).
 
-**Design files: [video/](video/README.md)** (2026-11-20): the carrier's KiCad project (complete as a netlist, to be
-arranged by hand), the direct board's skeleton, the module's pin map and the carrier's LPF.
-
-**Checked in the module's schematic (Muse Lab v1.3, 2026-11-20):**
-
-- every bank's VCCIO is 3.3 V, so the edge pins all take the carrier's 3.3 V logic;
-- the edge has dedicated clock inputs: the 25.175 MHz oscillator goes to SODIMM pin 51 (PT29A, PCLKT0_0) and the
-  Si5351A's CLK0 to pin 118 (PT27A, PCLKT0_1);
-- the module's 5 V comes in on pins 2-12 (GND on 1-11 and others); the carrier feeds it through a Schottky diode so
-  the module's own USB 5 V can't drive the bus;
-- the serial port to the iCELink (PT38A, PT42A) and the SDRAM are on balls that aren't on the edge;
-- bank 8's five edge pins (PB4A/B, PB6A/B, PB13A) take part in configuration, so they are spares;
-- two of the schematic's net labels are misnamed (PT62D is ball C13, PT60B; PT58D is C12, PT56B); the pin map uses
-  the balls.
-
-**Still to check on the module** before laying out the carrier:
-
-- the SDRAM's speed grade (the part number's suffix on the chip itself), for 100 MHz;
-- the SODIMM socket's part and footprint, matched to the module's pin numbering.
-
-**The phases:**
+**Checked in the module's schematic (Muse Lab v1.3, 2026-11-20):** every bank's VCCIO is 3.3 V; the edge has
+dedicated clock inputs (SODIMM pins 51 and 118); the module's 5 V comes in on pins 2-12 and is fed through a
+Schottky diode; the serial port and the SDRAM are off the edge; bank 8's five edge pins are configuration pins, so
+spares; two of the schematic's net labels are misnamed, and the pin map uses the balls. **Still to check:** the
+SDRAM's speed grade, for 100 MHz; the SODIMM socket's part and footprint.
 
 | Phase | What runs | Hardware |
 | --- | --- | --- |
-| P1 | The timing generator, the splash, and the SDRAM controller at 100.7 MHz with layers and sprites drawn from SDRAM; a test pattern on both outputs | The module on Muse Lab's breakout carrier, with a DVI PMOD (TFP410) and a 12-bit VGA PMOD |
-| P2 | The real outputs and clocks: the ADV7123, TFP410, oscillator and Si5351A | The OO carrier, not yet in a backplane |
-| P3 | The real register map, the aperture, the port and the interleave, driven by the emulator over the iCELink serial port; frames compared with the emulator's golden frames | The OO carrier on the bench |
-| P4 | The OO-1 bus itself, through the level shifters | The OO carrier in the backplane: the card |
+| P1 | The timing generator and the SDRAM controller at 100.7 MHz, with layers and sprites drawn from SDRAM; a test pattern on both outputs | the module on Muse Lab's breakout, with a DVI PMOD and a 12-bit VGA PMOD |
+| P2 | The real outputs and clocks | the OO carrier, not yet in a backplane |
+| P3 | The registers, the protocol's front end and soft core, the aperture's cache and the draw engine, driven from the emulator over the iCELink's serial port; frames compared with the golden frames | the OO carrier on the bench |
+| P4 | The OO-2 bus itself, through the level shifters | the OO carrier in the backplane: the card |
 
-P1 is the bench test that settles the SDRAM question: if the module's SDRAM won't run at 100 MHz with the
-interleave's timing, the carrier's layout waits for that answer.
+P1 settles the SDRAM question: if the module's SDRAM won't run at 100 MHz, the bandwidth budget is revisited before
+the carrier is laid out.
 
-**Parts to order (approximate, single quantity, Nov 2026):**
+**Parts to order:** the OO-1's list (2026-11-20) stands: the module with its breakout and a spare, the PMODs, the
+Si5351A breakout, two each of the ADV7123, TFP410, TPD12S016, Si5351A, oscillator, SODIMM socket and connectors, two
+sets of bus parts and five carrier boards: **about $280-340.**
 
-| Item | Part | Qty | About | For |
-| --- | --- | --- | --- | --- |
-| FPGA module | Muse Lab iCESugar-Pro with its breakout carrier (LFE5U-25F-6BG256C, 32 MB SDRAM) | 1 | $60 | P1-P4 |
-| Spare module | iCESugar-Pro, module only | 1 | $47 | P2-P4 |
-| DVI module | 1BitSquared PMOD Digital Video Interface (TFP410, 12-bit), or Black Mesa Labs' 24-bit dual-PMOD DVI board (bare, OSH Park) plus a TFP410 | 1 | $12-20 | P1 |
-| VGA module | Digilent Pmod VGA (12-bit resistor ladder) | 1 | $15 | P1 |
-| Clock | Adafruit Si5351A breakout (#2045) | 1 | $8 | P1 |
-| Video DAC | ADI ADV7123 (KSTZ140 or KSTZ330) | 2 | $8-12 each | P2 |
-| DVI transmitter | TI TFP410PAP | 2 | $6-8 each | P2 |
-| HDMI protection | TI TPD12S016 | 2 | $2 each | P2 |
-| Clock generator | Si5351A-B-GT and a 25 MHz crystal | 2 | $3 each | P2 |
-| Pixel oscillator | 25.175 MHz, 3.3 V | 2 | $2 each | P2 |
-| SODIMM socket | DDR2 SODIMM-200, standard height | 2 | $3 each | P2 |
-| Connectors | DE-15 (VGA), HDMI type A | 2 each | $5 | P2 |
-| Bus transceivers | 74LVC16T245 (1), 74LVC245 (5), 74LVC07A (1), per card | 2 sets | $10 a set | P4 |
-| OO carrier PCB | 4-layer, with the 98-contact edge and a SODIMM-200 socket | 5 | $40-80 | P2 |
-
-**About $280-340** for everything, with parts for two carriers and a spare module.
-
-## The owner's answers (2026-11-20)
+## The owner's answers (2026-11-20), carried
 
 1. **BGA:** acceptable.
-2. **Memory:** first two SRAMs, then 2, 4 or 8 MB by the chips fitted, stated by jumpers; all **replaced by 9**.
+2. **Memory:** the SRAM plans, replaced by 9.
 3. **Digital output:** no audio; DVI through the TFP410.
 4. **VGA:** a video DAC (the ADV7123).
 5. **OO-AP:** the same FPGA family.
 6. **Upscaler:** not needed; dropped.
-7. **The Si5351A:** fitted now.
+7. **The Si5351A:** fitted.
 8. **The prototype:** on the iCESugar-Pro module (the owner's find).
-9. **Card memory: SDRAM,** the module's 32 MB, with the interleave for zero-wait aperture reads, accepting
-   720p-class headroom instead of 1080p-class. The SRAMs, their second footprint and the size jumpers are dropped.
+9. **Card memory: SDRAM,** the module's 32 MB. Its interleave was replaced by the read cache (2026-11-27), and
+   its zero-wait reads by batch 2's one wait state (2026-12-02).
 
 ## Open questions
 
 1. **The card's form:** the module on the OO carrier as the card itself (proposed), or the carrier only for the
    prototype and a chip-down card after?
-2. **What software sees:** 8 MB (MEMSIZE 128, proposed, matching the sprite reach), or the register map's most,
-   16 MB less 64 KB (MEMSIZE 255)?
-
-The interleave's details, OOLIB's two allocation ranges and the prototype plan are proposed, owner to confirm.
-
-## Docs to update when accepted
-
-- [video-rev2.md](video-rev2.md): question 7 answered, and its "2 MB asynchronous SRAM" replaced by SDRAM (its
-  note, as for B7; the file stays frozen otherwise).
-- [design.md](design.md#video): "Hardware" names the part, the memory and the outputs; revision 2's "Card memory"
-  and MEMSIZE; "Open" under revision 2 closed.
-- [oolib.md](https://github.com/jeffersonjhunt/oodos/blob/v1.0/hw/oolib.md): allocation from `$200000–$7FFFFF` as well.
-- [ooap-design.md](expansion/ooap-design.md): its FPGA part question, answered (the ECP5, answer 5).
-- The emulator's `VideoCard`: MEMSIZE 128 and 8 MB of card memory.
-- The Technical Reference's chapter 6: the outputs, the connectors and card memory's size.
+2. **What software sees:** closed by the kickoff's 13d: 8 MB, DP_MEMSIZE 128.
+3. **The front end through a reconfiguration:** closed by batch 4's 15 (decided 2026-12-02): FWRESTART restarts only
+   the soft core, and a new bitstream loads at power-on.
+4. **The part's size:** closed by batch 4's 14 (decided 2026-12-02): the pin-compatible 45F for the OO-2's card.
