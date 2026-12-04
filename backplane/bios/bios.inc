@@ -6,7 +6,7 @@
 ;   page 0  ROM_FIXED  the core: reset, the copy into bank 0, the jump table, the far call, the console (COM1 and
 ;                      the screen), the keys, the interrupts' set-up, the sound card's commands (the bell, BEEP,
 ;                      STOP), and the system area's image ($FFF800 up)
-;   page 1  slot 0     the monitor
+;   page 1  slot 0     the monitor, the flash update, and the OS boot (boot.s: BOOT.BIN and the boot record)
 ;   page 2  slot 1     the drivers' slot: the video card's console, the splash and its sound, and the card table
 ;   page 3  slot 1     the drivers' slot too: the SD card; and the font, which DMA reads from the flash
 ;   page 8  (no slot)  the boot splash's image, which DMA reads from the flash into the video card (splash.s)
@@ -32,10 +32,11 @@
 ; 2026-12-03); R2a's, with the splash and the flash update, is oo2/0.2; R2b's, with the diagnostics in pages 6-7, is
 ; oo2/0.3; BIOS 0.4's, with the sound card (the splash's sound, the bell, BEEP and STOP, the diagnostics' stage 10),
 ; is oo2/0.4; BIOS 0.5's, with Apple IIe mode's launcher (stage A2), is oo2/0.5; BIOS 0.6's, with EMUCTL gone (the
-; OO-2 runs no OO-1 software, the owner, 2026-12-04), is oo2/0.6.
+; OO-2 runs no OO-1 software, the owner, 2026-12-04), is oo2/0.6; BIOS 0.7's, with the OS boot (BOOT.BIN and the
+; boot record, OODOS 2.x's decision D7), is oo2/0.7.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 6
-.define BIOS_TITLE "OO-2 BIOS 0.6"
+BIOS_MINOR      = 7
+.define BIOS_TITLE "OO-2 BIOS 0.7"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
@@ -86,6 +87,49 @@ H_BOOTSND       = 1                    ; the boot sound's handle on the sound ca
 ; up at a reset enters the mode at once, with the first image there is.
 IIE_ANY         = $FF                  ; the launcher's image: the first of 0-3 that is there
 APPLE_SWITCH20  = $10                  ; SWR's third byte: switch 20, up for Apple IIe mode at a reset
+
+; The OS boot (boot.s, sd.s's boot_find and boot_load; hw/bios.md, "The OS boot"). PROPOSED (BIOS 0.7) where OODOS
+; 2.x's D7 didn't fix it: where BOOT.BIN goes, its largest, the call's registers, the record's place and layout.
+BOOT_LOAD       = $010000              ; BOOT.BIN is read into bank $01 from its start, and called there by JSL
+BOOT_MAX        = $10000               ;   its largest: the bank, 128 sectors
+BOOT_UNIT       = 1                    ; the SD card's unit BOOT.BIN is mounted as (read-only), and left mounted
+BOOTREC         = $00F000              ; the boot record: bank 0, just under the system area, rebuilt at each boot
+BOOTREC_SIZE    = $0400                ;   its room: $00F000-$00F3FF
+; The boot record, version 1: little-endian, a length word first (OODOS 2.x's D1 rule for blocks that grow).
+RB_VERSION      = 1
+RB_LEN          = $00                  ; 2: the record's length in bytes, this word included
+RB_VER          = $02                  ; 2: the layout's version, RB_VERSION
+RB_ROMMAJ       = $04                  ; 1: the BIOS's major version (BIOS_VERSION's A)
+RB_ROMMIN       = $05                  ; 1: its minor (BIOS_VERSION's X)
+RB_FLAGS        = $06                  ; 1: RBF_ bits; $07 reserved, 0
+RB_RAM          = $08                  ; 4: the CPU's RAM in bytes from $000000 up, as the ROM found it (at most TOPMB)
+RB_BOOTMOD      = $0C                  ; 1: the boot device's module: 7, the SD card
+RB_BOOTUNIT     = $0D                  ; 1: its unit: 0, the whole card, whose FAT volume holds BOOT.BIN
+RB_FILEUNIT     = $0E                  ; 1: the unit BOOT.BIN is mounted as, BOOT_UNIT; $0F reserved, 0
+RB_LOAD         = $10                  ; 4: where BOOT.BIN is, BOOT_LOAD
+RB_SIZE         = $14                  ; 4: BOOT.BIN's length in bytes (the card's LIST)
+RB_SWITCHES     = $18                  ; 4: the Console card's switches, SWR's three bytes, then 0 (0 with no card)
+RB_CARDS        = $1C                  ; 2: the card table's offset from the record's start, RB_TABLE
+RB_NCARDS       = $1E                  ; 1: its entries
+RB_CARDSZ       = $1F                  ; 1: an entry's size, RC_SIZE
+RB_TABLE        = $20                  ; version 1's table: here
+RBF_SCREEN      = $01                  ; RB_FLAGS: the screen is up (the BIOS's console on the video card's layer 0)
+RBF_CONSOLE     = $02                  ;   the Console card is fitted (RB_SWITCHES are its)
+RBF_SOUND       = $04                  ;   the sound card is up (READY at the boot)
+; A card table entry: one for each module 0-$E whose ID byte isn't $FF, in module order.
+RC_MODULE       = $00                  ; 1: the module, 0-$E
+RC_ID           = $01                  ; 1: its ID byte
+RC_FLAGS        = $02                  ; 1: RCF_ bits
+RC_CLASS        = $03                  ; 1: a protocol card's DP_CLASS (else 0)
+RC_FWMAJ        = $04                  ; 1: its firmware's version, DP_FWVER, major
+RC_FWMIN        = $05                  ; 1:   and minor
+RC_MEM          = $06                  ; 2: its memory in 64 KB units, DP_MEMSIZE
+RC_NAME         = $08                  ; 32: the ROM's name for the ID, ASCII, NUL-padded (31 characters at most)
+RC_NAMELEN      = 32
+RC_SIZE         = $28
+RCF_DP          = $01                  ; RC_FLAGS: a protocol card (DP_MAGIC): RC_CLASS to RC_MEM are its
+        .assert RB_TABLE + 15 * RC_SIZE <= BOOTREC_SIZE, error, "the boot record outgrows its room"
+        .assert BOOTREC + BOOTREC_SIZE <= BANK0_SYS, error, "the boot record is under the system area"
 
 ; The breakpoint test's address (stage 14): RAM the boot never touches, in the last part. The reset turns the
 ; breakpoint off when BPADDR holds this address, and only then (hw/diag.md, "What is left", item 4).
@@ -163,3 +207,5 @@ DG_BP_ADDR      = $EF5A10
 .global snd_call_l, snd_send_l, snd_wait_l
 .global BIOS_DIAG
 .global apple_find, apple_launch
+.global os_boot, boot_call, boot_find, boot_load, card_build
+.globalzp bt_size, bt_secs

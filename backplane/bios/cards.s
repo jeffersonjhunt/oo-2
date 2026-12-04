@@ -12,7 +12,8 @@
 ; image from flash page 8 into a handle by DMA, and its sound from pages 9-10 into the sound card (BOOT_LOAD, DMA
 ; channel 2), then SPLASHSRC, SPLASH, and BOOTSOUND at the vertical blank where the splash's frame 0 begins; the boot
 ; carries on behind it, and the monitor frees both handles once the card says the splash is over (splash_poll).
-; card_table walks the 16 modules and names what answers.
+; card_table walks the 16 modules and names what answers; card_build puts the same table into the boot record, for the
+; OS boot (boot.s).
 ;
 ; Commands go into the card's ring one at a time, each one's REPLY waited for (dp_call). Every wait gives up after
 ; 1 s (core.s's ms_late), and a card that doesn't answer leaves the BIOS on COM1 alone.
@@ -49,6 +50,9 @@ module:         .res    1              ; the module being looked at
 al_img:         .res    1              ; the launcher's IIe image, 0-3
 al_ptr:         .res    3              ; into an image, through slot 2
 al_pg2:         .res    1              ; slot 2's page while the images are looked at
+cb_ptr:         .res    3              ; card_build's entry in the boot record
+cb_name:        .res    3              ;   and its name's field
+cb_n:           .res    1              ;   the entries so far
 
 ; The same for the sound card, by core.s's snd_call: carry clear with its status 0, else set and A the status ($FF:
 ; none came).
@@ -955,8 +959,97 @@ card_table:
         jmp     @mod
 :       rtl
 
+; --- the boot record's card table -----------------------------------------------------------------------------------
+; card_build: the card table the boot record carries (bios.inc's RC_ entries; hw/bios.md, "The boot record"), at
+; BOOTREC + RB_TABLE: the modules card_table shows, each its module, its ID byte, the name card_table gives it, and
+; for a protocol card its class, firmware version and memory. Nothing printed. A: the entries. RTL.
+card_build:
+        lda     #<(BOOTREC + RB_TABLE)
+        sta     cb_ptr
+        lda     #>(BOOTREC + RB_TABLE)
+        sta     cb_ptr + 1
+        lda     #^(BOOTREC + RB_TABLE)
+        sta     cb_ptr + 2
+        stz     cb_n
+        ldx     #0
+@mod:   jsr     probe
+        cmp     #$FF
+        bne     :+
+        jmp     @next                  ; an empty slot
+:       sta     c_id
+        ldy     #RC_SIZE - 1           ; the entry cleared: the reserved bytes and the name's padding 0
+        lda     #0
+:       sta     [cb_ptr],y
+        dey
+        bpl     :-
+        txa
+        sta     [cb_ptr]               ; RC_MODULE
+        ldy     #RC_ID
+        lda     c_id
+        sta     [cb_ptr],y
+        jsr     is_dp
+        bcc     @name
+        ldy     #RC_FLAGS
+        lda     #RCF_DP
+        sta     [cb_ptr],y
+        ldy     #DP_CLASS
+        lda     [dp_blk],y
+        ldy     #RC_CLASS
+        sta     [cb_ptr],y
+        ldy     #DP_FWVER
+        lda     [dp_blk],y
+        ldy     #RC_FWMAJ
+        sta     [cb_ptr],y
+        ldy     #DP_FWVER + 1
+        lda     [dp_blk],y
+        ldy     #RC_FWMIN
+        sta     [cb_ptr],y
+        ldy     #DP_MEMSIZE
+        lda     [dp_blk],y
+        ldy     #RC_MEM
+        sta     [cb_ptr],y
+        ldy     #DP_MEMSIZE + 1
+        lda     [dp_blk],y
+        ldy     #RC_MEM + 1
+        sta     [cb_ptr],y
+@name:  jsr     name_ptr               ; ptr: the name
+        A16
+        lda     cb_ptr
+        clc
+        adc     #RC_NAME
+        sta     cb_name
+        A8
+        lda     cb_ptr + 2
+        sta     cb_name + 2
+        ldy     #0
+:       lda     [ptr],y
+        beq     :+
+        sta     [cb_name],y
+        iny
+        cpy     #RC_NAMELEN - 1        ; a NUL kept at the end
+        bne     :-
+:       A16
+        lda     cb_ptr
+        clc
+        adc     #RC_SIZE
+        sta     cb_ptr
+        A8
+        inc     cb_n
+@next:  inx
+        cpx     #$0F
+        beq     :+
+        jmp     @mod
+:       lda     cb_n
+        rtl
+
 ; The name of the card whose ID is in c_id, from the table; "unknown" for an ID it hasn't. X kept.
-name:   phx
+name:   jsr     name_ptr
+        jsl     puts
+        rts
+
+; name_ptr: ptr at the name of the card whose ID is in c_id. X kept.
+name_ptr:
+        phx
         ldx     #0
 @find:  lda     f:names,x
         beq     @found                 ; the table's end: its "unknown"
@@ -972,7 +1065,6 @@ name:   phx
         sta     ptr + 1
         lda     #^names
         sta     ptr + 2
-        jsl     puts
         plx
         rts
 

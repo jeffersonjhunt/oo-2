@@ -14,7 +14,7 @@
 
 # -g: debug info, so -Ln lists every label, not just the exports
 AFLAGS  = -g
-SRCS    = core.s monitor.s flash.s cards.s sd.s splash.s bootsound.s diag6.s diag7.s
+SRCS    = core.s monitor.s boot.s flash.s cards.s sd.s splash.s bootsound.s diag6.s diag7.s
 INCS    = bios.inc backplane.inc diag.inc
 BUILD  ?= .
 B       = $(BUILD)

@@ -17,7 +17,10 @@
 - the flash update's writer (the FLRAM segment, copied to SECBUF to run) fits in SECBUF's 512 bytes;
 - page 0 starts with the jump table (a JML at each of its twelve entries: BIOS_DIAG the ninth, BIOS_BEEP and BIOS_STOP
   the tenth and eleventh, BIOS_APPLE the twelfth), its reset vector ($FFFC, read through the boot shadow) is the label `reset`, in page 0, and
-  its IRQ vector table at $FF80 is 16 JMLs;
+  its IRQ vector table at $FF80 is 16 JMLs; the five entries frozen at OODOS 2.0 (BIOS_COLD, BIOS_MONITOR,
+  BIOS_VERSION, BIOS_DIAG, BIOS_APPLE) are at their addresses;
+- the OS boot's parts are where they run: os_boot in page 1 (slot 0), boot_find and boot_load in page 3 and card_build
+  in page 2 (slot 1), boot_call in page 0;
 - the font in page 3 is font/vga8x16.bin, byte for byte, at the label `font`;
 - the labels are 24-bit (`al FF0000 .BIOS_COLD`);
 - the two halves interleave to bios.rom.
@@ -42,6 +45,8 @@ SUMS = 0xFFC0                 # page 7's table of the pages' sums (romsums.py)
 SUMMED = (0, 1, 2, 3, 6, 7, 8, 9, 10)
 SUM_PAGES = 12
 JML = 0x5C
+FROZEN = {"BIOS_COLD": 0xFF0000, "BIOS_MONITOR": 0xFF0004, "BIOS_VERSION": 0xFF001C, "BIOS_DIAG": 0xFF0020,
+          "BIOS_APPLE": 0xFF002C}   # frozen at OODOS 2.0 (hw/bios.md, "The jump table")
 
 
 def fail(why):
@@ -76,7 +81,8 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
     for name in ("BIOS_COLD", "reset", "font", "monitor", "video_init", "sd_boot", "splash_poll", "flash_update",
                  "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__", "BIOS_DIAG", "diag_start", "dg_sums",
                  "__DGKERN_RUN__", "__DGKERN_SIZE__", "BIOS_BEEP", "BIOS_STOP", "sound_init", "BIOS_APPLE",
-                 "apple_find", "apple_launch"):
+                 "apple_find", "apple_launch", "BIOS_MONITOR", "BIOS_VERSION", "os_boot", "boot_find", "boot_load",
+                 "card_build", "boot_call"):
         if name not in lbl:
             fail(f"no label {name}")
     if lbl["BIOS_COLD"] != 0xFF0000:
@@ -120,6 +126,12 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
         fail("BIOS_APPLE isn't the jump table's $FF002C")
     if lbl["apple_launch"] >> 16 != 0xFD or lbl["apple_find"] >> 16 != 0xFD:
         fail("the Apple IIe launcher isn't in page 2, linked in slot 1")
+    for name, at in FROZEN.items():
+        if lbl[name] != at:
+            fail(f"{name}, frozen at OODOS 2.0, is at {lbl[name]:06X}, not {at:06X}")
+    if (lbl["os_boot"] >> 16 != 0xFC or lbl["boot_find"] >> 16 != 0xFD or lbl["boot_load"] >> 16 != 0xFD
+            or lbl["card_build"] >> 16 != 0xFD or lbl["boot_call"] >> 16 != 0xFF):
+        fail("the OS boot's parts aren't in pages 1 (slot 0), 2 and 3 (slot 1) and 0")
     if lbl["__FLRAM_RUN__"] != SECBUF or lbl["fl_write"] != SECBUF or lbl["__FLRAM_SIZE__"] > SECBUF_SIZE:
         fail("the flash update's writer doesn't run at SECBUF, or is larger than it")
 

@@ -12,7 +12,10 @@ adds the sound card: [the splash's sound](#the-splashs-sound) in pages 9-10, [th
 and the diagnostics' stage 10 ([diag.md](diag.md#as-built-bios-04-stage-10)), as the kit `oo2/0.4`. BIOS 0.5 adds
 [Apple IIe mode's launcher](#apple-iie-mode), with the Disk II in the machine file, as the kit `oo2/0.5`. BIOS 0.6
 removes the north bridge's EMUCTL (the OO-2 runs no OO-1 software, the owner, 2026-12-04): the boot no longer writes
-it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`.
+it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`. BIOS 0.7 adds [the OS boot](#the-os-boot) (the owner,
+2026-12-04: "start the ROM boot step"), OODOS 2.x's decision D7: `BOOT.BIN` from the SD card's FAT volume, called with
+[a boot record](#the-boot-record), the monitor's `S`, and five of the jump table's entries [frozen at OODOS
+2.0](#the-jump-table); the kit is `oo2/0.7`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -78,10 +81,25 @@ BIOS 0.6's (the owner, 2026-12-04, reversing the kickoff's 12: the OO-2 runs no 
     ([diag.md](diag.md#the-north-bridge-and-the-clock)).
 25. The kit is `oo2/0.6`; the banner says "OO-2 BIOS 0.6". `oo2/0.1` to `oo2/0.5` stay as they are.
 
+BIOS 0.7's (the owner, 2026-12-04, "start the ROM boot step", OODOS 2.x's decision D7 as recommended, in oodos's
+`hw/future/oodos2.md`; it ends decision 4's "no OS boot in R1"):
+
+26. **The freeze:** the five entries OODOS 2.x uses, `BIOS_COLD`, `BIOS_MONITOR`, `BIOS_VERSION`, `BIOS_DIAG` and
+    `BIOS_APPLE`, are frozen at OODOS 2.0; the rest stay the ROM's, PROVISIONAL ([the jump table](#the-jump-table)).
+27. **The boot:** after the banner the ROM loads `BOOT.BIN` from the SD card's FAT volume through the card's MOUNT and
+    LIST, as the OO-1's ROM booted OOLDR; a key skips it to the monitor ([the OS boot](#the-os-boot)).
+28. **The boot record:** the ROM calls the loaded file with a 24-bit pointer to a record of a fixed, versioned layout,
+    a length word first: the ROM's version, the RAM's size, the card table, the boot device and unit, the Console
+    card's switches, whether the screen is up. OODOS treats it as advice, not state ([the boot
+    record](#the-boot-record)).
+29. What D7 left open is the ROM's, **PROPOSED** here with its reasons: the window and its key, the failures' words,
+    where `BOOT.BIN` goes and how large it may be, the call's registers, the record's place and its bytes, and the
+    monitor's command. The kit is `oo2/0.7`; the banner says "OO-2 BIOS 0.7". `oo2/0.1` to `oo2/0.6` stay as they are.
+
 ## The build
 
-`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`, `bootsound.s`,
-`diag6.s` and `diag7.s` with `bios.cfg`:
+`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `boot.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`,
+`bootsound.s`, `diag6.s` and `diag7.s` with `bios.cfg`:
 
 - **`bios.rom`**: the whole 2 MB flash, its 32 pages of 64 KB in order;
 - **`bios.rom.lbl`**: its labels from ld65 `-Ln`, at 24-bit addresses (`al FF0000 .BIOS_COLD`);
@@ -103,7 +121,9 @@ checks them: [diag.md](diag.md#the-flashs-sums)).
   version 1, its lengths and its CRC-32 right, between 64 and 128 KB), and erased after it;
 - the flash update's writer linked to run at `SECBUF` and no larger;
 - the jump table (twelve entries, `BIOS_BEEP` at `$FF0024`, `BIOS_STOP` at `$FF0028` and `BIOS_APPLE` at `$FF002C`) and
-  the IRQ table are all JMLs;
+  the IRQ table are all JMLs, and the five entries frozen at OODOS 2.0 at their addresses;
+- the OS boot's parts in their pages: `os_boot` in page 1 (slot 0), `boot_find`, `boot_load` and `card_build` in pages
+  3 and 2 (slot 1), `boot_call` in page 0;
 - the Apple IIe launcher (`apple_find`, `apple_launch`) in page 2, linked in slot 1;
 - the reset vector is the label `reset`;
 - the font is in page 3 at its label;
@@ -128,10 +148,10 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 
 | Page | Linked at | What | Used (R1) |
 |---|---|---|---|
-| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014) |
-| 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF` | 2,929 bytes, and the writer's 446 |
-| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table; Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`) |
-| 3 | slot 1, `$FD0000` | the SD card (`sd_boot`); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font |
+| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014; BIOS 0.7: 4,123) |
+| 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF`; the OS boot (`os_boot`, BIOS 0.7) | 2,929 bytes, and the writer's 446 (BIOS 0.7: 4,680 not `$FF` in all) |
+| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table and the boot record's copy of it (`card_build`, BIOS 0.7); Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`; BIOS 0.7: 3,416) |
+| 3 | slot 1, `$FD0000` | the SD card (`sd_boot`; `boot_find` and `boot_load`, BIOS 0.7); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font (BIOS 0.7: 5,299 not `$FF` in all) |
 | 4-5 | none: DMA reads them, the launcher checks page 4 through slot 2 | erased (`$FF`) as built: the IIe images and their character sets, written by the flash update from the owner's files | |
 | 6 | slot 1, `$FD0000` | the diagnostics' entry, stages 0-6 and their library ([diag.md](diag.md#the-pages)); the memory kernels, copied to `$00FB00` to run | 7,819 bytes, and the kernels' 597 |
 | 7 | slot 2, `$FE0000` | the diagnostics' stages 7-14, the device protocol's library; the flash's sums at `$FEFFC0` | 17,117 bytes, and the 48-byte table (BIOS 0.6: 431 bytes fewer, NB4 and its 88-byte kernel gone) |
@@ -140,7 +160,8 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 | 11-31 | | erased, free | |
 
 Pages 2 and 3 are both linked in slot 1, so the drivers' slot is really switched. The monitor's `B` runs page 3 in
-slot 1 and puts page 2 back after.
+slot 1 and puts page 2 back after. The OS boot lives in page 1 for the same reason: it calls both driver pages, and
+code in slot 1 can't far-call the other page of its own slot.
 
 **Bank 0's system area** (`$00F800-$00FFFF`, `BANK0_SYS`). Page 0's top 2 KB is its image, linked at its bank 0
 addresses, and the boot copies the whole of it at once:
@@ -160,33 +181,42 @@ addresses, and the boot copies the whole of it at once:
 While the diagnostics run, `$FB00-$FF7F` holds their memory kernels and `$FFC0` a JML to their NMI handler; their
 end starts the BIOS afresh, which copies the whole area again.
 
+**Below the system area** the BIOS uses RAM only for the OS boot (BIOS 0.7): [the boot record](#the-boot-record) at
+`$00F000-$00F3FF` (`BOOTREC`), and `BOOT.BIN` in bank `$01`. Both are rebuilt or reread at each boot, and both are
+the booted system's to reuse once it has read them.
+
 ## The jump table
 
-**PROVISIONAL** (decision 3). These are the BIOS's entries for programs the monitor runs. They change freely until
-OODOS 2.x's interface policy freezes them, and nothing outside this repository may rely on them yet. Each entry is
-four bytes (a JML) at `$FF0000`:
+**Five entries are frozen at OODOS 2.0** (decision 26, OODOS 2.x's D7): `BIOS_COLD`, `BIOS_MONITOR`, `BIOS_VERSION`,
+`BIOS_DIAG` and `BIOS_APPLE`, the ones OODOS 2.x uses to leave or to report the ROM. From OODOS 2.0 each keeps its
+address, its registers and its meaning, and only grows, by the rule OODOS 2.x's interfaces keep ("interfaces only
+grow", a caller testing a version with `>=`). Until 2.0 they are free with the rest. **The rest are PROVISIONAL**
+(decision 3): the BIOS's own entries for programs the monitor runs, changed freely, frozen or not as oo-2 chooses.
+Each entry is four bytes (a JML) at `$FF0000`:
 
-| Address | Name | What |
-|---|---|---|
-| `$FF0000` | `BIOS_COLD` | start again as at reset (the boot shadow aside) |
-| `$FF0004` | `BIOS_MONITOR` | the monitor, afresh: its stack and direct page reset |
-| `$FF0008` | `BIOS_PUTC` | A to the console, COM1 and the screen |
-| `$FF000C` | `BIOS_GETC` | wait for a key: A (COM1 or the USB keyboard) |
-| `$FF0010` | `BIOS_KEYHIT` | a key? carry set and A; carry clear if none |
-| `$FF0014` | `BIOS_PUTHEX` | A as two hex digits |
-| `$FF0018` | `BIOS_FARCALL` | the far call: `JSL`, then the target's 3-byte address and its flash page |
-| `$FF001C` | `BIOS_VERSION` | A the major version, X the minor |
-| `$FF0020` | `BIOS_DIAG` | the diagnostics, A the options (bit 0 the interactive tests, 1 the loop, 2 the full run), from either mode; never back, but with carry set when pages 6-7 hold none (R2b) |
-| `$FF0024` | `BIOS_BEEP` | a beep on the sound card: 800 Hz for A x 10 ms (A = 0: 250 ms), the card's default volume; it doesn't wait for the beep's end. Carry set: no card up, or the card refused it (BIOS 0.4) |
-| `$FF0028` | `BIOS_STOP` | stop every sound the card plays (DP_STOP): the beep, the bell, the splash's sound. Carry set: no card up, or refused (BIOS 0.4) |
-| `$FF002C` | `BIOS_APPLE` | [Apple IIe mode](#apple-iie-mode), A the image (0-3, or `$FF` the first there is); never back, but with carry set when there is no such image, having said so (BIOS 0.5) |
+| Address | Name | Status | What |
+|---|---|---|---|
+| `$FF0000` | `BIOS_COLD` | **frozen at OODOS 2.0** | start again as at reset (the boot shadow aside) |
+| `$FF0004` | `BIOS_MONITOR` | **frozen at OODOS 2.0** | the monitor, afresh: its stack and direct page reset |
+| `$FF0008` | `BIOS_PUTC` | PROVISIONAL | A to the console, COM1 and the screen |
+| `$FF000C` | `BIOS_GETC` | PROVISIONAL | wait for a key: A (COM1 or the USB keyboard) |
+| `$FF0010` | `BIOS_KEYHIT` | PROVISIONAL | a key? carry set and A; carry clear if none |
+| `$FF0014` | `BIOS_PUTHEX` | PROVISIONAL | A as two hex digits |
+| `$FF0018` | `BIOS_FARCALL` | PROVISIONAL | the far call: `JSL`, then the target's 3-byte address and its flash page |
+| `$FF001C` | `BIOS_VERSION` | **frozen at OODOS 2.0** | A the major version, X the minor |
+| `$FF0020` | `BIOS_DIAG` | **frozen at OODOS 2.0** | the diagnostics, A the options (bit 0 the interactive tests, 1 the loop, 2 the full run), from either mode; never back, but with carry set when pages 6-7 hold none (R2b) |
+| `$FF0024` | `BIOS_BEEP` | PROVISIONAL | a beep on the sound card: 800 Hz for A x 10 ms (A = 0: 250 ms), the card's default volume; it doesn't wait for the beep's end. Carry set: no card up, or the card refused it (BIOS 0.4) |
+| `$FF0028` | `BIOS_STOP` | PROVISIONAL | stop every sound the card plays (DP_STOP): the beep, the bell, the splash's sound. Carry set: no card up, or refused (BIOS 0.4) |
+| `$FF002C` | `BIOS_APPLE` | **frozen at OODOS 2.0** | [Apple IIe mode](#apple-iie-mode), A the image (0-3, or `$FF` the first there is); never back, but with carry set when there is no such image, having said so (BIOS 0.5) |
 
 R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor. R2b adds
 `BIOS_DIAG`, the hand-off OODOS 2.x's `DIAG` will use. BIOS 0.4 adds `BIOS_BEEP` and `BIOS_STOP`, as the OO-1's
 BIOS had them (its `$C818`: 800 Hz, A x 10 ms); like the rest they are PROVISIONAL. `BIOS_PUTC` of BEL (`$07`) rings
 the card's bell ([the sound card](#the-sound-card)). BIOS 0.5 adds `BIOS_APPLE`, the ROM's entry into Apple IIe mode that
 design.md's ["Entering it"](design.md#entering-it) has OODOS 2.x reach, as OODOS 1.x's `APPLE2` reached the OO-1's
-`$C806`; PROVISIONAL with the rest.
+`$C806`; frozen at OODOS 2.0 since BIOS 0.7, with `BIOS_COLD`, `BIOS_MONITOR`, `BIOS_VERSION` and `BIOS_DIAG`. BIOS 0.7
+adds no entry: [the OS boot](#the-os-boot) is the ROM's own, reached from the reset and the monitor, and what it
+hands the booted system is [the boot record](#the-boot-record), not an entry.
 
 **How to call them:**
 
@@ -241,11 +271,13 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.6", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.7", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
-12. **The monitor** (page 1, in slot 0).
+12. **[The OS boot](#the-os-boot)** (page 1, BIOS 0.7): `BOOT.BIN` from the SD card, loaded and called; it comes
+    back here only if there is nothing to boot, a key asked for the monitor, or the read failed.
+13. **The monitor** (page 1, in slot 0).
 
 **The console:**
 
@@ -285,6 +317,7 @@ again.
 | `W 20000 2000 B0000` | the [flash update](#the-flash-update): write `2000` bytes of RAM from `20000` into the flash at offset `B0000` (page 11), asked first |
 | `T`, `T F L A` | [the diagnostics](#the-diagnostics), asked first: quick; `F` full, `L` looping, `A` with the interactive tests, in any order |
 | `I`, `I 2` | [Apple IIe mode](#apple-iie-mode) (BIOS 0.5, PROPOSED): the first image there is, or image 2; the image checked, then asked first |
+| `S` | [the OS boot](#the-os-boot) on demand (BIOS 0.7, PROPOSED): `BOOT.BIN` from the SD card, as the reset's boot, but with no window unless the splash still plays |
 | `?` | the commands |
 
 **What `B` does** (`sd_boot`, page 3, through the far call):
@@ -299,6 +332,129 @@ again.
   - "SD: the card didn't start";
   - "SD: error NN";
   - "SD: the card didn't answer".
+
+## The OS boot
+
+BIOS 0.7: OODOS 2.x's decision D7 (the owner, 2026-12-04, as recommended), the ROM's side (`boot.s`'s `os_boot` in
+page 1; `sd.s`'s `boot_find` and `boot_load` in page 3; `cards.s`'s `card_build` in page 2; `core.s`'s `boot_call`).
+D7 fixed that the ROM loads `BOOT.BIN` from the SD card's FAT volume through the card's MOUNT and LIST, after the
+banner, that a key skips it to the monitor, and that the call carries a pointer to [the boot record](#the-boot-record).
+What it left to the ROM is marked **PROPOSED** below, each with its reason. The OO-1's ROM is the precedent: it booted
+`/BOOT.BIN` (OOLDR) the same way, mounted as unit 1 and read by DMA, after its splash, a key meaning the monitor.
+
+**The order,** the reset's boot steps 11-13 ([the boot](#the-boot)):
+
+1. The banner, then the card table, printed.
+2. **`BOOT.BIN` found** (`boot_find`): the card checked as `B` checks it (its module, a card present, started up);
+   then LIST of `/`, every sector of the listing read through DATAW and looked through for a file named `BOOT.BIN`
+   (either case, its long or its short name; a folder of that name doesn't count), whose length the listing gives;
+   then its length checked; then MOUNT of `/BOOT.BIN` as unit 1, read-only.
+3. **The window** (PROPOSED): "boot: BOOT.BIN, $nnnnnn bytes: a key for the monitor". It lasts while the boot splash
+   plays (8 s at most; the monitor's way of freeing the splash's handles, `splash_poll`, runs meanwhile, so the video
+   and sound cards' memory is free when the window ends), or 2 s at a reset with no splash. Any key on COM1 or the USB
+   keyboard, already waiting or pressed in the window, ends it: "boot: a key: the monitor", the key used up, nothing
+   loaded. Pause/Break works as ever (the NMI: the monitor). *Why:* the OO-1's way (its window was the splash, or about
+   2 s without one), and the screen shows the booted system's first words rather than the splash.
+4. **The load** (`boot_load`): the file's sectors of unit 1, from its LBA 0, into `BOOT_LOAD` (`$010000`) by DMA
+   channel 0, in one run, WIDE grants (the card's ID `$72` means the word port works).
+5. **The record** built at `BOOTREC` (`$00F000`), the card table walked again for it (`card_build`), and the RAM
+   probed.
+6. **The call** (`boot_call`, page 0): "boot: BOOT.BIN at 010000, called", then [the call](#the-call). If `BOOT.BIN`
+   ever returns, "boot: BOOT.BIN came back", and the monitor afresh.
+
+**What fails, and what it says** (PROPOSED wording). Each is said on a line that begins "boot: ", then the monitor;
+none waits for a key or hangs (every wait gives up after 1 s):
+
+| What | Said |
+|---|---|
+| no SD card module (its ID isn't `$72`) | `boot: SD: no SD card module` |
+| no card in the slot | `boot: SD: no card` |
+| the card doesn't start, or doesn't answer | `boot: SD: the card didn't start`, `boot: SD: the card didn't answer` |
+| no FAT volume on the card (LIST's error 9, a damaged one too) | `boot: no FAT volume on the card` |
+| no `BOOT.BIN` in the root (or MOUNT's error 8) | `boot: no BOOT.BIN on the card` |
+| `BOOT.BIN` of 0 bytes | `boot: BOOT.BIN is empty` |
+| `BOOT.BIN` over 64 KB | `boot: BOOT.BIN is over 64 KB` |
+| any other error of LIST, MOUNT or the read | `boot: SD: error nn`, the card's ERROR in hex |
+| a key in the window | `boot: a key: the monitor` |
+
+Unlike the OO-1's power-on boot, which said nothing when there was no card or no `BOOT.BIN`, every case is said:
+the brief asked for it, and a machine that doesn't boot should say why on the terminal.
+
+**Where it goes, and how large** (PROPOSED): `BOOT.BIN` is read into bank `$01` from `$010000`, and may be 1 byte to
+64 KB, the whole bank: one DMA run (COUNT 0 is 65,536), and code that never crosses a bank, since the 65C816's
+program counter wraps within its bank. *Why there, not bank 0:* bank 0 below the system area is OODOS 2.x's pool
+for every stack and direct page (OODOS 2.x's decision D3), so a loader in it would sit where its own kernel's stack is
+about to go; bank `$01` is plain RAM that nothing uses at boot. A system larger than 64 KB is loaded by `BOOT.BIN`
+itself (a loader, as OOLDR was the OO-1's), through the SD card's registers, which the record names.
+
+### The call
+
+PROPOSED, in OODOS 2.x's D1 form (native mode, 16-bit registers, a 24-bit pointer as A and Y):
+
+- **`JSL $010000`**, `BOOT.BIN`'s first byte.
+- **Native mode, A, X and Y 16 bits** (`REP #$30`), decimal mode clear.
+- **A** the record's address's low 16 bits (`$F000`), **Y** its bank (`$0000`), **X** 0. A later ROM may move the
+  record: a booted system takes its address from A and Y, never from `BOOTREC`.
+- **D = `$0000`, the data bank `$01`** (`BOOT.BIN`'s own, so its absolute addresses reach itself).
+- **The stack** the BIOS's, afresh: S just under `$00FF7F` (the call's three bytes pushed), 384 bytes in all. A
+  system that wants more sets its own, in its pool.
+- **Interrupts on,** the BIOS's handlers serving COM1's and the USB keyboard's keys, so the jump table's console
+  entries work; the slots as at reset (`ROMPG0`-`ROMPG2` 1, 2, 3); DMA's controller on, every channel idle; the SD
+  card idle, unit 1 still mounted (read-only); the video card showing the BIOS's console (text layer 0) if the screen
+  is up, the splash over and its handles freed.
+- **What `BOOT.BIN` may use while it still calls the ROM:** all RAM but bank 0's system area, `$00F800-$00FFFF`
+  (the BIOS's direct page, its handlers, its stack and its IRQ table), and the record until it has read it. Once it
+  has taken over (`SEI`, its own vectors and IVBASE), all of it.
+- **The ROM's entries** take A, X and Y 8 bits ([how to call them](#the-jump-table)): `SEP #$30` first.
+- **Leaving:** `BIOS_MONITOR`, `BIOS_COLD`, `BIOS_DIAG` or `BIOS_APPLE` (the frozen entries), or `RTL`, which the ROM
+  takes in any mode and width: "boot: BOOT.BIN came back", and the monitor.
+
+### The boot record
+
+**Version 1** (PROPOSED: D7 fixed its contents, a length word first, and a version; the bytes are the ROM's). At
+`BOOTREC` (`$00F000`, room for 1 KB, `$00F000-$00F3FF`), rebuilt at every boot, little-endian. OODOS takes it as
+advice, not state: it resets and starts each card itself. A reader walks the card table by `RB_CARDS`, `RB_NCARDS`
+and `RB_CARDSZ`, never by fixed offsets past `$20`, and tests `RB_VER` with `>=`: a later version only adds, at the
+header's end (moving the table, which `RB_CARDS` names) or at an entry's end (`RB_CARDSZ` larger), and gives a
+reserved byte a meaning only with its version raised. bios.inc names every field (`RB_`, `RC_`, `RBF_`, `RCF_`).
+
+| Offset | Size | Name | What |
+|---|---|---|---|
+| `$00` | 2 | `RB_LEN` | the record's length in bytes, this word included: `$20` + entries x `$28` |
+| `$02` | 2 | `RB_VER` | the layout's version: 1 |
+| `$04` | 1 | `RB_ROMMAJ` | the BIOS's major version (`BIOS_VERSION`'s A) |
+| `$05` | 1 | `RB_ROMMIN` | its minor (`BIOS_VERSION`'s X) |
+| `$06` | 1 | `RB_FLAGS` | bit 0 the screen is up (the BIOS's console on the video card's text layer 0); bit 1 the Console card is fitted (`RB_SWITCHES` are its); bit 2 the sound card is up (READY at the boot); the rest 0 |
+| `$07` | 1 | | reserved, 0 |
+| `$08` | 4 | `RB_RAM` | the CPU's RAM in bytes, from `$000000` up, as the ROM found it: `$F00000` (15 MB) on the standard machine |
+| `$0C` | 1 | `RB_BOOTMOD` | the boot device's module: 7, the SD card |
+| `$0D` | 1 | `RB_BOOTUNIT` | its unit: 0, the whole card, whose FAT volume holds `BOOT.BIN` |
+| `$0E` | 1 | `RB_FILEUNIT` | the unit `BOOT.BIN` is mounted as, read-only and left mounted: 1 |
+| `$0F` | 1 | | reserved, 0 |
+| `$10` | 4 | `RB_LOAD` | where `BOOT.BIN` is: `$010000` |
+| `$14` | 4 | `RB_SIZE` | `BOOT.BIN`'s length in bytes (the card's listing) |
+| `$18` | 4 | `RB_SWITCHES` | the Console card's switches, SWR's three bytes (switch 0 in bit 0), then 0; all 0 with no Console card |
+| `$1C` | 2 | `RB_CARDS` | the card table's offset from the record's start: `$20` |
+| `$1E` | 1 | `RB_NCARDS` | its entries: one for each module 0-`$E` whose ID byte isn't `$FF`, in module order (the CPU card's own blocks, 8 and `$D`, among them) |
+| `$1F` | 1 | `RB_CARDSZ` | an entry's size: `$28` |
+| `$20` | | | the card table |
+
+**A card table entry** (`$28` bytes), what the boot's card table prints:
+
+| Offset | Size | Name | What |
+|---|---|---|---|
+| `$00` | 1 | `RC_MODULE` | the module, 0-`$E` |
+| `$01` | 1 | `RC_ID` | its ID byte (`+$07F`) |
+| `$02` | 1 | `RC_FLAGS` | bit 0 a protocol card (DP_MAGIC at `+$080`): `$03-$07` are its; the rest 0 |
+| `$03` | 1 | `RC_CLASS` | its DP_CLASS (1 video, 2 sound, 3 network, 4 the OO-AP); 0 for a register card |
+| `$04` | 2 | `RC_FWMAJ`, `RC_FWMIN` | its running firmware's version (DP_FWVER), major then minor |
+| `$06` | 2 | `RC_MEM` | its memory in 64 KB units (DP_MEMSIZE) |
+| `$08` | 32 | `RC_NAME` | the ROM's name for the ID, ASCII, NUL-padded, 31 characters at most ("SD card", "video", "unknown") |
+
+**How the ROM measures the RAM:** each 64 KB bank's first byte, from bank 1 up to `TOPMB`, written `$55` and then
+`$AA` and read back (a ROM byte read between, so a bus with nothing on it can't return the written value), then given
+its old value again; the first bank that fails ends the count. The RAM under the top megabyte, which only DMA reaches,
+isn't counted.
 
 ## The rules the code keeps
 
@@ -528,6 +684,30 @@ recovery strap is a question for the CPU card's next revision) and 3 (the rule f
 3. **The Console card's breakpoint NMI** still reaches the CPU while the writer runs (only the USB card's Pause/Break
    is turned off), and its handler is in the ROM, so a breakpoint mid-write would wreck the write. Rare by hand;
    worth a rule in the Console card's software (no breakpoint while ROMCTL's FLWE is set) when it gets one.
+
+**BIOS 0.7's (the OS boot), for the owner.** Each is built as recommended, marked PROPOSED in [the OS
+boot](#the-os-boot), and changes only the ROM and the kit if answered otherwise.
+
+4. **Where `BOOT.BIN` goes and how large.** Bank `$01`, 64 KB at most, called at its first byte. The other choices:
+   bank 0 below the pool's top (the OO-1's way, `$1000`, but bank 0 is OODOS 2.x's pool for every stack), or several
+   banks from `$010000` (a kernel loaded whole, several DMA runs, a larger limit, but code still can't run across a
+   bank). **Recommendation:** as built; a system larger than a bank is loaded by `BOOT.BIN`, as OOLDR loaded OODOS.SYS.
+5. **The call's registers.** D1's form: native, 16-bit A, X and Y, A and Y the record's 24-bit address, X 0, D 0, the
+   data bank `BOOT.BIN`'s, interrupts on with the BIOS's handlers. **Recommendation:** as built; X stays 0 so a later
+   ROM can give it a meaning (the record's version is in the record).
+6. **The record's place and its freeze.** At `$00F000`, the bank 0 pool's top, below the system area; a booted system
+   takes its address from A and Y. **Recommendation:** freeze the record's version 1 layout with the five entries at
+   OODOS 2.0 (only growing, by its length word, `RB_CARDS` and `RB_CARDSZ`), and keep its place the ROM's own.
+7. **The window.** While the splash plays (up to 5 s from the splash's start), else 2 s; any key. A switch to skip it,
+   or to skip the boot altogether (as switch 20 enters the IIe), is possible. **Recommendation:** as built; a switch
+   only if the owner wants a monitor-first machine without pressing a key.
+8. **Saying "no card".** Every failure is said, the missing card and the missing `BOOT.BIN` too, where the OO-1 kept
+   quiet about those two. **Recommendation:** as built (a machine that doesn't boot says why).
+9. **The RAM count** probes a byte in each bank. A RAM card that mirrors a smaller array across the map would be
+   counted whole; design.md's RAM card decodes each part by its address, so it can't. **Recommendation:** as built;
+   if a RAM card or the bridge ever reports its size, read that instead.
+10. **The monitor's command.** `S` (start, or the SD card): `B` is the boot sector's and `O` would be read as 0; A-F are
+    hex digits. **Recommendation:** `S`.
 
 ## The diagnostics
 
