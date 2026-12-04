@@ -741,7 +741,7 @@ point; proposed in its detail, for the ROM work,** which may move anything insid
 | 5 | their character sets, 8 KB each, and the font |
 | 6-7 | the diagnostics |
 | 8 | the boot splash's image (32 KB), loaded into the video card by DMA ([the splash](#boot-splash)). *OO-2 (decided 2026-12-02, batch 4's dispositions): was "8-11, the boot splash's samples", which stay in the sound card's own flash* |
-| 9-10 | the boot splash's sound: its samples and sequence (about 80 KB), loaded into the sound card by DMA ([the splash's sound](#the-splashs-sound)). *Decided by the owner, 2026-12-03 (option A); 9-10, not 9, **proposed** by the emulator's sound work: the object is 82,426 bytes, more than a page (its open point 4)* |
+| 9-10 | the boot splash's sound: its samples and sequence (about 80 KB), loaded into the sound card by DMA ([the splash's sound](#the-splashs-sound)). *Decided by the owner, 2026-12-03 (option A); 9-10, not 9, decided as recommended the same day: the object is 82,426 bytes, more than a page (the emulator's sound work's open point 4)* |
 | 11 | free, erased (batch 4's dispositions) |
 | 12-31 | free, erased: 1.25 MB for later (a SNES mode's support, the network boot, OODOS in ROM) |
 
@@ -2450,7 +2450,7 @@ same samples and the same sequence as the OO-1's. Break stops it early, as it st
 object's layout and BOOTSOUND's argument are the emulator's sound work's to settle, recorded as open points: below.
 
 **Open points raised by the emulator's sound work** (ooe-6502's `feat/bootsound-handle`, 2026-12-03; built there as
-recommended, **proposed** here until the owner decides):
+recommended; **decided by the owner on 2026-12-03, as recommended**):
 
 1. **The handle's type: a typed object of its own, the boot sound,** loaded by a new class command, **BOOT_LOAD
    (`$63`)**, beside BOOTSOUND: +0-1 a handle, +2-5 the object's length; a transfer opens, and the object is checked
@@ -2669,8 +2669,8 @@ first), so revision 3's "+3" is "+0" here.
 | `$58` | STREAM_CLOSE | +0-1 a stream | none: stopped, and its handle freed |
 | `$60` | BEEP | +0-1 the pitch in Hz (20-20,000); +2-3 the length in ms; +4 the volume (0: the default) | none; BEEP_DONE when it ends |
 | `$61` | BELL | none | none: the console's bell, from the card's flash |
-| `$62` | BOOTSOUND | +0-1 the boot sound's handle, a BOOT_LOAD object (0: `E_PARAM`; another kind: `E_KIND`). *Proposed: [the splash's sound](#the-splashs-sound), open point 3* | none: the boot sound plays from the handle the ROM loaded from page 9; its end sends nothing |
-| `$63` | BOOT_LOAD | +0-1 a handle; +2-5 the object's length. *Proposed: [the splash's sound](#the-splashs-sound), open points 1 and 2* | none; a transfer opens for the boot sound's object, checked at XFERDONE |
+| `$62` | BOOTSOUND | +0-1 the boot sound's handle, a BOOT_LOAD object (0: `E_PARAM`; another kind: `E_KIND`). *Decided 2026-12-03: [the splash's sound](#the-splashs-sound), point 3* | none: the boot sound plays from the handle the ROM loaded from page 9; its end sends nothing |
+| `$63` | BOOT_LOAD | +0-1 a handle; +2-5 the object's length. *Decided 2026-12-03: [the splash's sound](#the-splashs-sound), points 1 and 2* | none; a transfer opens for the boot sound's object, checked at XFERDONE |
 | `$70` | VOLUME | +0 left, +1 right (0-255, 255 unity) | none: the master volumes |
 | `$71` | MIX | +0 a source: 0 tunes, 1 music, 2 effects, 3 streams, 4 the beep, 5 MOD; +1 its level (255 unity) | none |
 | `$72` | EQ | +0 a band (0 the preamp, 1-10); +1 a gain in signed half-dB (±24) | none |
@@ -2711,7 +2711,7 @@ the class's later commands; `$90-$9F` for [the SNES sound](#the-snes-sound-reser
 `SOUND_MUSIC_LOAD`, `SOUND_MUSIC_PLAY`, `SOUND_MUSIC_STOP`, `SOUND_MUSIC_PAUSE`, `SOUND_MUSIC_RESUME`,
 `SOUND_MUSIC_STATUS`, `SOUND_MUSIC_THRESH`, `SOUND_STREAM_OPEN`, `SOUND_STREAM_DATA`, `SOUND_STREAM_END`,
 `SOUND_STREAM_NEXT`, `SOUND_STREAM_PAUSE`, `SOUND_STREAM_RESUME`, `SOUND_STREAM_FLUSH`, `SOUND_STREAM_STATUS`,
-`SOUND_STREAM_CLOSE`, `SOUND_BEEP`, `SOUND_BELL`, `SOUND_BOOTSOUND`, `SOUND_BOOT_LOAD` (proposed), `SOUND_VOLUME`, `SOUND_MIX`, `SOUND_EQ`,
+`SOUND_STREAM_CLOSE`, `SOUND_BEEP`, `SOUND_BELL`, `SOUND_BOOTSOUND`, `SOUND_BOOT_LOAD`, `SOUND_VOLUME`, `SOUND_MIX`, `SOUND_EQ`,
 `SOUND_EQ_ALL`, `SOUND_EQ_ON`, `SOUND_VIS`, `SOUND_SIDREGS`, `SOUND_LEVELS`, `SOUND_MOD_LOAD`, `SOUND_MOD_PLAY`,
 `SOUND_MOD_STOP`, `SOUND_MOD_PAUSE`, `SOUND_MOD_RESUME`, `SOUND_MOD_STATUS`, `SOUND_MOD_INFO`, `SOUND_INFO`; MOD_PLAY's
 flags `SOUND_MOD_LOOP`, `SOUND_MOD_NTSC`, `SOUND_MOD_SMOOTH`; MIX's MOD source `SOUND_SRC_MOD`; SELFTEST's bits
@@ -2749,7 +2749,7 @@ revision 3's numbers (`$10`, `$11`), and LOST is new.
   TUNE_LOAD +4-5 the songs, +6-7 the start song, +8 the clock (0 unknown, 1 PAL, 2 NTSC, 3 either), +9 the SIDs (1 or
   2), +10 bit 0 RSID, bit 1 the start song CIA-timed; MUSIC_LOAD +4-7 the entries; EFFECT_LOAD +4 the definitions
   taken; MOD_LOAD +4 the samples (15 or 31), +5 the song's positions, +6 the patterns, +7 the restart position;
-  SAMPLE_LOAD, STREAM_DATA, BOOT_LOAD (proposed) and FW_BEGIN none. A load whose data doesn't parse is `E_DATA` here.
+  SAMPLE_LOAD, STREAM_DATA, BOOT_LOAD and FW_BEGIN none. A load whose data doesn't parse is `E_DATA` here.
 - **Coalescing,** as revision 3's: one NEED outstanding a stream, one MUSIC_COUNT a threshold crossing, one
   MOD_POSITION a position. Every count in a status reply is exact, so an event dropped to a full ring (the protocol's
   LOST) is found by asking.
