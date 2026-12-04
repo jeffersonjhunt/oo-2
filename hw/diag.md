@@ -359,7 +359,9 @@ applies, run quick by switch 19, the first stage to fail and its test checked:
   RUN"), as their buffers and DMA's RAM could alias the direct page, the stack or the system area.
 - **The end** waits for any key (COM1, the USB keyboard, CONT or EXAM), puts back what the run changed, and starts
   the BIOS afresh (`BIOS_COLD`); its boot ends in the monitor, as BIOS 0.3 has no OS boot, so the plan's two ways
-  (CONT or RETURN to boot, EXAM or Esc to the monitor) are one until it has.
+  (CONT or RETURN to boot, EXAM or Esc to the monitor) are one until it has. *(BIOS 0.7: `BIOS_COLD`'s boot now
+  includes [the OS boot](bios.md#the-os-boot), so a card with `BOOT.BIN` boots after the run and a key in its window
+  is the way to the monitor; the end itself is unchanged, its key still one way.)*
 - **The memory kernels** run from bank 0's RAM at `$FB00`, unrolled (16 words a turn for a write, 8 for a read).
 - **Stage 14 as built:** I1 a key on the USB keyboard, I2 the speaker at 1 kHz for 1 s (answered `Y` or `N`), I3 the
   breakpoint. The rest of the plan's list is left (below).

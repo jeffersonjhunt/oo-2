@@ -1286,7 +1286,12 @@ does after the steps below is the ROM work's (roadmap C6).
 4. **The shadow off:** BOOTCTL written 0. Every vector now comes from RAM.
 5. **The rest,** the ROM work's: the cards found by their ID bytes, the screen, the splash (its image by DMA from its
    flash page into the video card; its sound by DMA from page 9 into the sound card: the owner, 2026-12-03,
-   option A), the monitor, and the boot from the SD card, as the OO-1's ROM did them.
+   option A), the monitor, and the boot from the SD card, as the OO-1's ROM did them. **OO-2 (decided 2026-12-04,
+   OODOS 2.x's D7):** the OS boot loads `BOOT.BIN` from the SD card's FAT volume through the card's MOUNT and LIST,
+   after the banner, a key skipping it to the monitor, and calls it with a pointer to a versioned boot record (the
+   BIOS's version, the RAM, the card table, the boot device, the Console card's switches, the screen), which the
+   booted system takes as advice. Its form, the call and the record's bytes: [bios.md, "The OS
+   boot"](bios.md#the-os-boot).
 
 The ROM never needs to run from RAM: the system runs from RAM, and the ROM's code runs in place at one wait state a
 cycle (the fixed page always; the slots as their pages are switched in). With the RAM card out or failed, the ROM
@@ -3174,7 +3179,7 @@ Every other offset in the 128 bytes reads `$FF` and drops writes, and the card a
 **backplane.inc** names the card's registers `SD` and the name: `SD`, `SD_CTRL`, `SD_STATUS`, `SD_ERROR`, `SD_CMD`,
 `SD_UNIT`, `SD_LBA`, `SD_COUNT`, `SD_DATA`, `SD_BUFPTR`, `SD_IEN`, `SD_ISR`, `SD_DATAW`, `SD_ID`. The values:
 `SD_BUSY`, `SD_READY`, `SD_PRESENT`, `SD_DATA_READY`, `SD_ERR` (STATUS); `SD_CTRL_DMA`, `SD_CTRL_RESET`; `SD_READ`,
-`SD_MOUNT`, `SD_LIST`, `SD_IDENTIFY` (CMD); `SD_NOT_FOUND` (ERROR); `SD_IDENT_WORD` (IDENTIFY's flag); `SD_ID_V2`;
+`SD_MOUNT`, `SD_LIST`, `SD_IDENTIFY` (CMD); `SD_NOT_FOUND`, `SD_NO_FAT` (ERROR); `SD_IDENT_WORD` (IDENTIFY's flag); `SD_ID_V2`;
 and the interrupt poll's `NB_IRQ_SD`.
 
 ### What changes at 10.23 MHz, and with 24-bit DMA ###

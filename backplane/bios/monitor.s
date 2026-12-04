@@ -3,7 +3,7 @@
 ; The OO-1 monitor's way of working, at 24-bit addresses: a line of items, each a hex number or a command. A number
 ; alone examines that address; a number after '.' dumps up to it; numbers after ':' are deposited from the address
 ; before it. R runs at the address examined by JML; C calls it by JSL, and the monitor comes back when it returns
-; by RTL. B reads the SD card's boot sector and shows it. W writes RAM into the flash (flash.s). ? lists the
+; by RTL. B reads the SD card's boot sector and shows it; S boots BOOT.BIN from it (boot.s). W writes RAM into the flash (flash.s). ? lists the
 ; commands. Keys come from COM1 and the USB keyboard alike (core.s's getc); letters may be either case. While the
 ; boot splash plays, the monitor works behind it, and frees its handle once it ends (cards.s's splash_poll).
 ;
@@ -22,6 +22,8 @@
 ;   I [N]           Apple IIe mode (cards.s's launcher) with image N, 0-3, or the first there is; the image checked,
 ;                   then asked first, since banks 00-05 are cleared and only a hard reset comes back. I for the IIe:
 ;                   A is a hex digit.
+;   S               the OS boot (boot.s), as the reset's: BOOT.BIN from the SD card, loaded and called. S for start (or
+;                   the SD card): B, the boot sector, is taken, and O would be read as 0.
 ;
 ; A program run by R or C starts in native mode with A, X and Y 8 bits, the direct page at 0 and the data bank its
 ; own; it may use the BIOS's jump table (core.s). One called by C comes back by RTL with its stack as it found it.
@@ -159,6 +161,11 @@ items:  stz     m_pos
 :       cmp     #'I'
         bne     :+
         jmp     apple
+:       cmp     #'S'
+        bne     :+
+        lda     #0                     ; the monitor's: no window without the splash
+        jsl     os_boot                ; back only when it didn't boot, having said why
+        rts
 :       cmp     #'?'
         bne     :+
         inc     m_pos
@@ -528,4 +535,5 @@ s_help:     .byte   "hex addresses, 24 bits:", $0D, $0A
             .byte   " B          read the SD card's boot sector", $0D, $0A
             .byte   " W S L F    write L bytes of RAM from S into the flash at F", $0D, $0A
             .byte   " T [F L A]  the diagnostics: F full, L loop, A ask", $0D, $0A
-            .byte   " I [N]      Apple IIe mode, image N (0-3; none: the first there)", $0D, $0A, 0
+            .byte   " I [N]      Apple IIe mode, image N (0-3; none: the first there)", $0D, $0A
+            .byte   " S          boot: BOOT.BIN from the SD card", $0D, $0A, 0

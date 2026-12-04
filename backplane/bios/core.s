@@ -18,7 +18,8 @@
 ;      interrupts on;
 ;   5. the rest, in the drivers' pages by far calls: Apple IIe mode at once if the Console card's switch 20 is up
 ;      (page 2's launcher, BIOS 0.5, proposed); else the sound card (page 2), the video card's console and the boot
-;      splash with its sound (page 2), the banner, the card table (page 2), then the monitor (page 1).
+;      splash with its sound (page 2), the banner, the card table (page 2), the OS boot (page 1's os_boot: BOOT.BIN
+;      from the SD card, BIOS 0.7), then, if nothing was booted, the monitor (page 1).
 ;
 ; The sound card's commands are here too, in the fixed page, as the console's bell (BEL), the jump table's BEEP and
 ; STOP, Break and the drivers' pages all reach them: snd_call sends a record into its command ring and waits for the
@@ -78,28 +79,29 @@ snd_buf:        .res    12             ; a record built at run time: BEEP's
         .assert * <= $40, error, "the core's direct page variables must stay below $40 (the diagnostics' start there)"
 
 ; --- the jump table, at $FF0000 -----------------------------------------------------------------------------------
-; PROVISIONAL (the owner, 2026-12-03: the plan's decision 3). The BIOS's own entries for programs the monitor runs,
-; four bytes each (a JML). They change freely until OODOS 2.x's interface policy freezes them; nothing outside this
-; repository may rely on them yet (hw/bios.md, "The jump table").
+; Four bytes each (a JML). Five are FROZEN AT OODOS 2.0, the ones OODOS 2.x uses (its decision D7, the owner,
+; 2026-12-04): BIOS_COLD, BIOS_MONITOR, BIOS_VERSION, BIOS_DIAG and BIOS_APPLE keep their addresses, registers and
+; meaning, and only grow. The rest are PROVISIONAL (the owner, 2026-12-03: the plan's decision 3), the ROM's own, for
+; programs the monitor runs (hw/bios.md, "The jump table").
 ;
 ; Call with JSL in native mode, A, X and Y 8 bits; any direct page and data bank, which are kept. Each returns with
 ; A, X and Y 8 bits; the carry where it says; the other flags undefined.
         .segment "JUMPS"
-BIOS_COLD:      jml     cold           ; $FF0000: start again as at reset, the boot shadow aside
-BIOS_MONITOR:   jml     monitor_entry  ; $FF0004: the monitor, afresh (its stack reset)
+BIOS_COLD:      jml     cold           ; $FF0000: start again as at reset, the boot shadow aside (FROZEN at 2.0)
+BIOS_MONITOR:   jml     monitor_entry  ; $FF0004: the monitor, afresh (its stack reset) (FROZEN at 2.0)
 BIOS_PUTC:      jml     j_putc         ; $FF0008: A to the console (COM1 and the screen)
 BIOS_GETC:      jml     j_getc         ; $FF000C: wait for a key: A
 BIOS_KEYHIT:    jml     j_keyhit       ; $FF0010: a key? carry set and A, or carry clear
 BIOS_PUTHEX:    jml     j_puthex       ; $FF0014: A as two hex digits
 BIOS_FARCALL:   jml     far_call       ; $FF0018: the far call: JSL, then the target's address and its page
-BIOS_VERSION:   jml     j_version      ; $FF001C: A the BIOS's major version, X its minor
+BIOS_VERSION:   jml     j_version      ; $FF001C: A the BIOS's major version, X its minor (FROZEN at 2.0)
 BIOS_DIAG:      jml     diag_enter     ; $FF0020: the diagnostics, A the options (DG_ASK, DG_LOOP, DG_FULL); they never
-                                       ;   come back, but with carry set if pages 6-7 hold none
+                                       ;   come back, but with carry set if pages 6-7 hold none (FROZEN at 2.0)
 BIOS_BEEP:      jml     j_beep         ; $FF0024: the sound card's BEEP, 800 Hz for A x 10 ms (A = 0: 250 ms); carry
                                        ;   set if there is no sound card, or it refused or didn't answer
 BIOS_STOP:      jml     j_stop         ; $FF0028: the sound card's STOP: every sound stopped; carry set as BEEP's
 BIOS_APPLE:     jml     j_apple        ; $FF002C: Apple IIe mode, A the image (0-3, or $FF the first there is); never
-                                       ;   back, but with carry set if there is no such image (BIOS 0.5)
+                                       ;   back, but with carry set if there is no such image (BIOS 0.5) (FROZEN at 2.0)
 
 ; A jump table entry's gate: the BIOS's direct page for the call, the caller's back after.
 .macro GATE routine
@@ -373,6 +375,8 @@ cold:   sei
         FAR     video_init, PAGE_CARDS
         PUTS    banner
         FAR     card_table, PAGE_CARDS
+        lda     #$80                   ; the OS boot, the reset's: back only when nothing was booted
+        FAR     os_boot, PAGE_MONITOR
         ; on into the monitor
 
 ; BIOS_MONITOR's, BRK's and NMI's: the monitor afresh, from either mode.
@@ -388,6 +392,39 @@ monitor_entry:
         cli
         FAR     monitor, PAGE_MONITOR  ; it never returns
         bra     monitor_entry
+
+; boot_call: the OS boot's call (page 1's os_boot jumps here, its stack left behind; hw/bios.md, "The call"): JSL to
+; BOOT.BIN at BOOT_LOAD in native mode, A, X and Y 16 bits; A the boot record's address's low 16 bits and Y its bank
+; (OODOS 2.x's D1 form for a 24-bit pointer), X 0; D = 0, the data bank BOOT.BIN's; the stack the BIOS's, afresh;
+; interrupts on, the BIOS's handlers serving the keys; the slots as at reset. If it comes back by RTL, in whatever
+; mode, that is said and the monitor starts afresh.
+boot_call:
+        AXY16
+        lda     #STACK_TOP
+        tcs
+        lda     #0
+        tcd
+        AXY8
+        lda     #^BOOT_LOAD
+        pha
+        plb
+        AXY16
+        lda     #.loword(BOOTREC)
+        ldy     #^BOOTREC
+        ldx     #0
+        cld
+        cli
+        jsl     BOOT_LOAD
+        clc                            ; back: native, whatever it left
+        xce
+        AXY8
+        lda     #0
+        pha
+        plb
+        pea     BIOS_DP
+        pld
+        PUTS    s_back
+        jml     monitor_entry
 
 ; BRK in native mode (the system area's brk_n): where it was, then the monitor. The stack holds P, then the PC past
 ; BRK's signature byte, then PBR.
@@ -1068,6 +1105,7 @@ c_stop:         .byte   DP_STOP, 0, SND_TAG, 0         ; every sound stopped
 s_ask:          .byte   $0D, $0A, "OO-2: the diagnostics? CONT or Y within 5 s; any other key boots", $0D, $0A, 0
 s_nodiag:       .byte   "OO-2: no diagnostics in flash pages 6-7", $0D, $0A, 0
 s_switch20:     .byte   "OO-2: switch 20 is up: Apple IIe mode", $0D, $0A, 0
+s_back:         .byte   $0D, $0A, "boot: BOOT.BIN came back", $0D, $0A, 0
 dg_sig:         .byte   "OO2DIAG"              ; pages 6 and 7 start with it, then their digit
 
 ; --- the system area's image: $FFF800-$FFFFFF, copied to bank 0's $00F800 at the boot ------------------------------
