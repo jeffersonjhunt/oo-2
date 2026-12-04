@@ -56,7 +56,6 @@ dg_tail:        .res    2              ;   the event ring's tail as written
 dg_rec:         .res    2              ;   a record's length
 dg_cls:         .res    1              ;   the class it should have
 dg_irqn:        .res    1              ; NB3's vectored IRQs taken
-dg_abort:       .res    1              ; NB4's ABORTs taken
 dg_s:           .res    2              ; S kept across emulation mode
 dg_scr:         .res    1              ; bit 7: the screen is up
 dg_crc:         .res    4              ; a CRC-32
@@ -345,7 +344,6 @@ diag_start:
         sta     f:NB_TBCTL
         lda     #0
         sta     f:NB_MIRCTL
-        sta     f:NB_EMUCTL
         sta     f:NB_ROMCTL
         sta     f:COM1 + UART_IER      ; each register card's interrupts
         sta     f:COM2 + UART_IER

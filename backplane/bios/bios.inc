@@ -31,10 +31,11 @@
 ; The BIOS's version: the banner says it, and BIOS_VERSION gives it. The first kit was oo2/0.1 (the owner,
 ; 2026-12-03); R2a's, with the splash and the flash update, is oo2/0.2; R2b's, with the diagnostics in pages 6-7, is
 ; oo2/0.3; BIOS 0.4's, with the sound card (the splash's sound, the bell, BEEP and STOP, the diagnostics' stage 10),
-; is oo2/0.4; BIOS 0.5's, with Apple IIe mode's launcher (stage A2), is oo2/0.5.
+; is oo2/0.4; BIOS 0.5's, with Apple IIe mode's launcher (stage A2), is oo2/0.5; BIOS 0.6's, with EMUCTL gone (the
+; OO-2 runs no OO-1 software, the owner, 2026-12-04), is oo2/0.6.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 5
-.define BIOS_TITLE "OO-2 BIOS 0.5"
+BIOS_MINOR      = 6
+.define BIOS_TITLE "OO-2 BIOS 0.6"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
