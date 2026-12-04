@@ -392,8 +392,8 @@ Why each piece is where it is:
 the OO-1's 16 KB, so 256 KB of fixed ROM wouldn't hold it all. But each of the large pieces is used in one mode
 only: the Apple IIe ROM images and their character sets when Apple IIe mode starts (copied into bank `$0E`), the
 diagnostics in diagnostics mode, and the boot splash's image at boot. So the ROM is paged, and nothing is cut.
-*(OO-2 (decided 2026-12-02, batch 4's dispositions): the splash's image, not its samples, which stay in the sound card's
-flash as revision 3 decided: [the splash's sound](#the-splashs-sound).)*
+*(OO-2: the splash's image (batch 4's dispositions) and, since the owner's option A of 2026-12-03, its sound too, page 9:
+[the splash's sound](#the-splashs-sound).)*
 
 - **The flash** on the CPU card is **2 MB** (`FLASH_SIZE`): **32 pages of 64 KB** (`FLASH_PAGE_SIZE`).
 - **The fixed page:** `$FF0000-$FFFFFF` (`ROM_FIXED`) is always flash page 0, the BIOS's core: the vectors the boot
@@ -741,7 +741,8 @@ point; proposed in its detail, for the ROM work,** which may move anything insid
 | 5 | their character sets, 8 KB each, and the font |
 | 6-7 | the diagnostics |
 | 8 | the boot splash's image (32 KB), loaded into the video card by DMA ([the splash](#boot-splash)). *OO-2 (decided 2026-12-02, batch 4's dispositions): was "8-11, the boot splash's samples", which stay in the sound card's own flash* |
-| 9-11 | free, erased (batch 4's dispositions) |
+| 9 | the boot splash's sound: its samples and sequence (about 80 KB), loaded into the sound card by DMA ([the splash's sound](#the-splashs-sound)). *Decided by the owner, 2026-12-03 (option A)* |
+| 10-11 | free, erased (batch 4's dispositions) |
 | 12-31 | free, erased: 1.25 MB for later (a SNES mode's support, the network boot, OODOS in ROM) |
 
 #### Emulation mode: the OO-1's I/O view and the system area's guard ####
@@ -1317,8 +1318,8 @@ does after the steps below is the ROM work's (roadmap C6).
    no CPU time ([DMA](#dma)).
 4. **The shadow off:** BOOTCTL written 0. Every vector now comes from RAM.
 5. **The rest,** the ROM work's: the cards found by their ID bytes, the screen, the splash (its image by DMA from its
-   flash page into the video card; its sound from the sound card's own flash: decided 2026-12-02, batch 4's
-   dispositions), the monitor, and the boot from the SD card, as the OO-1's ROM did them.
+   flash page into the video card; its sound by DMA from page 9 into the sound card: the owner, 2026-12-03,
+   option A), the monitor, and the boot from the SD card, as the OO-1's ROM did them.
 
 The ROM never needs to run from RAM: the system runs from RAM, and the ROM's code runs in place at one wait state a
 cycle (the fixed page always; the slots as their pages are switched in). With the RAM card out or failed, the ROM
@@ -2437,20 +2438,24 @@ own flash, as the sound card keeps the boot sound, was batch 4's open point 10's
 
 #### The splash's sound ####
 
-**OO-2 (decided 2026-12-02, batch 4's dispositions): carried** from the OO-1's decision (2026-11-23, the owner's answer
-12 on the sound device): the sound card's firmware plays it, from the card's own flash, on the firmware's own clock: the
-same samples and the same sequence as the OO-1's. The ROM loads nothing for it: it strobes the sound card's DP_CTRL
-RESET, waits for READY (else the splash runs silent), and at the vertical blank the splash's frame 0 begins on sends one
-record, BOOTSOUND ([the sound card](#the-beep-the-bell-and-the-built-in-sounds)). Break stops it early, as it stops any
-sound.
+**OO-2 (decided by the owner, 2026-12-03, option A): from the system flash, as the image is.** The splash is one piece
+of content, the logo and its sound, so both are the ROM's and change together by a ROM update; the sound card's flash
+keeps only what is really the card's (the bell and the default sound bank, [below](#the-beep-the-bell-and-the-built-in-sounds)).
+This replaces batch 4's carrying of the OO-1's decision (the card playing it from its own flash). The boot sound's
+samples and sequence (about 80 KB) are in **flash page 9** ([the ROM's pages](#the-roms-page-registers)). The ROM
+strobes the sound card's DP_CTRL RESET, waits for READY (else the splash runs silent), allocates a handle and loads
+the boot sound into it by DMA straight from page 9 (ASPACE's FLASH, as the image's load), and at the vertical blank
+the splash's frame 0 begins on sends one record, BOOTSOUND with that handle; the card plays it on its own clock, the
+same samples and the same sequence as the OO-1's. Break stops it early, as it stops any sound. The handle's type, the
+object's layout and BOOTSOUND's argument are the emulator's sound work's to settle, recorded as open points.
 
 **The scene.** Four MotoGP bikes scream past, one for each part of the logo, each panning on its own and changing
 pitch as it passes (Doppler, with a real engine's rpm climbing and its upshifts, the quickshifter's crack and the
 ignition cut); then the stamp comes down with a push of air and lands with a thunk, a rubbery smack and the handle's
 wooden knock. All of it is gone by about 2.4 s; the rest of the splash is quiet. The samples are synthesised from
 measurements of the real thing, the same bytes every build, by the OO-1's tools (`docsamples.py`, `docgen.py`,
-`mksndflash.py`), which the sound card's firmware work ports. **The system flash holds none of it:** the samples left
-it with the OO-1's BIOS 0.21, and batch 2's pages 9-11 are free again ([the ROM's pages](#the-roms-page-registers)).
+`mksndflash.py`), which the ROM work ports to build page 9's image. *(The OO-1's samples left its system ROM with its
+BIOS 0.21 for the sound card's flash; on the OO-2 they are back in the system flash, page 9: the owner, 2026-12-03.)*
 
 ### Reset, firmware and the emulator ###
 
@@ -2630,7 +2635,7 @@ first), so revision 3's "+3" is "+0" here.
 | `$58` | STREAM_CLOSE | +0-1 a stream | none: stopped, and its handle freed |
 | `$60` | BEEP | +0-1 the pitch in Hz (20-20,000); +2-3 the length in ms; +4 the volume (0: the default) | none; BEEP_DONE when it ends |
 | `$61` | BELL | none | none: the console's bell, from the card's flash |
-| `$62` | BOOTSOUND | none | none: the boot sound plays from the card's flash; its end sends nothing |
+| `$62` | BOOTSOUND | the boot sound's handle (its layout an open point of the emulator's sound work) | none: the boot sound plays from the handle the ROM loaded from page 9; its end sends nothing |
 | `$70` | VOLUME | +0 left, +1 right (0-255, 255 unity) | none: the master volumes |
 | `$71` | MIX | +0 a source: 0 tunes, 1 music, 2 effects, 3 streams, 4 the beep, 5 MOD; +1 its level (255 unity) | none |
 | `$72` | EQ | +0 a band (0 the preamp, 1-10); +1 a gain in signed half-dB (±24) | none |
@@ -2863,8 +2868,8 @@ Carried from revision 3, with a stream named by its handle:
 **OO-2 (decided 2026-12-02, batch 4's dispositions): carried** from revision 3 (the owner, 2026-11-21): **the beep is
 the card's** tone generator, and **the console's bell** a sound of its own in the card's flash. No card, no sound, not
 even a beep. The USB card's speaker stays, for Apple IIe mode and the diagnostics. The card's flash holds the built-in
-sounds beside its two firmware images: the boot sound (BOOTSOUND, [the splash's sound](#the-splashs-sound)), the bell
-(BELL) and a small default sound bank. The ROM's console rings the bell on BEL; the ROM's BEEP and STOP entries, in its
+sounds beside its two firmware images: the bell (BELL) and a small default sound bank. *(The boot sound left it for the
+system flash's page 9: the owner, 2026-12-03, [the splash's sound](#the-splashs-sound).)* The ROM's console rings the bell on BEL; the ROM's BEEP and STOP entries, in its
 new jump table, are the ROM work's, as BIOS 0.21's `$C818` entries were the OO-1's.
 
 ### The SNES sound, reserved ###
