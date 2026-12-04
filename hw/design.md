@@ -4673,3 +4673,9 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    card ([two CPUs](#two-cpus-reserved)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
    trace (batch 5's 15); the OO-AP's own open decisions ([its emulator spec's
    section 13](expansion/ooap-emulator-spec.md#13-decisions-to-bring-to-the-owner-not-make-alone)).
+7. **A SATA SSD, if the SD card's durability proves an issue** (the owner, 2026-12-03: future work, not scheduled).
+   It would be a storage card of its own, a register card with DMA as [the SD card](#the-sd-card) is, beside or in
+   place of it. OOFS needs no change for it: its durability promise assumes only torn writes and reordering since the
+   last barrier, the cautious floor for an SD card and an SSD alike. What a barrier costs differs by drive (an SSD with
+   power-loss protection keeps its cache safe, one without doesn't), so OOFS's deferred descriptors (its spec's point
+   53) are decided on the real drive, not on Linux's `fsync`.
