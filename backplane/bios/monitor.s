@@ -19,6 +19,9 @@
 ;   T [F] [L] [A]   the diagnostics (pages 6-7): quick, or F full, L looping, A with the interactive tests; asked
 ;                   first, since nothing in RAM is kept. T, not D: D is a hex digit (as B is, which already takes
 ;                   a line that starts with it), and a dump or a deposit at D00000 up must stay typeable.
+;   I [N]           Apple IIe mode (cards.s's launcher) with image N, 0-3, or the first there is; the image checked,
+;                   then asked first, since banks 00-05 are cleared and only a hard reset comes back. I for the IIe:
+;                   A is a hex digit.
 ;
 ; A program run by R or C starts in native mode with A, X and Y 8 bits, the direct page at 0 and the data bank its
 ; own; it may use the BIOS's jump table (core.s). One called by C comes back by RTL with its stack as it found it.
@@ -153,6 +156,9 @@ items:  stz     m_pos
 :       cmp     #'T'
         bne     :+
         jmp     diag
+:       cmp     #'I'
+        bne     :+
+        jmp     apple
 :       cmp     #'?'
         bne     :+
         inc     m_pos
@@ -173,9 +179,9 @@ items:  stz     m_pos
         bpl     :-
         jsr     peek
         cmp     #'.'                   ; a dump's start: shown by the dump
-        beq     @next
+        JEQ     @next
         jsr     examine
-        bra     @next
+        jmp     @next
 @store: lda     m_val
         sta     [m_store]
         jsr     store_next
@@ -432,6 +438,47 @@ diag:   inc     m_pos
 @no:    PUTS    s_notrun
         rts
 
+; I [N]: Apple IIe mode with image N (one digit, 0-3), or the first there is. The image checked (apple_find, which says
+; why when there is none), then asked; Y enters the mode (apple_launch), which never comes back.
+apple:  inc     m_pos
+        jsr     peek
+        beq     @any
+        cmp     #'0'
+        bcc     @bad
+        cmp     #'4'
+        bcs     @bad
+        and     #$0F
+        sta     m_n
+        inc     m_pos
+        jsr     peek
+        beq     @find                  ; nothing after the digit
+@bad:   PUTS    s_what
+        rts
+@any:   lda     #IIE_ANY
+        sta     m_n
+@find:  lda     m_n
+        FAR     apple_find, PAGE_CARDS
+        bcs     @done                  ; it said why
+        sta     m_n
+        PUTS    s_apple
+        lda     m_n
+        ora     #'0'
+        jsl     putc
+        PUTS    s_apple2
+        jsr     key
+        pha
+        jsl     putc
+        jsl     crlf
+        pla
+        and     #$DF
+        cmp     #'Y'
+        bne     @no
+        lda     m_n
+        FAR     apple_launch, PAGE_CARDS ; never back but with no image, which apple_find has seen
+@done:  rts
+@no:    PUTS    s_noapple
+        rts
+
 ; B: the SD card's boot sector (page 3's sd_boot, through the far call: slot 1 shows page 3 for it, then page 2
 ; again), then dumped from SECBUF.
 boot:   FAR     sd_boot, PAGE_SD
@@ -469,6 +516,9 @@ opt_keys:   .byte   "FLA"
 opt_bits:   .byte   DG_FULL, DG_LOOP, DG_ASK
 s_what:     .byte   "?", $0D, $0A, 0
 s_boot:     .byte   "the boot sector (LBA 0), at ", 0
+s_apple:    .byte   "Apple IIe mode, image ", 0
+s_apple2:   .byte   ": banks 00-05 are cleared, and only a hard reset comes back. Enter it? (Y/N) ", 0
+s_noapple:  .byte   "Apple IIe mode: not entered", $0D, $0A, 0
 s_help:     .byte   "hex addresses, 24 bits:", $0D, $0A
             .byte   " A          examine A", $0D, $0A
             .byte   " A.B        dump A to B; .B on from there", $0D, $0A
@@ -477,4 +527,5 @@ s_help:     .byte   "hex addresses, 24 bits:", $0D, $0A
             .byte   " A C        call A (JSL); its RTL comes back", $0D, $0A
             .byte   " B          read the SD card's boot sector", $0D, $0A
             .byte   " W S L F    write L bytes of RAM from S into the flash at F", $0D, $0A
-            .byte   " T [F L A]  the diagnostics: F full, L loop, A ask", $0D, $0A, 0
+            .byte   " T [F L A]  the diagnostics: F full, L loop, A ask", $0D, $0A
+            .byte   " I [N]      Apple IIe mode, image N (0-3; none: the first there)", $0D, $0A, 0

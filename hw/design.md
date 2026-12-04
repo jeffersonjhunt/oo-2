@@ -2339,7 +2339,8 @@ batch 4's dispositions):** how the card does it on the OO-2.
   video ROM image, as flash page 5 holds it ([the ROM's pages](#the-roms-page-registers)), by DMA from the flash. The
   card keeps it in its own memory, as the copy, until FWRESTART or power-on. The card draws text from its first 2 KB,
   the OO-1's rule: 8 bytes a code, bit 0 the leftmost of 7 dots, a dot lit where its bit is 0. Without APPLE_CHARS
-  since power-on the card draws from its own font, the IIe's codes mapped onto it.
+  since power-on text shows no dots (the owner, 2026-12-03: the ROM's launcher always sends it, [what the mode
+  leaves out](#what-the-cards-do-in-it)).
 - **What it draws:** 40- and 80-column text, low-res, hi-res, double low-res, double hi-res and mixed mode; flashing
   characters, the alternate character set and MouseText; NTSC colour by the OO-1's simple artifact rules. Apple
   graphics (280×192, or 560×192 in the double modes) are doubled to 560×384 and centred in 640×480, at the one timing.
@@ -3335,6 +3336,13 @@ the way OODOS 1.x's `APPLE2` did, through the ROM.
 
 Native bank 0 is overwritten, and nothing native survives the mode: it is left only by a hard reset.
 
+**As built (BIOS 0.5, stage A2, the owner's "start A2", 2026-12-03):** the launcher is `cards.s`'s `apple_launch`, in
+the ROM's page 2, with the steps above in the order the bank 0 fill needs (the image, the character set, quiet, the
+fill, the master enable off, MODE): [hw/bios.md, "Apple IIe mode"](bios.md#apple-iie-mode). The ROM's entry for OODOS
+2.x is the jump table's `BIOS_APPLE` (`$FF002C`, PROVISIONAL), A the image or `$FF` for the first there is; the
+monitor's `I` and the Console card's switch 20 at a reset are **proposed** ways in. The kit is `oo2/0.5`, whose
+machine file fits the Disk II; ooe-6502's `test_oo2_kit_05` boots it.
+
 ### Leaving it, and its two resets ###
 
 **OO-2 (decided 2026-12-02, carried; batch 2's mode switching):**
@@ -3397,7 +3405,7 @@ middle cycle, a real write.
 | The bus spy | traces the mode's cycles as any others ([the bus spy](#the-bus-spy)) |
 
 **What the mode leaves out,** as the OO-1 did: a IIe's other slot cards (a Super Serial Card or a mouse card would be
-later extras), the cassette, and floating-bus video data (unused reads give `$FF`). The display isn't locked to the
+later extras), the cassette, and floating-bus video data (unused reads give `$FF`). **No wait states in the mode** (decided by the owner, 2026-12-03, raised by the emulator's A1): the IIe's bus has none, so the `$C000` page's cycles take none either. **The character set:** the video card draws text from APPLE_CHARS, which the ROM's launcher always sends before it sets the mode; with none sent since power-on, text shows no dots (the same day). The display isn't locked to the
 CPU, so effects that switch modes at an exact cycle mid-frame don't show as on a IIe; ordinary software is unaffected.
 
 ### The IIe ROM images ###

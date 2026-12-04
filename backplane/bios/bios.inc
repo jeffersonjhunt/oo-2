@@ -31,10 +31,10 @@
 ; The BIOS's version: the banner says it, and BIOS_VERSION gives it. The first kit was oo2/0.1 (the owner,
 ; 2026-12-03); R2a's, with the splash and the flash update, is oo2/0.2; R2b's, with the diagnostics in pages 6-7, is
 ; oo2/0.3; BIOS 0.4's, with the sound card (the splash's sound, the bell, BEEP and STOP, the diagnostics' stage 10),
-; is oo2/0.4.
+; is oo2/0.4; BIOS 0.5's, with Apple IIe mode's launcher (stage A2), is oo2/0.5.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 4
-.define BIOS_TITLE "OO-2 BIOS 0.4"
+BIOS_MINOR      = 5
+.define BIOS_TITLE "OO-2 BIOS 0.5"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
@@ -80,6 +80,11 @@ DG_SWITCH19     = $08                  ; SWR's third byte: switch 19, up for the
 SND_UP          = $80                  ; snd_on: the card is up (READY), so the bell, BEEP and STOP reach it
 SND_BOOT        = $40                  ; snd_on: the boot sound is loaded under H_BOOTSND, to play with the splash
 H_BOOTSND       = 1                    ; the boot sound's handle on the sound card (the BIOS's choice)
+
+; Apple IIe mode's launcher (cards.s's apple_launch; hw/bios.md, "Apple IIe mode"). PROPOSED (BIOS 0.5): switch 20
+; up at a reset enters the mode at once, with the first image there is.
+IIE_ANY         = $FF                  ; the launcher's image: the first of 0-3 that is there
+APPLE_SWITCH20  = $10                  ; SWR's third byte: switch 20, up for Apple IIe mode at a reset
 
 ; The breakpoint test's address (stage 14): RAM the boot never touches, in the last part. The reset turns the
 ; breakpoint off when BPADDR holds this address, and only then (hw/diag.md, "What is left", item 4).
@@ -156,3 +161,4 @@ DG_BP_ADDR      = $EF5A10
 .global far_call, puts, putc, puthex, crlf, space, getc, keyhit, ms_start, ms_late, monitor_entry, scr_clear
 .global snd_call_l, snd_send_l, snd_wait_l
 .global BIOS_DIAG
+.global apple_find, apple_launch
