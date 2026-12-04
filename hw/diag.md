@@ -301,7 +301,7 @@ read and a write), not 30.
 
 ### The breakpoint's address (open point) ###
 
-**Decided at R2b, as an open point for the owner:** `DG_BP_ADDR` = `$EF5A10` (bios.inc), in the RAM card's last
+**Decided at R2b; kept by the owner on 2026-12-03, as recommended:** `DG_BP_ADDR` = `$EF5A10` (bios.inc), in the RAM card's last
 part, which the boot never touches (the BIOS uses bank 0, the flash and the I/O; the splash and the font go to the
 video card by DMA from the flash). I3 writes `$C3` there, arms a read breakpoint on it (BPCTRL's ENABLE and READ,
 no NMI), and reads it: the CPU halts until CONT, then STATUS's HIT, LADDR and LDATA are checked and BPCTRL cleared.
@@ -379,14 +379,15 @@ The plan above is at the level of what each stage checks. Left for later, each w
 3. **`DIAG` at `A>` and SYSINFO:** OODOS 2.x's, including whether SYSINFO keeps the OO-1's exception (a program that
    reads the hardware directly) and what it reads on the OO-2.
 4. **The breakpoint test's address,** and the reset's rule that turns off only that breakpoint (the OO-1's answer to
-   its LL1): **decided at R2b as an open point** ([above](#the-breakpoints-address-open-point)), `$EF5A10`, for the
-   owner.
+   its LL1): **decided at R2b** ([above](#the-breakpoints-address-open-point)), `$EF5A10`, kept by the owner on
+   2026-12-03.
 5. **The figures:** **done at R2b** ([the figures](#the-figures), [the times](#the-times)).
 6. **Ethernet's stage,** with its card.
 7. **The emulator's fault injection** for testing the diagnostics (the OO-1 had its own): batch 6's, decided 2026-12-02 in
    [design.md's Emulator](design.md#fault-injection-for-the-diagnostics). **Used at R2b** ([what the tests
-   found](#what-the-tests-found)); its two faults no stage can catch (a DISPLAY bit, the bank latch's own bit) are
-   for the owner.
+   found](#what-the-tests-found)); its two faults no stage can catch (a DISPLAY bit, the bank latch's own bit) and
+   the stage pairings that differ are corrected in [design.md's table](design.md#fault-injection-for-the-diagnostics)
+   (the owner, 2026-12-03, as recommended).
 
 <a id="plan2-card-tests"></a>
 <a id="the-rom-bios-021-sound-card-revision-3"></a>

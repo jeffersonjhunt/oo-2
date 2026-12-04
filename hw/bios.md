@@ -37,7 +37,7 @@ R2b's (the owner's brief, 2026-12-03):
     the monitor's `T`, and a hand-off for OODOS 2.x (`BIOS_DIAG`); their tests in ooe-6502 (`test_oo2_diag`), a stage
     for each fault the emulator injects.
 14. Stage 1's sums in a table in page 7, made by the build over the pages' programmed contents.
-15. Each wait and limit from `HZ`; the breakpoint test's address chosen, as an open point
+15. Each wait and limit from `HZ`; the breakpoint test's address chosen and kept by the owner
     ([diag.md](diag.md#the-breakpoints-address-open-point)).
 16. The kit is `oo2/0.3`; the banner says "OO-2 BIOS 0.3". `oo2/0.1` and `oo2/0.2` stay as they are.
 
