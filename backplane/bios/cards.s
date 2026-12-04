@@ -48,8 +48,7 @@ fd_len:         .res    2              ;   and its bytes
 c_id:           .res    2              ; a card's ID byte, or a length (not the core's tmp: putc changes that)
 module:         .res    1              ; the module being looked at
 al_img:         .res    1              ; the launcher's IIe image, 0-3
-al_ptr:         .res    3              ; into an image, through slot 2
-al_pg2:         .res    1              ; slot 2's page while the images are looked at
+vi_splash:      .res    1              ; video_init's A: bit 7, the splash after the screen
 cb_ptr:         .res    3              ; card_build's entry in the boot record
 cb_name:        .res    3              ;   and its name's field
 cb_n:           .res    1              ;   the entries so far
@@ -251,8 +250,10 @@ vb_edge:
         rts
 
 ; --- the video card as the console's screen -----------------------------------------------------------------------
-; Sets scr_on's bit 7 once the screen is up (core.s then prints there too). RTL.
+; A's bit 7: the boot splash too, once the screen is up (the cold boot's; BIOS_MONITOR's has none). Sets scr_on's
+; bit 7 once the screen is up (core.s then prints there too). RTL.
 video_init:
+        sta     vi_splash
         jsr     find_video
         bcc     @found
         PUTS    s_novideo
@@ -326,8 +327,10 @@ video_init:
         bne     @reg
         lda     #$80
         sta     scr_on
+        bit     vi_splash
+        bpl     :+
         jsr     splash_start
-        rtl
+:       rtl
 @bad:   PUTS    s_vbad
         lda     dp_ev + DP_ER_STATUS
         jsl     puthex
@@ -581,70 +584,23 @@ apple_launch:
         sta     f:NB_MODE
 :       bra     :-                     ; (the /RESET comes first)
 
-; iie_find: A the image (0-3), or IIE_ANY for the first that is there. Carry clear: A the image. Carry set: none,
-; and why printed. The images are read through slot 2, page 4 in it for the check and its own page put back after.
+; iie_find: A the image (0-3), or IIE_ANY for the first that is there (core.s's iie_seek, which BIOS_APPLE shares).
+; Carry clear: A the image. Carry set: none, and why printed.
 iie_find:
-        sta     al_img
-        lda     f:NB_ROMPG2
-        sta     al_pg2
-        lda     #IIE_PAGE
-        sta     f:NB_ROMPG2
-        lda     al_img
-        cmp     #IIE_ANY
-        bne     @one
-        ldx     #0
-@any:   jsr     iie_ok
+        jsl     iie_seek
         bcc     @found
-        inx
-        cpx     #IIE_IMAGES
-        bne     @any
-        jsr     iie_done
+        cmp     #IIE_ANY
+        bne     @bad
         PUTS    s_anone
         sec
         rts
-@one:   cmp     #IIE_IMAGES
-        bcs     @bad                   ; not an image's number
-        tax
-        jsr     iie_ok
-        bcc     @found
-@bad:   jsr     iie_done
+@bad:   pha
         PUTS    s_anoimage
-        lda     al_img
+        pla
         jsl     puthex
         jsl     crlf
         sec
-        rts
-@found: jsr     iie_done
-        txa
-        clc
-        rts
-iie_done:
-        lda     al_pg2
-        sta     f:NB_ROMPG2
-        rts
-
-; iie_ok: image X (in slot 2's page 4) is a IIe's: carry clear. X kept.
-iie_ok: lda     #<(ROM_SLOT2 + IIE_ID_AT)
-        sta     al_ptr
-        txa
-        asl     a
-        asl     a
-        asl     a
-        asl     a
-        asl     a
-        asl     a                      ; x $40: image X's 16 KB
-        clc
-        adc     #>(ROM_SLOT2 + IIE_ID_AT)
-        sta     al_ptr + 1
-        lda     #^ROM_SLOT2
-        sta     al_ptr + 2
-        lda     [al_ptr]
-        cmp     #IIE_ID
-        beq     :+
-        sec
-        rts
-:       clc
-        rts
+@found: rts
 
 al_zero:    .byte   0                  ; the fill's source
 
@@ -1107,8 +1063,6 @@ s_nosound:  .byte   "sound: the boot sound didn't load, status ", 0
 s_noplay:   .byte   "sound: the boot sound didn't start", $0D, $0A, 0
 s_aenter:   .byte   "Apple IIe mode, image ", 0
 s_aenter2:  .byte   ": a hard reset (START, the reset button) comes back", $0D, $0A, 0
-s_anone:    .byte   "Apple IIe: no IIe ROM in flash images 0-3 (page 4)", $0D, $0A, 0
-s_anoimage: .byte   "Apple IIe: no IIe ROM in flash image ", 0
 s_acopy:    .byte   "Apple IIe: the image's DMA copy didn't end", $0D, $0A, 0
 s_anovideo: .byte   "Apple IIe: no video card; the IIe runs unseen", $0D, $0A, 0
 s_anotready: .byte  "Apple IIe: the video card's firmware isn't up; the IIe runs unseen", $0D, $0A, 0

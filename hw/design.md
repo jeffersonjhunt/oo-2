@@ -1291,7 +1291,8 @@ does after the steps below is the ROM work's (roadmap C6).
    after the banner, a key skipping it to the monitor, and calls it with a pointer to a versioned boot record (the
    BIOS's version, the RAM, the card table, the boot device, the Console card's switches, the screen), which the
    booted system takes as advice. Its form, the call and the record's bytes: [bios.md, "The OS
-   boot"](bios.md#the-os-boot).
+   boot"](bios.md#the-os-boot). The booted system leaves by the ROM's frozen entries whatever it did with bank 0 (BIOS 0.8):
+   [bios.md, "Leaving to the ROM"](bios.md#leaving-to-the-rom).
 
 The ROM never needs to run from RAM: the system runs from RAM, and the ROM's code runs in place at one wait state a
 cycle (the fixed page always; the slots as their pages are switched in). With the RAM card out or failed, the ROM

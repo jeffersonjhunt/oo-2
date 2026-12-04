@@ -15,7 +15,8 @@ removes the north bridge's EMUCTL (the OO-2 runs no OO-1 software, the owner, 20
 it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`. BIOS 0.7 adds [the OS boot](#the-os-boot) (the owner,
 2026-12-04: "start the ROM boot step"), OODOS 2.x's decision D7: `BOOT.BIN` from the SD card's FAT volume, called with
 [a boot record](#the-boot-record), the monitor's `S`, and five of the jump table's entries [frozen at OODOS
-2.0](#the-jump-table); the kit is `oo2/0.7`.
+2.0](#the-jump-table); the kit is `oo2/0.7`. BIOS 0.8 makes `BIOS_MONITOR` and `BIOS_APPLE` safe to call after a
+booted system has taken bank 0 ([leaving to the ROM](#leaving-to-the-rom)); the kit is `oo2/0.8`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -96,6 +97,17 @@ BIOS 0.7's (the owner, 2026-12-04, "start the ROM boot step", OODOS 2.x's decisi
     where `BOOT.BIN` goes and how large it may be, the call's registers, the record's place and its bytes, and the
     monitor's command. The kit is `oo2/0.7`; the banner says "OO-2 BIOS 0.7". `oo2/0.1` to `oo2/0.6` stay as they are.
 
+BIOS 0.8's (the owner, 2026-12-04, approving the open point OODOS's S2 raised: oodos's `hw/future/s2-boot.md`,
+"Leaving to the ROM"):
+
+30. **`BIOS_MONITOR` and `BIOS_APPLE` after a take-over:** both copy the system area's image into bank 0 again, set
+    IVBASE back, turn off the interrupt sources the BIOS doesn't serve, set the BIOS's stack and direct page, and arm
+    COM1's and the USB keyboard's interrupts, as the cold boot does (one copy of that code, shared), before they go
+    on; `BIOS_MONITOR` then starts the sound card and the screen again. `BIOS_APPLE` looks for its image first with
+    no RAM of the BIOS's, so a refusal changes nothing the caller owns. The entries keep their addresses, registers
+    and meaning ([leaving to the ROM](#leaving-to-the-rom)).
+31. The kit is `oo2/0.8`; the banner says "OO-2 BIOS 0.8". `oo2/0.1` to `oo2/0.7` stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `boot.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`,
@@ -148,9 +160,9 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 
 | Page | Linked at | What | Used (R1) |
 |---|---|---|---|
-| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014; BIOS 0.7: 4,123) |
+| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014; BIOS 0.7: 4,123; BIOS 0.8: 4,569) |
 | 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF`; the OS boot (`os_boot`, BIOS 0.7) | 2,929 bytes, and the writer's 446 (BIOS 0.7: 4,680 not `$FF` in all) |
-| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table and the boot record's copy of it (`card_build`, BIOS 0.7); Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`; BIOS 0.7: 3,416) |
+| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table and the boot record's copy of it (`card_build`, BIOS 0.7); Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`; BIOS 0.7: 3,416; BIOS 0.8: 3,247, the image's check moved to page 0) |
 | 3 | slot 1, `$FD0000` | the SD card (`sd_boot`; `boot_find` and `boot_load`, BIOS 0.7); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font (BIOS 0.7: 5,299 not `$FF` in all) |
 | 4-5 | none: DMA reads them, the launcher checks page 4 through slot 2 | erased (`$FF`) as built: the IIe images and their character sets, written by the flash update from the owner's files | |
 | 6 | slot 1, `$FD0000` | the diagnostics' entry, stages 0-6 and their library ([diag.md](diag.md#the-pages)); the memory kernels, copied to `$00FB00` to run | 7,819 bytes, and the kernels' 597 |
@@ -197,7 +209,7 @@ Each entry is four bytes (a JML) at `$FF0000`:
 | Address | Name | Status | What |
 |---|---|---|---|
 | `$FF0000` | `BIOS_COLD` | **frozen at OODOS 2.0** | start again as at reset (the boot shadow aside) |
-| `$FF0004` | `BIOS_MONITOR` | **frozen at OODOS 2.0** | the monitor, afresh: its stack and direct page reset |
+| `$FF0004` | `BIOS_MONITOR` | **frozen at OODOS 2.0** | the monitor, afresh, from either mode: the system area, IVBASE, the interrupts, the sound card and the screen set up again first, whatever a booted system did with them (BIOS 0.8: [leaving to the ROM](#leaving-to-the-rom)) |
 | `$FF0008` | `BIOS_PUTC` | PROVISIONAL | A to the console, COM1 and the screen |
 | `$FF000C` | `BIOS_GETC` | PROVISIONAL | wait for a key: A (COM1 or the USB keyboard) |
 | `$FF0010` | `BIOS_KEYHIT` | PROVISIONAL | a key? carry set and A; carry clear if none |
@@ -207,7 +219,7 @@ Each entry is four bytes (a JML) at `$FF0000`:
 | `$FF0020` | `BIOS_DIAG` | **frozen at OODOS 2.0** | the diagnostics, A the options (bit 0 the interactive tests, 1 the loop, 2 the full run), from either mode; never back, but with carry set when pages 6-7 hold none (R2b) |
 | `$FF0024` | `BIOS_BEEP` | PROVISIONAL | a beep on the sound card: 800 Hz for A x 10 ms (A = 0: 250 ms), the card's default volume; it doesn't wait for the beep's end. Carry set: no card up, or the card refused it (BIOS 0.4) |
 | `$FF0028` | `BIOS_STOP` | PROVISIONAL | stop every sound the card plays (DP_STOP): the beep, the bell, the splash's sound. Carry set: no card up, or refused (BIOS 0.4) |
-| `$FF002C` | `BIOS_APPLE` | **frozen at OODOS 2.0** | [Apple IIe mode](#apple-iie-mode), A the image (0-3, or `$FF` the first there is); never back, but with carry set when there is no such image, having said so (BIOS 0.5) |
+| `$FF002C` | `BIOS_APPLE` | **frozen at OODOS 2.0** | [Apple IIe mode](#apple-iie-mode), A the image (0-3, or `$FF` the first there is); never back, but with carry set when there is no such image, having said so (BIOS 0.5); safe after a take-over, a refusal changing nothing of the caller's (BIOS 0.8: [leaving to the ROM](#leaving-to-the-rom)) |
 
 R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor. R2b adds
 `BIOS_DIAG`, the hand-off OODOS 2.x's `DIAG` will use. BIOS 0.4 adds `BIOS_BEEP` and `BIOS_STOP`, as the OO-1's
@@ -216,7 +228,9 @@ the card's bell ([the sound card](#the-sound-card)). BIOS 0.5 adds `BIOS_APPLE`,
 design.md's ["Entering it"](design.md#entering-it) has OODOS 2.x reach, as OODOS 1.x's `APPLE2` reached the OO-1's
 `$C806`; frozen at OODOS 2.0 since BIOS 0.7, with `BIOS_COLD`, `BIOS_MONITOR`, `BIOS_VERSION` and `BIOS_DIAG`. BIOS 0.7
 adds no entry: [the OS boot](#the-os-boot) is the ROM's own, reached from the reset and the monitor, and what it
-hands the booted system is [the boot record](#the-boot-record), not an entry.
+hands the booted system is [the boot record](#the-boot-record), not an entry. BIOS 0.8 adds none either: it makes
+`BIOS_MONITOR` and `BIOS_APPLE` safe to call once a booted system has taken bank 0 ([leaving to the
+ROM](#leaving-to-the-rom)).
 
 **How to call them:**
 
@@ -248,8 +262,15 @@ its page's slot.
 3. **The bridge:**
    - IVBASE is set to `$FF80` (the table just copied);
    - ROMPG0-ROMPG2 are set to 1, 2 and 3;
-   - ROMCTL is cleared (no flash writes).
-4. **DMA:** every channel aborted and its terminal count cleared, the controller on.
+   - ROMCTL is cleared (no flash writes);
+   - the timebase's tick interrupt (TBCTL's MSIE) and the millisecond mirror (MIRCTL's MIRE) off, their flags
+     cleared (BIOS 0.8).
+4. **DMA:** every channel aborted and its terminal count cleared, its interrupts off, the controller on. **The other
+   interrupt sources** (BIOS 0.8): COM2's IER, the VIA's IER, the SD card's and the Console card's IEN, and the
+   DP_IEN of each protocol card (any module whose DP_MAGIC reads "DP") written off, since the IRQ table's other
+   entries only return and a source left on would interrupt for ever. A /RESET has turned them all off already; a
+   program's `BIOS_COLD`, or `BIOS_MONITOR` and `BIOS_APPLE` after a take-over, may find them on. Steps 2-6 are one
+   piece of code, which those entries share ([leaving to the ROM](#leaving-to-the-rom)).
 5. **COM1:** set up as the OO-1's was (`SERSET`), with its receive interrupt on.
 6. **The USB keyboard:** found by its ID (`$B2`); its pending interrupts cleared, its key interrupt on, and
    Pause/Break routed to NMI.
@@ -271,7 +292,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.7", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.8", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -406,8 +427,63 @@ PROPOSED, in OODOS 2.x's D1 form (native mode, 16-bit registers, a 24-bit pointe
   (the BIOS's direct page, its handlers, its stack and its IRQ table), and the record until it has read it. Once it
   has taken over (`SEI`, its own vectors and IVBASE), all of it.
 - **The ROM's entries** take A, X and Y 8 bits ([how to call them](#the-jump-table)): `SEP #$30` first.
-- **Leaving:** `BIOS_MONITOR`, `BIOS_COLD`, `BIOS_DIAG` or `BIOS_APPLE` (the frozen entries), or `RTL`, which the ROM
-  takes in any mode and width: "boot: BOOT.BIN came back", and the monitor.
+- **Leaving:** `BIOS_MONITOR`, `BIOS_COLD`, `BIOS_DIAG` or `BIOS_APPLE` (the frozen entries), whatever the system has
+  done with bank 0 and the cards ([leaving to the ROM](#leaving-to-the-rom)), or `RTL`, which the ROM takes in any
+  mode and width (the ROM's stack and system area still its own: a system that took them leaves by an entry):
+  "boot: BOOT.BIN came back", and the monitor.
+
+### Leaving to the ROM
+
+BIOS 0.8 (decision 30). A booted system that has taken the machine (its own vectors, IVBASE table, direct page, code
+or stack anywhere in bank 0's system area, any card set up its own way) may leave by any of the four frozen entries
+that leave: it needs to put nothing back first. Call each as [the jump table](#the-jump-table) says (`JSL`, `SEP
+#$30`); `BIOS_MONITOR` and `BIOS_COLD` from either mode, with interrupts on or off, any D and data bank, and S
+anywhere in bank 0 (the `JSL` pushes three bytes there; the entries then set their own stack).
+
+**What the ROM sets up afresh** (`core.s`'s `SYS_COPY` and `sys_init`, the cold boot's steps 2-6, shared):
+
+- **Bank 0's system area,** `$00F800-$00FFFF`, copied whole from page 0's image: the BIOS's direct page (its
+  variables zeroed: the key ring empty, the screen and the sound card marked down until they are started again), its
+  handlers, the monitor's line, the key ring, the sector buffer, the stack, the IRQ table and the vectors. S `$FF7F`,
+  D `$F800`; native mode, decimal clear.
+- **The bridge:** IVBASE `$FF80`; ROMPG0-ROMPG2 1, 2, 3; ROMCTL 0; TBCTL's MSIE off, MIRCTL's MIRE off.
+- **DMA:** every channel aborted, its terminal count and interrupt off, the master enable on. A transfer the system
+  left running is ended.
+- **Interrupts:** every source the BIOS doesn't serve off (the cold boot's step 4); COM1 set to 19,200 8-N-1 with its
+  receive interrupt (`SERSET`: its FIFOs not emptied, so a key already typed is kept); the USB card's pending
+  interrupts cleared, its key interrupt alone on, Pause/Break to NMI. Then interrupts on.
+- **`BIOS_MONITOR` then** starts the console's cards as the boot does, but with no splash: the sound card reset
+  (DP_CTRL's RESET: every sound stopped, its rings emptied; the bell, `BIOS_BEEP` and `BIOS_STOP` work again), and the
+  screen made again (`video_init`: the card reset, so every register of its own 0, then `FREEALL`, the palette, the
+  font, a cleared text layer 0, the display on). Then the monitor: "monitor: ? for its commands" and its prompt.
+- **`BIOS_APPLE`** first looks for its image with no RAM of the BIOS's and nothing written but slot 2's page, put
+  back (`iie_seek`, page 0, on the caller's stack: 16 bytes at most). With none it says so on COM1 alone, as the
+  system left the line (not on the screen, which may be the system's), and returns with carry set: bank 0, IVBASE
+  and the cards as the caller had them. With an image there, the system area and the interrupts as above, then the
+  launcher ([Apple IIe mode](#apple-iie-mode)), which never comes back; if its DMA copy of the image fails (never on
+  a working controller), it says so and the monitor starts as `BIOS_MONITOR`'s.
+
+**What the ROM does not restore:**
+
+- **RAM outside the system area:** bank 0 below `$F800` and every other bank are as the system left them, for the
+  monitor to look at. The boot record at `$00F000` is not rebuilt (only a boot builds it). `BIOS_APPLE` clears banks
+  `$00-$05` anyway, as the launcher always has.
+- **The video card's memory:** `BIOS_MONITOR`'s `FREEALL` frees every handle, the system's surfaces with the BIOS's
+  last ones; the screen is the BIOS's console again, cleared, not what was on it before the system or after. No
+  splash.
+- **The sound card's memory:** its handles and their sounds are kept (CTRL's RESET keeps card memory), unreferenced
+  by the BIOS; a later boot's start of the card keeps them too.
+- **The SD card:** as the system left it (units mounted stay mounted); `B` and `S` write UNIT, LBA, COUNT and CTRL
+  afresh for each command, and `S` mounts `BOOT.BIN` again.
+- **The protocol cards other than video and sound** (the OO-AP): their interrupts off, their work left running.
+- **COM2, the LPT and the VIA:** their interrupt enables off (the LPT's own enable, its control register's bit 4, is
+  never set by the BIOS and isn't written), and otherwise as left: baud rates, ports, the VIA's timers.
+- **The Console card:** its IEN off; its breakpoint (BPADDR, BPCTRL), lights and switches as left.
+- **The USB card:** beyond its IEN and KBCFG, as left (the mouse, the gamepads, the keyboard's other settings).
+- **The real-time clock and the random source:** untouched.
+
+`BIOS_COLD` was already safe (it copies the system area afresh, then boots), and is the same code now; `BIOS_DIAG`
+takes over with no RAM assumed and sets up what it uses (its stage 0). `BIOS_VERSION` touches nothing.
 
 ### The boot record
 
@@ -558,7 +634,7 @@ is.
 
 | From | How | Status |
 |---|---|---|
-| A program, OODOS 2.x's | `BIOS_APPLE` (`$FF002C`), A the image | the spec's ("OODOS 2.x reaches it through the ROM"); the entry PROVISIONAL with the jump table |
+| A program, OODOS 2.x's | `BIOS_APPLE` (`$FF002C`), A the image | the spec's ("OODOS 2.x reaches it through the ROM"); frozen at OODOS 2.0 (BIOS 0.7), safe after a take-over (BIOS 0.8: [leaving to the ROM](#leaving-to-the-rom)) |
 | The monitor | `I`, or `I n`: the image checked first (a missing one is said, and the monitor goes on), then "Enter it? (Y/N)", since banks `$00-$05` are cleared and only a hard reset comes back | **PROPOSED** (BIOS 0.5): the spec names no command. `I` for the IIe: `A` is a hex digit, as `D` was for `T` |
 | A reset | the Console card's switch 20 up: the first image there is, before anything else starts (boot step 7). START, or the reset button, with it still up enters the mode again: put it down to stay native | **PROPOSED** (BIOS 0.5): the spec names no switch. Beside the diagnostics' 16-19, as a PDP-11's boot options were switches |
 
@@ -566,7 +642,9 @@ is.
 CPU sees it), is `IIE_ID` (`$06`): the IIe's own identification byte, the one the flash update checks before it
 writes page 4. An erased image reads `$FF` there. The launcher reads it through slot 2 (page 4 shown, the slot's own
 page put back after), and changes nothing else until one passes. With none: "Apple IIe: no IIe ROM in flash images
-0-3 (page 4)", or "... in flash image n" for one asked by number, then back with carry set.
+0-3 (page 4)", or "... in flash image n" for one asked by number, then back with carry set. The check is `core.s`'s
+`iie_seek` in page 0 (BIOS 0.8), which needs no RAM but the stack, so `BIOS_APPLE` makes it before it touches bank 0,
+and says its refusal on COM1 alone.
 
 **The steps,** once the image passes, with "Apple IIe mode, image n: a hard reset (START, the reset button) comes
 back" said first:
