@@ -112,7 +112,7 @@ Listed so the kickoff decides what the OO-2 needs of them.
 - `hw/oodos.md`, "Goals", "Disk format", "Drives", the BDOS, the CCP, the RSXs: **as-is**, the CP/M 3 interface
   and cpmtools interoperability.
 - `hw/oodos.md`, "Rules for programs: the 65C816", and `oodos/tools/rules.py`: **as-is**, why 1.x programs run on a
-  65C816.
+  65C816. *(Moot since 2026-12-04, the owner: the OO-2 runs no OO-1 software; [the kickoff's 12](hw/kickoff.md#how-the-work-goes).)*
 - `hw/oodos.md`, "Memory", the BIOS and banking: **redesign**, for 16 MB and 24-bit addresses (6-bit block numbers
   and the 1 MB checks are what don't fit).
 - `hw/oodos.md`, the transfer framework (OODOS 0.22) and the serial receive buffer: **as-is**.

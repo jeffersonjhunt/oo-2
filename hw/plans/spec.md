@@ -103,8 +103,8 @@ which is replaced.
    model learn pages. The page-by-page layout is batch 2's or the ROM work's.
 4. Bank 0's top 2 KB (`$00F800-$00FFFF`) the system's. As recommended.
 5. The boot shadow: reads of bank 0 from the ROM at reset, writes to RAM, turned off by the ROM. As recommended.
-6. OODOS 1.x programs in bank 0, one at a time. As recommended.
-7. An OO-1 I/O view for 1.x programs left to OODOS E1 with batch 2. As recommended.
+6. OODOS 1.x programs in bank 0, one at a time. As recommended. *(Reversed by the owner, 2026-12-04: the OO-2 runs no OO-1 software; [the kickoff's 12](../kickoff.md#how-the-work-goes).)*
+7. An OO-1 I/O view for 1.x programs left to OODOS E1 with batch 2. As recommended. *(Reversed by the owner, 2026-12-04: the OO-2 runs no OO-1 software; [the kickoff's 12](../kickoff.md#how-the-work-goes).)*
 8. Apple IIe mode in the OO-1's banks (`$00-$05`, `$0E`), the bank byte ignored. As recommended.
 9. DMA reaches the RAM under the top megabyte by a channel bit; batch 2 chooses the line. As recommended.
 10. The SNES clock reserved on the Si5351A's PLL B and output 2. As recommended.
@@ -134,8 +134,8 @@ which is replaced.
    `$40-$4F`.
 6. Vectored IRQs in native mode only: IVBASE + 4 × ID, entry 15 spurious, fixed priority lowest ID first, no mask
    in the bridge; IRQWHO for emulation mode.
-7. EMUCTL: IOVIEW, SYSRO and ABORT, 0 at every reset; their use is OODOS E1's.
-8. The common hole dropped as a remap; its RO kept in kind as SYSRO.
+7. EMUCTL: IOVIEW, SYSRO and ABORT, 0 at every reset; their use is OODOS E1's. *(Removed 2026-12-04, the owner: EMUCTL is gone and `$03` is free.)*
+8. The common hole dropped as a remap; its RO kept in kind as SYSRO. *(SYSRO removed 2026-12-04, the owner.)*
 9. SYNC carries VDA AND VPA; VDA and VPA not on the backplane; VPB kept.
 10. BOOTCTL's SHADOW can only be written to 0.
 11. ROMPG0-ROMPG2 reset to pages 1, 2 and 3; ROMCTL's FLWE; a 16-bit flash; the page layout a starting point for
@@ -145,7 +145,7 @@ which is replaced.
     back on the card's RTL.
 14. /WAIT sampled 28 ns before the PHI2 fall; a zero-wait cycle is stretched only by /WAIT held as a level before
     it. To check on the bench.
-15. ABORTB driven by the bridge alone, for the system area's guard.
+15. ABORTB driven by the bridge alone, for the system area's guard. *(Removed 2026-12-04, the owner: nothing drives ABORTB now; the pin is unused and reserved.)*
 16. DMA: ASPACE and DSPACE at `$n3` and `$nB`, ID `$84`, COUNT kept at 16 bits, no built-in wait state but a
     flash read's.
 17. The RAM card: eight 1M × 16 8 ns parts (no 8 ns 2M × 16 found, 2026-12-02).

@@ -86,7 +86,9 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
   share one device protocol.
 - **Storage and I/O that support DMA,** as on the OO-1: every card can be driven by the CPU through its registers,
   and can also move data by DMA.
-- **OODOS 2.x runs OODOS 1.x's `.COM` programs** in the 65C816's emulation mode, in a 64 KB bank.
+- **No OO-1 software.** **Removed 2026-12-04** (the owner, reversing [the kickoff's 12](kickoff.md#how-the-work-goes)):
+  OODOS 2.x doesn't run OODOS 1.x's programs; what the OO-1 has (GW-BASIC, the tools, OO-Amp) is ported to run
+  natively. Apple IIe mode stays.
 - **Emulator first:** the OO-2 boots its own ROM in ooe-6502 before any board is made.
 
 **Room left for later** ([the kickoff, 15-19](kickoff.md#room-left-for-later)). None of it is designed here; each
@@ -126,7 +128,6 @@ changes is the CPU and what follows from it:
 | Mode | The CPU | Its clock | Its memory | Status |
 |---|---|---|---|---|
 | Native | native mode | 10.23 MHz | the flat 24-bit map ([the memory map](#memory)) | decided |
-| OODOS 1.x programs, under OODOS 2.x | emulation mode | 10.23 MHz | a 64 KB bank: bank 0 ([below](#oodos-1x-programs-bank-0)) | decided (the kickoff's 12); OODOS's to build |
 | Apple IIe | emulation mode | 1.02 MHz, with the long cycle | the IIe's, in banks `$00`-`$05` and `$0E` ([below](#apple-iie-modes-memory)) | decided (kept) |
 | SNES | native mode | the SNES's own | a cartridge's map ([below](#the-snes-modes-map-reserved)) | reserved |
 
@@ -144,11 +145,9 @@ domain's hardware and the machine file's SNES lines included, as reserved. The c
 ### The CPU: the W65C816S ###
 
 **Decided.** The CPU is a W65C816S at 5 V, on the CPU card. It starts in emulation mode at every reset, as every
-65C816 does, and the ROM puts it in native mode at once. Native mode is the OO-2's own. Emulation mode has two uses:
-
-- **Apple IIe mode,** at 1.02 MHz, where the 65C816 stands in for the IIe's 65C02 as it did in the IIgs;
-- **OODOS 1.x's programs** under OODOS 2.x, at 10.23 MHz, which OODOS 1.x's "rules for programs: the 65C816" were
-  written for.
+65C816 does, and the ROM puts it in native mode at once. Native mode is the OO-2's own. Emulation mode has one use:
+**Apple IIe mode,** at 1.02 MHz, where the 65C816 stands in for the IIe's 65C02 as it did in the IIgs. (**Removed
+2026-12-04** (the owner): OODOS 1.x's programs under OODOS 2.x, the other use; the OO-2 runs no OO-1 software.)
 
 Besides the address, the data and the usual RWB, RDY and interrupts, the north bridge uses these of the CPU's pins:
 
@@ -156,15 +155,14 @@ Besides the address, the data and the usual RWB, RDY and interrupts, the north b
 |---|---|---|
 | VDA, VPA | what the cycle is (below) | skipping the cycles that touch nothing |
 | VPB | a vector fetch | vectored interrupts ([Interrupts](#vectored-irqs)) |
-| E | emulation mode | the bridge knows the mode; the map doesn't depend on it ([the memory map](#memory)), but for EMUCTL's two controls for emulation-mode code, off at reset ([batch 2](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)) |
+| E | emulation mode | the bridge knows the mode; the map doesn't depend on it ([the memory map](#memory)) |
 | MLB | a read-modify-write's lock | reserved for a dual-CPU CPU card (the kickoff's 19): its arbiter keeps the bus for the CPU holding MLB low, and grants it to no other master (the Console card, the bus spy) meanwhile. The lock never leaves the CPU card |
-| ABORTB | abort the instruction | the system area's guard ([ABORT](#abort)) |
+| ABORTB | abort the instruction | nothing: unused and reserved ([ABORT](#abort)) |
 
 **Emulation mode's rules shape the map.** In emulation mode the stack is page 1 of bank 0 and the direct page is in
 bank 0, whatever the data bank holds; an interrupt clears the program bank and pushes none, and RTI pulls none. So
-code in emulation mode that can be interrupted runs in bank 0, which is why OODOS 1.x's programs live there
-([the memory map](#oodos-1x-programs-bank-0)). Apple IIe mode's memory is in bank 0 too, for reasons of its own
-([below](#apple-iie-modes-memory)): there the bridge, not the bank byte, chooses the bank.
+code in emulation mode that can be interrupted runs in bank 0. Apple IIe mode's memory is in bank 0 for that reason
+and its own ([below](#apple-iie-modes-memory)): there the bridge, not the bank byte, chooses the bank.
 
 ### The bank-byte latch ###
 
@@ -212,7 +210,7 @@ short pulse and no clock multiplexer:
 
 | Divider of the 71.59 MHz master | PHI2 | Cycle | Used for |
 |---|---|---|---|
-| ÷7: 4 ticks high, 3 low | **10.2273 MHz** (10,227,272 Hz, `HZ`) | 97.8 ns: 55.9 ns high, 41.9 ns low | native mode, and OODOS 1.x's programs |
+| ÷7: 4 ticks high, 3 low | **10.2273 MHz** (10,227,272 Hz, `HZ`) | 97.8 ns: 55.9 ns high, 41.9 ns low | native mode |
 | ÷70, every 65th cycle ÷80 | about 1.0205 MHz | 977.8 ns; the long cycle 1,117.5 ns | **Apple IIe mode:** 65 cycles a line, 17,030 a frame, as the IIe |
 
 - **The exact native rate** is 112,500,000 / 11 Hz, 10,227,272.7; `HZ` is its whole part, as the OO-1's 8,181,818
@@ -314,7 +312,7 @@ north bridge's ID `0xD`.
 aside for ROM, I/O and the aperture, the RAM under it reached by DMA only, and the vectors in bank 0 from ROM
 shadowed into RAM at boot. **OO-2 (decided 2026-12-02, the owner's dispositions on batch 1,
 [the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)):** the top megabyte's layout, the banked ROM, bank 0's
-system area, the boot shadow's form, and where Apple IIe mode and OODOS 1.x's programs sit. The registers and
+system area, the boot shadow's form, and where Apple IIe mode sits. The registers and
 lines these need are batch 2's, and each place links to them.
 
 This replaces the OO-1's 1 MB in 16 banks, its four 16 KB windows and the note "Future: a 65C816 and 16 MB", which
@@ -430,8 +428,8 @@ DMA channel's registers sends its top-megabyte addresses to the RAM. **Decided (
 
 ### Bank 0 ###
 
-**Decided** (the kickoff's 14): the 65C816 takes its vectors from bank 0, both modes' direct page and the
-emulation-mode stack are in bank 0, and so is a native-mode stack. **In native mode bank 0 is all RAM:** the I/O
+**Decided** (the kickoff's 14): the 65C816 takes its vectors from bank 0, and a native-mode direct page and stack
+are in bank 0. **In native mode bank 0 is all RAM:** the I/O
 is in the top megabyte, so the OO-1's I/O hole at `$C000-$C7FF` is gone from native mode, and `$00C000` is RAM like
 any other address.
 
@@ -439,19 +437,16 @@ any other address.
 
 | Address | Size | What |
 |---|---|---|
-| `$000000-$0000FF` | 256 bytes | emulation mode's direct page: a 1.x program's zero page. Native code puts its direct page anywhere in bank 0 |
-| `$000100-$0001FF` | 256 bytes | emulation mode's stack |
-| `$000200-$00F7FF` | 61.5 KB | free RAM: a 1.x program's memory ([below](#oodos-1x-programs-bank-0)) |
-| `$00F800-$00FFDF` | 2 KB less 32 bytes | the system's: the native stack and direct page while a 1.x program runs, and the interrupts' entry code |
+| `$000000-$00F7FF` | 62 KB | free RAM: native code puts its direct page and stack anywhere in it |
+| `$00F800-$00FFDF` | 2 KB less 32 bytes | the system's: the interrupts' entry code and what the system keeps in bank 0 |
 | `$00FFE0-$00FFEF` | 16 bytes | native mode's vectors: COP, BRK, ABORT, NMI and IRQ |
 | `$00FFF0-$00FFFF` | 16 bytes | emulation mode's vectors: COP, ABORT, NMI, RESET and IRQ (with BRK) |
 
-**Why there.** OODOS 1.0 already tells its programs that `$F800-$FFFF` is common memory, OODOS's, which a program
-never writes, so a 1.x program in bank 0 leaves it alone without being told anything new. The vectors must be
-there anyway, and the 2 KB beside them hold what OODOS 2.x needs in bank 0 while a 1.x program owns the rest: its
-own stack and direct page, and the first instructions of each handler. The kickoff keeps the north bridge's common
-hole "in kind" (its 8); batch 2 decided that it goes as a remap and its read-only bit stays, as a
-guard on this area (its 8) ([the common hole's fate](#the-common-holes-fate)).
+**Why there.** The vectors must be there anyway, and the 2 KB beside them hold the first instructions of each
+handler and whatever else the system needs in bank 0. Apple IIe mode has a map of its own, which takes bank 0
+over when the mode is entered ([below](#apple-iie-modes-memory)). The kickoff keeps the north bridge's common hole "in kind" (its
+8); batch 2 decided that it goes as a remap ([the common hole's fate](#the-common-holes-fate)). **Removed
+2026-12-04** (the owner): the low 62 KB as a 1.x program's memory, and the system area's guard.
 
 ### The boot shadow ###
 
@@ -502,22 +497,12 @@ is [Boot](#boot).
   reset, so nothing native would survive anyway.
 - **Apple IIe mode as a whole** (its switches, the Disk II, the video modes) is [Apple IIe Mode](#apple-iie-mode).
 
-### OODOS 1.x programs: bank 0 ###
+<a id="oodos-1x-programs-bank-0"></a>
 
-**Decided** (the kickoff's 12): OODOS 2.x runs 1.x's `.COM` programs in emulation mode, in a 64 KB bank.
-**Decided (the owner, 2026-12-02): that bank is bank 0.** Emulation mode keeps the stack and direct page in bank 0, and an
-interrupt in emulation mode sets the program bank to 0 and RTI never restores it ([the CPU](#the-cpu-the-w65c816s)).
-So a 1.x program that takes interrupts runs in bank 0 itself, with OODOS 2.x's native code in other banks and its
-entry in bank 0's system area, which 1.x programs already leave alone.
+### OODOS 1.x programs: removed ###
 
-- **One 1.x program at a time,** then. Several at once, each in a bank of its own, would need the north bridge to
-  relocate bank 0 for each (as Apple IIe mode's switches already move a cycle's upper bits), with the vectors and
-  the system area kept in the true bank 0. **Not in the first OO-2** (the owner, 2026-12-02); later, the north
-  bridge's and OODOS's phase E1.
-- **A 1.x program that polls the VIA's timer 1** reads it at its OO-1 address in bank 0, which on the OO-2 is RAM.
-  Whether OODOS 2.x offers such programs a view of the OO-1's I/O at `$00C000-$00C7FF`, through the bridge, is left
-  to OODOS's phase E1 with batch 2 (the owner, 2026-12-02); batch 2 decided the hardware side, EMUCTL's IOVIEW (its 7)
-  ([the north bridge](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)).
+**Removed 2026-12-04** (the owner, reversing the kickoff's 12): the OO-2 runs no OO-1 software, so no bank is kept
+for OODOS 1.x's programs, and the bridge has no view of the OO-1's I/O for them.
 
 ### The SNES mode's map, reserved ###
 
@@ -561,14 +546,12 @@ oo-1 v1.0.1 keep them:
 What the windows also gave, and where it goes:
 
 - **The ROM in the CPU's view** is at `ROM_BASE`, by its address: the fixed page and three slots.
-- **Read-only RAM** (a window's RO bit): the Apple IIe ROM image stays write-protected in Apple IIe mode; batch 2
-  adds a guard on bank 0's system area for emulation-mode code, EMUCTL's SYSRO
-  ([the north bridge](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)).
+- **Read-only RAM** (a window's RO bit): the Apple IIe ROM image stays write-protected in Apple IIe mode.
 - **The I/O hole in every mapping** becomes the I/O region in the top megabyte, reached by long addresses or by the
   data bank.
 - **The common hole** (north bridge revision 3's `$F800-$FFFF` whatever W3 held): the kickoff keeps it in kind (its
-  8); batch 2 decided it goes as a remap, its RO kept as SYSRO (its 8)
-  ([the common hole's fate](#the-common-holes-fate)). Bank 0's system area ([above](#bank-0)) is where it acts.
+  8); batch 2 decided it goes as a remap (its 8) ([the common hole's fate](#the-common-holes-fate)). Bank 0's
+  system area ([above](#bank-0)) is where it was.
 
 <a id="north-bridge-registers"></a>
 
@@ -591,7 +574,6 @@ chip, the flash and the DMA controller. It holds:
 - the boot shadow, the ROM's page registers and the flash's write enable;
 - Apple IIe mode's map and switches ([Apple II mode](#apple-ii-mode)), and the mode register;
 - the interrupt poll and the IRQ vector ([Interrupts](#interrupts));
-- the emulation-mode controls for OODOS 1.x's programs: the OO-1's I/O view and the system area's guard;
 - the real-time clock's I²C engine, the random source's, and the timebase.
 
 **The part** stays open, as on the OO-1: an FPGA with level shifting is the likelier, since the random source's
@@ -611,8 +593,8 @@ timebase keep their OO-1 offsets.
 |---|---|---|---|---|
 | `$00` | IVBASEL | read/write | the IRQ vector table's address in bank 0, low byte; bits 5-0 read 0 (the table is 64 bytes, aligned) ([vectored IRQs](#vectored-irqs)) | `$80` |
 | `$01` | IVBASEH | read/write | its high byte | `$FF`: the table at `$00FF80`, in the system area (with the boot shadow on, in the ROM's fixed page) |
-| `$02` | IRQWHO | read | **runs the interrupt poll** and gives the ID it would vector to: bits 3-0 the interrupting ID of highest priority; **bit 7 NONE**, no card interrupting (bits 3-0 then read `$F`). For emulation-mode entry code, which gets no vectored IRQ | |
-| `$03` | EMUCTL | read/write | for code in emulation mode, OODOS 1.x's programs ([below](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)). **Bit 7 IOVIEW:** CPU cycles to `$00C000-$00C7FF` in emulation mode go to the OO-1's I/O view. **Bit 6 SYSRO:** CPU writes to `$00F800-$00FFFF` (`BANK0_SYS`) in emulation mode are dropped. **Bit 5 ABORT:** a write SYSRO drops also pulls the CPU's ABORTB. Bits 4-0 read 0 | `$00` at every reset |
+| `$02` | IRQWHO | read | **runs the interrupt poll** and gives the ID it would vector to: bits 3-0 the interrupting ID of highest priority; **bit 7 NONE**, no card interrupting (bits 3-0 then read `$F`). For code that polls, which takes no vectored IRQ | |
+| `$03` | | | free: reads `$FF`, drops writes. **Removed 2026-12-04** (the owner): EMUCTL, the emulation-mode controls for OODOS 1.x's programs | |
 | `$04` | BOOTCTL | read/write | **bit 0 SHADOW:** the boot shadow is on ([below](#the-boot-shadows-register)); write 0 to turn it off; a write of 1 is ignored, so only a reset turns it on. Bits 7-1 read 0 | 1; 0 with /BOOTSEL held |
 | `$05` | MODE | read/write | **bit 0 APPLE:** writing 1 enters Apple IIe mode (its map, the ÷70/÷80 clock, a /RESET pulse); only a hard reset clears it. **Bit 2 SNES:** reserved for a SNES mode; reads 0, a write of 1 is ignored. Bits 1 and 7-3 read 0 (the OO-1's TURBO, bit 1, is gone) | `$00` after a hard reset |
 | `$06` | STATUS | read | bit 0 BOOTSEL: the machine started from RAM (/BOOTSEL); bit 1 POWERON: the last reset was the power-on one; bits 7-4 the bridge's revision (5) | |
@@ -636,12 +618,12 @@ timebase keep their OO-1 offsets.
 
 Every other offset in the first 128 bytes is free: it reads `$FF` and drops writes.
 
-**backplane.inc** names each register `NB_` and its name: `NB`, `NB_IVBASEL`, `NB_IVBASEH`, `NB_IRQWHO`, `NB_EMUCTL`,
+**backplane.inc** names each register `NB_` and its name: `NB`, `NB_IVBASEL`, `NB_IVBASEH`, `NB_IRQWHO`,
 `NB_BOOTCTL`, `NB_MODE`, `NB_STATUS`, `NB_RTCCTL`, `NB_IRQL`, `NB_IRQH`, `NB_ROMPG0`, `NB_ROMPG1`, `NB_ROMPG2`,
 `NB_ROMCTL`, `NB_SEC`, `NB_MIN`, `NB_HOUR`, `NB_DAY`, `NB_DATE`, `NB_MONTH`, `NB_YEAR`, `NB_RTCREG`, `NB_RTCDATA`,
 `NB_RNGST`, `NB_RNGCNT`, `NB_RNGDATA`, `NB_MSSL`, `NB_MSSH`, `NB_TBCTL`, `NB_MS0`, `NB_MS1`, `NB_MS2`, `NB_MS3`,
 `NB_TBSUBL`, `NB_TBSUBH`, `NB_MIRCTL`, `NB_TBDIVL`, `NB_TBDIVH`, `NB_ID`. The values: `NB_ID_V5`, `NB_IV_ENTRY`,
-`NB_IV_SPURIOUS`, `NB_IRQWHO_NONE`, `NB_EMU_IOVIEW`, `NB_EMU_SYSRO`, `NB_EMU_ABORT`, `NB_BOOT_SHADOW`,
+`NB_IV_SPURIOUS`, `NB_IRQWHO_NONE`, `NB_BOOT_SHADOW`,
 `NB_MODE_APPLE`, `NB_STATUS_BOOTSEL`, `NB_STATUS_POWERON`, `NB_ROM_FLWE`, `NB_RTC_TICK`, `NB_RTC_ALARM`,
 `NB_RTC_LOST`, `NB_RTC_SET`, `NB_RTC_BUSY`, `NB_RNG_READY`, `NB_RNG_CHIP`, `NB_RNG_LOCKED`, `NB_RNG_FAULT`,
 `NB_RNG_BUSY`, `NB_RNG_DRAW`, `NB_TB_MSF`, `NB_TB_OVR`, `NB_TB_MSIE`, `NB_TB_SYNC`, `NB_MIR_MIRE`, `NB_MIR_MLATE`,
@@ -664,7 +646,7 @@ happens too.
 |---|---|---|
 | The windows, VEC, WIN0H-WIN3H, VECH, MAP and AP8 | **gone** (batch 1) | the 65C816 reaches 16 MB by its own addresses |
 | The window shadow (SHCTL, SHBLK, SHW0, SHW1H, SHEXIT) | **gone** (the kickoff's 8, batch 1) | it existed for the 6502's windows |
-| The common hole (HOLE) | **gone as a remap;** its RO kept in kind as SYSRO | [below](#the-common-holes-fate) |
+| The common hole (HOLE) | **gone** | [below](#the-common-holes-fate) |
 | WAIT0-WAIT3, the per-module wait states | **gone** | every card asks by /WAIT; the bridge's one I/O wait state is fixed ([the bus](#wait-states-and-the-read-budget)) |
 | MODE's TURBO | **gone** | the native clock is the only fast one |
 | MODE's APPLE, STATUS, IRQL, IRQH | carried | IRQL and IRQH read a 16-line poll ([Interrupts](#interrupts)) |
@@ -674,7 +656,7 @@ happens too.
 | The millisecond mirror (MIRCTL) and the tick hook's divider (TBDIV) | carried | revision 4's stage 1; cheap, and each saves an interrupt a millisecond |
 | Stage 4: vectored IRQs | **new** (IVBASE, IRQWHO) | the kickoff's 6 |
 | The boot shadow, the ROM's pages, the flash's write enable | **new** (BOOTCTL, ROMPG0-ROMPG2, ROMCTL) | batch 1's dispositions 3 and 5 |
-| The OO-1's I/O view and the system area's guard | **new** (EMUCTL) | batch 1's disposition 7, for OODOS E1 |
+| The OO-1's I/O view and the system area's guard | **removed 2026-12-04** (the owner): EMUCTL was new, for OODOS 1.x's programs, which the OO-2 doesn't run | |
 | A SNES mode, a dual-CPU CPU card | **reserved** (MODE's bit 2, `$40-$4F`) | the kickoff's 15 and 19 |
 
 #### Mode switching ####
@@ -745,45 +727,27 @@ point; proposed in its detail, for the ROM work,** which may move anything insid
 | 11 | free, erased (batch 4's dispositions) |
 | 12-31 | free, erased: 1.25 MB for later (a SNES mode's support, the network boot, OODOS in ROM) |
 
-#### Emulation mode: the OO-1's I/O view and the system area's guard ####
+<a id="emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard"></a>
 
-**OO-2 (decided 2026-12-02, batch 1's 6 and 7):** OODOS 1.x's programs run in bank 0, one at a time; whether OODOS
-2.x offers them the OO-1's I/O at `$00C000-$00C7FF` is OODOS E1's, with batch 2. **OO-2 (decided 2026-12-02, batch 2's dispositions):
-the hardware side,** EMUCTL. OODOS's side, whether and when it sets the bits, is still OODOS E1's.
+#### Emulation mode's controls: removed ####
 
-- **IOVIEW.** With it set, the CPU's cycles to `$00C000-$00C7FF` **in emulation mode** (the CPU's E pin high) are
-  I/O cycles to the OO-1's layout: `$00C000 + n × $80 + r` goes to module *n*'s block at `$F80000 + n × $1000 + r`,
-  for *r* below `$80`. Since every card keeps its OO-1 registers in its block's first 128 bytes
-  ([module decode](#module-decode)), a 1.x program reads the VIA's timer 1 at `$00C344`, as it did on the OO-1. Each
-  such cycle takes the I/O wait state. In native mode `$00C000` stays RAM, IOVIEW or not, and DMA always reaches the
-  RAM there.
-- **SYSRO** drops the CPU's writes to bank 0's system area, `BANK0_SYS` (`$00F800-$00FFFF`), in emulation mode: the
-  OO-1's rule that a program never writes common memory, kept by hardware. Native code, OODOS 2.x's, writes there
-  freely; its entry code, which starts in emulation mode, switches to native mode before it writes the system area.
-- **ABORT** makes a dropped write also pull the 65C816's ABORTB, so OODOS 2.x can stop the program that wrote
-  ([ABORT](#abort)). Without it the write is lost silently.
-- **All three are 0 at every reset,** so the ROM and Apple IIe mode never meet them.
-- **IOVIEW comes before the boot shadow:** with both set, an emulation-mode read of `$00C000-$00C7FF` is an I/O cycle,
-  not a flash read. **ABORT never meets an interrupt's pushes:** the guard acts only in emulation mode, where the stack
-  is page 1 (`$0100-$01FF`) and an interrupt's pushes can't reach `BANK0_SYS`; the emulator ignores ABORTB while the
-  CPU pushes for an interrupt or reads a vector. **OO-2 (decided 2026-12-03, the emulator's M2, points 1 and 3).**
-
-**The bank-0 relocation register** (several 1.x programs at once, each in its own bank) is **not in the first
-OO-2** (the owner, 2026-12-02, batch 1's 6): nothing here reserves it, and the room at `$40-$4F` is a dual-CPU CPU card's.
+**Removed 2026-12-04** (the owner, reversing the kickoff's 12): EMUCTL (IOVIEW, the OO-1's I/O view at
+`$00C000-$00C7FF`; SYSRO, the system area's guard; ABORT, pulling ABORTB on a guarded write) and the bank-0
+relocation register it left for later. They existed for OODOS 1.x's programs, which the OO-2 doesn't run. Offset
+`$03` is free.
 
 <a id="the-common-hole"></a>
 
 #### The common hole's fate ####
 
-**OO-2 (decided 2026-12-02, batch 2's dispositions): the common hole goes as a remap; its read-only bit stays in kind, as SYSRO.** The
+**OO-2 (decided 2026-12-02, batch 2's dispositions): the common hole goes as a remap.** The
 kickoff keeps it "in kind" (its 8). What it did on the OO-1, and what is left of each on a flat map:
 
 | The OO-1's hole | On the OO-2 |
 |---|---|
 | One copy of common memory (`$F800-$FFFF`), whatever block W3 held: no block needed its own | **No job left.** There are no windows: `$00F800-$00FFFF` is always the same RAM, and a far call is a `JSL` to any bank |
 | The vectors common memory's, whatever VEC held | **No job left.** The 65C816 takes every vector from bank 0, and bank 0 is always bank 0 |
-| RO: the CPU's writes into common memory dropped | **Kept in kind: EMUCTL's SYSRO,** for emulation-mode code ([above](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)) |
-| Off at every reset, so the ROM never ran under it | the same: EMUCTL is 0 at every reset |
+| RO: the CPU's writes into common memory dropped | **Gone.** It was kept in kind as EMUCTL's SYSRO, for OODOS 1.x's programs; **removed 2026-12-04** (the owner) with them |
 
 So HOLE, its BLOCK field and its decode are not carried. Bank 0's system area (`BANK0_SYS`, batch 1's 4) is where the
 hole's work now happens, by the address alone.
@@ -1275,6 +1239,9 @@ aperture and the flash by address and space, never through the boot shadow or Ap
   `$C000 + n × $80`, and **its ID byte at `+$07F`** (`IO_ID`), card type and revision, so the ROM probes the 16 blocks for
   fitted cards as before. A card's OO-1 registers kept their offsets, moved by `IO_BASE + n × $1000 - $C000 - n ×
   $80`; batches 4 and 5 set each card's equates, and batch 3 the device protocol's, which every protocol card shares.
+  *The layout's history:* the OO-1's offsets were kept so that an OO-1 view of the I/O could serve OODOS 1.x's
+  programs. That use was **removed 2026-12-04** (the owner); no card keeps its OO-1 registers here for compatibility
+  now, and the cards' layouts stay as they are.
 - **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
   [the device protocol](#the-protocols-registers) lays it out): its registers at `+$080-$0BF`, the command ring
   at `+$400-$7FF` and the event ring at `+$800-$FFF`, the rest reserved. A card that doesn't take the protocol
@@ -2948,7 +2915,7 @@ designed.
 The card's command and event records, now the protocol's, are its documented interface: a program with no OODOS (the
 ROM, the monitor, the diagnostics) writes records into the command ring and reads the event ring as OODOS does, by
 the protocol's rules ([commands](#commands)). Under OODOS a program goes through OODOS alone: how OODOS 2.x offers the
-card (and whether it keeps OODOS 1.x's function 82 for 1.x programs, translating its records) is OODOS's.
+card is OODOS's.
 
 ### The card's logic ###
 
@@ -3329,8 +3296,7 @@ the way OODOS 1.x's `APPLE2` did, through the ROM.
 3. **Quiet.** Every card's interrupt off, every DMA channel stopped and the controller's master enable off; the
    protocol cards are left to the /RESET that follows.
 4. **MODE's APPLE written.** The bridge switches the map to the IIe's, changes the divider to ÷70/÷80 at a cycle
-   boundary, drives AMODE high and pulses /RESET. BOOTCTL's SHADOW stays 0 and EMUCTL is 0, so neither touches the
-   mode.
+   boundary, drives AMODE high and pulses /RESET. BOOTCTL's SHADOW stays 0, so it doesn't touch the mode.
 5. **The IIe's reset.** The CPU starts in emulation mode and fetches its reset vector at `$FFFC`; after /RESET the
    language card reads ROM, so the vector is the image's, in bank `$0E`, as a IIe starts at power-on.
 
@@ -3475,10 +3441,10 @@ that fetch itself:
   page's own. The ROM copies its table into RAM with the vectors.
 
 **In emulation mode** IRQ and BRK share the vector at `$00FFFE`, so the bridge can't tell an IRQ's fetch from a
-BRK's and **doesn't substitute it**: the vector comes from RAM as stored. That is OODOS 1.x's programs' case: their
-interrupts enter OODOS 2.x's code in the system area in emulation mode, which switches to native mode and reads
-**IRQWHO,** the poll's answer as an ID (bit 7 NONE if no card), to reach the same table. Apple IIe mode's IRQ is the
-IIe's own and never vectored.
+BRK's and **doesn't substitute it**: the vector comes from RAM as stored. Code that takes an IRQ there, or polls,
+reads **IRQWHO,** the poll's answer as an ID (bit 7 NONE if no card), to reach the same table. Apple IIe mode's IRQ
+is the IIe's own and never vectored. (**Removed 2026-12-04** (the owner): OODOS 1.x's programs, the emulation-mode
+case this was for.)
 
 ### NMI ###
 
@@ -3492,15 +3458,11 @@ emulation mode. Room is left for a SNES mode's way back, an NMI the bridge takes
 
 The W65C816S's **ABORTB** makes the CPU finish the instruction under way without changing its registers, then take
 the ABORT vector (`$00FFE8` native, `$00FFF8` emulation), with the return address pointing at the aborted
-instruction (its datasheet's description, read for meaning). **The bridge drives it** (the pin is pulled up on the
-CPU card, and no card reaches it), for one use in the first OO-2:
-
-- **A write to the system area from emulation mode,** with EMUCTL's SYSRO and ABORT set
-  ([the north bridge](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)): the bridge drops the write's
-  strobe and pulls ABORTB, so OODOS 2.x can end the 1.x program that wrote over its entry code.
-
-ABORT can't stop a write by itself (the bus cycle still happens), so the bridge always drops the strobe first. Later
-uses, each its own design: write protection in native mode, and a SNES mode's map.
+instruction (its datasheet's description, read for meaning). **Unused and reserved:** the pin is pulled up on the
+CPU card, and nothing drives it in the first OO-2. **Removed 2026-12-04** (the owner): its one use, the system
+area's guard for OODOS 1.x's programs (EMUCTL's SYSRO and ABORT), went with OO-1 software. Later uses, each its own
+design: write protection in native mode, and a SNES mode's map; ABORT can't stop a write by itself (the bus cycle
+still happens), so such a guard drops the strobe first.
 
 ### Two CPUs, reserved ###
 
@@ -3748,9 +3710,6 @@ software reads it a bit an address, and the paddles are timed by the 558; the VI
   latch of 10,225 (the count plus two). Which timer is whose under OODOS 2.x is OODOS's; the OO-2's system tick is the
   north bridge's timebase ([the timebase](#the-timebase)), so both timers are free for programs, as timer 1 was under
   OODOS 1.x.
-- **A 1.x program** that polls timer 1 at its OO-1 address, `$C344`, reaches it at `$00C344` through EMUCTL's IOVIEW,
-  if OODOS 2.x turns it on ([the north bridge](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)): the
-  VIA is still at offset `$40` of module 6's first 128 bytes.
 - **In Apple IIe mode** the VIA is out of sight with the rest of the card, its interrupts never seen, and the
   joystick ports unused.
 
@@ -4497,9 +4456,9 @@ oo-1's.
    client and the web page run the OO-2 once the Session can ([out of scope](#out-of-scope)).
 2. **ABORT as the chip does it.** The core models ABORT at an instruction boundary: the next instruction isn't run.
    The W65C816S finishes the instruction under way, cycles and all, leaves its registers as they were before it,
-   and pushes that instruction's own address, so RTI runs it again. The system area's guard needs that
-   ([ABORT](#abort)): the bridge pulls ABORTB in the cycle of the write it drops, and the instruction's other bus
-   cycles still happen (a 16-bit store across `$00F7FF`-`$00F800` writes its low byte). So the core samples the pin
+   and pushes that instruction's own address, so RTI runs it again; the instruction's other bus cycles still
+   happen. (The system area's guard, which needed it, was **removed 2026-12-04** with EMUCTL: nothing on the OO-2
+   pulls ABORTB now ([ABORT](#abort)), and the core keeps the chip's behaviour for a later use.) So the core samples the pin
    in every cycle, keeps the registers as they were at the instruction's start, and at its end puts them back and
    takes the vector. Tested against the datasheet's description with a test bus, since Harte's tests have no ABORT.
 3. **The Debugger stepping a 65816:** its step, its register view and its disassembler (both already written,
@@ -4507,9 +4466,8 @@ oo-1's.
 4. **The bank byte and the CPU's pins reaching the decoder.** The core already gives the decoder A16-A23 and makes an
    internal cycle an `idle()`. What the OO-2's flat map adds: bank 0 routed by the bridge as any bank, not through
    the OO-1's 16-bit `route()` (today `route_long()` sends bank 0 there); **the E pin** with every access, as VPB is
-   given now, for EMUCTL's IOVIEW and SYSRO, which act in emulation mode only
-   ([EMUCTL](#emulation-mode-the-oo-1s-io-view-and-the-system-areas-guard)); VDA and VPA with each access, so the
-   bridge's built-in wait states fall only on the cycles that have them; and the bridge's ABORTB back to the core.
+   given now; VDA and VPA with each access, so the bridge's built-in wait states fall only on the cycles that have
+   them. (**Removed 2026-12-04:** EMUCTL's use of the E pin, and the bridge's ABORTB back to the core.)
 
 The milestones below need item 1 and item 4's bank 0 and E pin first; items 2 and 3 come with interrupts
 ([the order of work](#the-order-of-work)).
@@ -4522,7 +4480,7 @@ behaviour kept by an option or a type of its own. Carry: as it is, at its new ad
 | Model | | What | Needs first |
 |---|---|---|---|
 | **The decoder** (`decoder.h`) | change | the I/O space's geometry from the bridge (64 KB, 4 KB blocks), with Apple IIe mode's `$C000` page moved past it; the `rom` space; **built-in wait states** given by the bridge with each route, the CPU's and DMA's (one on an I/O cycle, a ROM read, an aperture read and a flash read by DMA; none on an aperture write or a DMA fly-by), where today /WAIT is the only source; /TOPRAM on a bus master's cycle; the interrupt poll over 16 IDs on D(ID) in one cycle; the external grant as a cycle of its own | the core's item 4 |
-| **The north bridge** (`northbridge oo2`) | new | its register map at `$F8D000` ([its registers](#its-registers)); the decode ([module decode](#module-decode)); the boot shadow (bank 0's reads from flash page 0, BOOTCTL's SHADOW written only to 0); ROMPG0-ROMPG2 and ROMCTL's FLWE; MODE's APPLE with the ÷70/÷80 clock (the `apple` domain) and a /RESET pulse; Apple IIe mode's map in banks `$00-$05` and `$0E`, A16-A23 from the switches; **vectored IRQs** (the poll in the native IRQ fetch's first cycle, IVBASE + 4 × ID, entry 15 spurious) and IRQWHO; EMUCTL (IOVIEW, SYSRO, ABORT); the timebase as revision 4's with TBSUB in native cycles (0-10,227), MIRCTL and TBDIV; `$40-$4F` reserved. Carried from revision 4's model: the DS3231, the ATECC608B and its engine, the RTC's registers, the timebase's arithmetic, Apple II mode's I/O (`apple_io`). Not carried: the windows, VEC, MAP, HOLE, the window shadow, WAIT0-WAIT3, TURBO | the decoder; the core's items 1 and 4 (2 for EMUCTL's ABORT) |
+| **The north bridge** (`northbridge oo2`) | new | its register map at `$F8D000` ([its registers](#its-registers)); the decode ([module decode](#module-decode)); the boot shadow (bank 0's reads from flash page 0, BOOTCTL's SHADOW written only to 0); ROMPG0-ROMPG2 and ROMCTL's FLWE; MODE's APPLE with the ÷70/÷80 clock (the `apple` domain) and a /RESET pulse; Apple IIe mode's map in banks `$00-$05` and `$0E`, A16-A23 from the switches; **vectored IRQs** (the poll in the native IRQ fetch's first cycle, IVBASE + 4 × ID, entry 15 spurious) and IRQWHO; the timebase as revision 4's with TBSUB in native cycles (0-10,227), MIRCTL and TBDIV; `$40-$4F` reserved. Carried from revision 4's model: the DS3231, the ATECC608B and its engine, the RTC's registers, the timebase's arithmetic, Apple II mode's I/O (`apple_io`). Not carried: the windows, VEC, MAP, HOLE, the window shadow, WAIT0-WAIT3, TURBO | the decoder; the core's items 1 and 4 |
 | **The flash** (`flash.h`) | change | its size from its line: two 1 MB halves, even and odd bytes, 16 bits wide; the command set's addresses for the larger part; pages of 64 KB in the `rom` space; the IIe images' options write pages 4 and 5, only when their bytes change; the Session keeps the whole flash across a power cycle, as a real part keeps it and as it keeps ROM A's blocks 0-5 (built 2026-12-04) | the decoder's `rom` space |
 | **The RAM** | carry | `ram` lines; the `topram` option on the part under the top megabyte | the decoder's /TOPRAM |
 | **DMA** (`dma_controller.h`, `rev=4`) | change | ID `$84`, its block at `$F88000`; ASPACE and DSPACE (`$n3`, `$nB`): the RAM bit pulls /TOPRAM in that side's top-megabyte cycles, FLASH makes ADDR a 21-bit offset into the flash, read with one wait state, a fly-by from it to a card included (the splash's image, the IIe images); starts no take from the external grant until RDY is released. Carried: the eight channels, the poll, fly-by, WIDE, BURST, AUTO, the mirror on channel 7 | the decoder; the flash |
@@ -4553,8 +4511,8 @@ The ROM work (roadmap C6) runs beside it, on the kit's ROM.
    vectors into bank 0, turns the shadow off, shows a slot's page, and prints its banner on COM1, which a Rig's
    `wait_for` sees.
 2. **M2, interrupts and time:** vectored IRQs, IRQWHO and IVBASE; the timebase at 10.23 MHz, the RTC and the random
-   source carried; EMUCTL with the E pin; real ABORT (item 2); the Debugger (item 3). A test ROM takes a tick's
-   vectored IRQ and an ABORT from a guarded write.
+   source carried; real ABORT (item 2); the Debugger (item 3). A test ROM takes a tick's vectored IRQ. (**Removed
+   2026-12-04:** EMUCTL with the E pin, and an ABORT from a guarded write.)
 3. **M3, DMA and storage:** the controller's revision 4 with ASPACE, DSPACE and /TOPRAM; the SD card's word port. A
    test copies a flash page by DMA, fills and reads back the top megabyte's RAM, and reads a sector WIDE.
 4. **M4, the protocol and the screen:** the base, then video on it (handles, surfaces, the aperture, the text layer,
@@ -4609,7 +4567,7 @@ it ([the plan](diag.md#stages-and-order)):
 | 2 | BOOTCTL's SHADOW stuck at 1; a bad cell in bank 0's stack or system area | bridge hook; overlay |
 | 3 | A16-A23 wrong on the RAM card alone (an overlay over its parts); a data line stuck on one RAM part | overlay; overlay |
 | 4-6 | an address line stuck or shorted (24 bits, any size of block, not the OO-1's 16 KB); a part not answering (one `ram` line floated); a stuck bit for the march | overlay (the OO-1's FaultyMemory and FloatingMemory widened) |
-| 7 | the interrupt poll: an ID's line stuck low, or IRQWHO wrong; EMUCTL's SYSRO not dropping, ABORT not pulled; the RTC's BUSY stuck; the timebase's faults (MSF never set, MSF not cleared by a 1, MSS not restarted), carried; the clock wrong (a machine file with another `clock cpu`) | bridge hooks; the machine file |
+| 7 | the interrupt poll: an ID's line stuck low, or IRQWHO wrong; the RTC's BUSY stuck; the timebase's faults (MSF never set, MSF not cleared by a 1, MSS not restarted), carried; the clock wrong (a machine file with another `clock cpu`) | bridge hooks; the machine file |
 | 8 | a channel's register bit stuck; ASPACE's RAM bit ignored (/TOPRAM never pulled); a transfer that never reaches its count (channel 3's is seen first by stage 7's NB3, which borrows its terminal count; NB3's message is to name DMA as suspect, a later BIOS's); D8-D15 wrong on a word cycle only (only DMA makes word cycles: the CPU never does) | DMA hooks; overlay on word cycles |
 | 9-11 | the protocol's: READY never set, FELLBACK set, DP_MAGIC or DP_CLASS wrong, IDENTIFY disagreeing, SELFTEST's parts failing (sound's `set_faults` moved to the base), a card memory cell bad (CHECKSUM fails), the card's line dead (sound's `set_irq_dead` moved to the base) | base hooks |
 | 12-13 | an SD read error, DATAW's bytes swapped; COM2's loopback broken, the VIA's timer wrong (the OO-1's SerialFault); an ID byte read twice disagreeing (a floating bus, which needs the 65816's last fetched byte: the card is SKIPped as not fitted, since the ROM can't tell a floating card from an empty slot) | card hooks; overlays |
@@ -4671,7 +4629,7 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    the breakpoint test's address ([diag.md's What is left](diag.md#what-is-left)).
 2. **The sound firmware's later steps:** the spec's 6510 map and fuller C64 support for RSIDs, each a firmware step
    with its own corpus baseline (none scheduled).
-3. **OODOS 2.x's, its phase E1:** whether and when it sets EMUCTL's IOVIEW, SYSRO and ABORT; its interface policy;
+3. **OODOS 2.x's, its phase E1:** its interface policy;
    `DIAG` and SYSINFO; the sound card's load from an open file.
 4. **The bench's checks,** before a board is trusted: the bank byte's setup in PHI2's 41.9 ns low phase (batch 1's
    12); the read budget's assumed delays (batch 1's 13); the divider at 71.59 MHz in the bridge's part, and which part
