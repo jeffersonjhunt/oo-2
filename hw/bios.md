@@ -160,7 +160,7 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 
 | Page | Linked at | What | Used (R1) |
 |---|---|---|---|
-| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014; BIOS 0.7: 4,123; BIOS 0.8: 4,566) |
+| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014; BIOS 0.7: 4,123; BIOS 0.8: 4,569) |
 | 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF`; the OS boot (`os_boot`, BIOS 0.7) | 2,929 bytes, and the writer's 446 (BIOS 0.7: 4,680 not `$FF` in all) |
 | 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table and the boot record's copy of it (`card_build`, BIOS 0.7); Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`; BIOS 0.7: 3,416; BIOS 0.8: 3,247, the image's check moved to page 0) |
 | 3 | slot 1, `$FD0000` | the SD card (`sd_boot`; `boot_find` and `boot_load`, BIOS 0.7); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font (BIOS 0.7: 5,299 not `$FF` in all) |

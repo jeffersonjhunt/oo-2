@@ -387,7 +387,7 @@ cold:   sei
         FAR     card_table, PAGE_CARDS
         lda     #$80                   ; the OS boot, the reset's: back only when nothing was booted
         FAR     os_boot, PAGE_MONITOR
-        ; on into the monitor
+        jmp     monitor_entry          ; the monitor, the boot's console as it is (not j_monitor's afresh)
 
 ; BIOS_MONITOR's (BIOS 0.8), from either mode, whatever a booted system did with bank 0 and the cards: the system
 ; area and the interrupts afresh as the cold boot sets them (SYS_COPY, sys_init), then the console's cards (mon_cards):
