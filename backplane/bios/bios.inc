@@ -26,10 +26,11 @@
         .include "backplane.inc"
 
 ; The BIOS's version: the banner says it, and BIOS_VERSION gives it. The first kit was oo2/0.1 (the owner,
-; 2026-12-03); R2a's, with the splash and the flash update, is oo2/0.2.
+; 2026-12-03); R2a's, with the splash and the flash update, is oo2/0.2; R2b's, with the diagnostics in pages 6-7, is
+; oo2/0.3.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 2
-.define BIOS_TITLE "OO-2 BIOS 0.2"
+BIOS_MINOR      = 3
+.define BIOS_TITLE "OO-2 BIOS 0.3"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
@@ -58,6 +59,20 @@ SPLASH_PAGE     = 8                    ; the boot splash's image (hw/design.md's
 SPLASH_FLASH    = SPLASH_PAGE << 16    ;   its flash offset, as DMA_SP_FLASH addresses it
 SPLASH_SIZE     = $8000                ;   the handle it goes into, and what DMA moves: 32 KB (the image and the
                                        ;   page's erased bytes after it)
+PAGE_DIAG6      = 6                    ; the diagnostics (diag.inc): page 6 in slot 1, page 7 in slot 2, while they run
+PAGE_DIAG7      = 7
+DG_ENTRY        = ROM_SLOT1 + $10      ; page 6's entry: a JML to diag_start, A the options
+DG_SUMS         = ROM_SLOT2 + $FFC0    ; page 7's table of the flash pages' sums (romsums.py writes it)
+
+; The diagnostics' options, as BIOS_DIAG takes them in A and the Console card's switches 16-18 give them at a reset.
+DG_ASK          = $01                  ; switch 16: the interactive tests (stage 14)
+DG_LOOP         = $02                  ; switch 17: the loop, from stage 3, until a key
+DG_FULL         = $04                  ; switch 18: the full run (stage 6 over all 15 MB, four backgrounds)
+DG_OPTS         = DG_ASK | DG_LOOP | DG_FULL
+DG_SWITCH19     = $08                  ; SWR's third byte: switch 19, up for the diagnostics at a reset
+; The breakpoint test's address (stage 14): RAM the boot never touches, in the last part. The reset turns the
+; breakpoint off when BPADDR holds this address, and only then (hw/diag.md, "What is left", item 4).
+DG_BP_ADDR      = $EF5A10
 
 ; A far call: JSL far_call, then the target's 24-bit address and its flash page (core.s). The target runs with that
 ; page in its slot, returns by RTL, and the slot gets its page back. Pages 1-3 are each linked into one slot, so the
@@ -97,6 +112,11 @@ SPLASH_SIZE     = $8000                ;   the handle it goes into, and what DMA
         jmp     target
 :
 .endmacro
+.macro JEQ target
+        bne     :+
+        jmp     target
+:
+.endmacro
 
 ; Widths, with ca65 told.
 .macro A16
@@ -122,3 +142,4 @@ SPLASH_SIZE     = $8000                ;   the handle it goes into, and what DMA
 ; there). Each file's other variables are in its own .zeropage, which the link puts in the one direct page.
 .globalzp ptr, tmp, scr_on, scr_cells, scr_row, scr_col, scr_top, vblk, spl_on
 .global far_call, puts, putc, puthex, crlf, space, getc, keyhit, ms_start, ms_late, monitor_entry, scr_clear
+.global BIOS_DIAG

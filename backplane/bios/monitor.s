@@ -16,6 +16,9 @@
 ;   2000 C          call 2000 by JSL
 ;   B               the SD card's boot sector, into SECBUF, dumped
 ;   W 10000 8000 90000  write 8000 bytes of RAM from 10000 into the flash at 90000 (page 9), asked first
+;   T [F] [L] [A]   the diagnostics (pages 6-7): quick, or F full, L looping, A with the interactive tests; asked
+;                   first, since nothing in RAM is kept. T, not D: D is a hex digit (as B is, which already takes
+;                   a line that starts with it), and a dump or a deposit at D00000 up must stay typeable.
 ;
 ; A program run by R or C starts in native mode with A, X and Y 8 bits, the direct page at 0 and the data bank its
 ; own; it may use the BIOS's jump table (core.s). One called by C comes back by RTL with its stack as it found it.
@@ -147,6 +150,9 @@ items:  stz     m_pos
 :       cmp     #'W'
         bne     :+
         jmp     write
+:       cmp     #'T'
+        bne     :+
+        jmp     diag
 :       cmp     #'?'
         bne     :+
         inc     m_pos
@@ -392,6 +398,40 @@ write:  inc     m_pos
         rts
         .assert fl_len = fl_src + 3 .and fl_dst = fl_len + 3, error, "W's three numbers are one after another"
 
+; T: the diagnostics. The rest of the line is its options, letters in any order (F full, L loop, A ask); then asked,
+; and Y goes into them (BIOS_DIAG), which never come back unless pages 6-7 hold none.
+diag:   inc     m_pos
+        stz     m_n                    ; the options
+@opt:   jsr     peek
+        beq     @ask
+        inc     m_pos
+        ldx     #2
+:       cmp     f:opt_keys,x
+        beq     @set
+        dex
+        bpl     :-
+        PUTS    s_what
+        rts
+@set:   lda     f:opt_bits,x
+        ora     m_n
+        sta     m_n
+        bra     @opt
+@ask:   PUTS    s_diag
+        jsr     key
+        pha
+        jsl     putc
+        jsl     crlf
+        pla
+        and     #$DF
+        cmp     #'Y'
+        bne     @no
+        lda     m_n
+        jsl     BIOS_DIAG
+        PUTS    s_nodiag               ; back only if there are none
+        rts
+@no:    PUTS    s_notrun
+        rts
+
 ; B: the SD card's boot sector (page 3's sd_boot, through the far call: slot 1 shows page 3 for it, then page 2
 ; again), then dumped from SECBUF.
 boot:   FAR     sd_boot, PAGE_SD
@@ -422,6 +462,11 @@ boot:   FAR     sd_boot, PAGE_SD
 @done:  rts
 
 s_hello:    .byte   "monitor: ? for its commands", $0D, $0A, 0
+s_diag:     .byte   "the diagnostics: nothing in RAM is kept. Run them? (Y/N) ", 0
+s_notrun:   .byte   "diagnostics: not run", $0D, $0A, 0
+s_nodiag:   .byte   "diagnostics: none in flash pages 6-7", $0D, $0A, 0
+opt_keys:   .byte   "FLA"
+opt_bits:   .byte   DG_FULL, DG_LOOP, DG_ASK
 s_what:     .byte   "?", $0D, $0A, 0
 s_boot:     .byte   "the boot sector (LBA 0), at ", 0
 s_help:     .byte   "hex addresses, 24 bits:", $0D, $0A
@@ -431,4 +476,5 @@ s_help:     .byte   "hex addresses, 24 bits:", $0D, $0A
             .byte   " A R        run at A (JML)", $0D, $0A
             .byte   " A C        call A (JSL); its RTL comes back", $0D, $0A
             .byte   " B          read the SD card's boot sector", $0D, $0A
-            .byte   " W S L F    write L bytes of RAM from S into the flash at F", $0D, $0A, 0
+            .byte   " W S L F    write L bytes of RAM from S into the flash at F", $0D, $0A
+            .byte   " T [F L A]  the diagnostics: F full, L loop, A ask", $0D, $0A, 0

@@ -12,8 +12,8 @@
 
 # -g: debug info, so -Ln lists every label, not just the exports
 AFLAGS  = -g
-SRCS    = core.s monitor.s flash.s cards.s sd.s splash.s
-INCS    = bios.inc backplane.inc
+SRCS    = core.s monitor.s flash.s cards.s sd.s splash.s diag6.s diag7.s
+INCS    = bios.inc backplane.inc diag.inc
 BUILD  ?= .
 B       = $(BUILD)
 OBJS    = $(addprefix $(B)/,$(SRCS:.s=.o))
@@ -21,16 +21,18 @@ ROM     = $(B)/bios.rom
 CHIPS   = $(B)/bios-even.rom $(B)/bios-odd.rom
 
 # Linked to a temporary file and renamed, so a failed link leaves no bios.rom; ld65's warnings are kept beside it
-# (bios.rom.warn), which `check` fails on. Then the flash's two halves, a file each for a programmer.
+# (bios.rom.warn), which `check` fails on. romsums.py writes the flash's sums into page 7 (the diagnostics' stage 1
+# checks them) before the rename. Then the flash's two halves, a file each for a programmer.
 .DELETE_ON_ERROR:
 all: $(ROM) $(CHIPS)
 
 $(B):
 	mkdir -p $@
 
-$(ROM): $(OBJS) bios.cfg
+$(ROM): $(OBJS) bios.cfg romsums.py
 	ld65 -C bios.cfg $(OBJS) -o $(ROM).tmp -Ln $(ROM).lbl 2> $(ROM).warn || { cat $(ROM).warn; exit 1; }
 	@cat $(ROM).warn
+	python3 -I romsums.py $(ROM).tmp
 	mv $(ROM).tmp $(ROM)
 
 $(B)/bios-odd.rom: $(B)/bios-even.rom
