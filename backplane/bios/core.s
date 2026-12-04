@@ -16,14 +16,18 @@
 ;   4. the bridge (IVBASE, the ROM's pages, the flash's write enable off), DMA (every channel stopped, the master
 ;      enable on), COM1 (19,200 8-N-1, its receive interrupt), the USB keyboard's interrupt and Pause/Break; then
 ;      interrupts on;
-;   5. the rest, in the drivers' pages by far calls: the video card's console and the boot splash (page 2), the
-;      banner, the card table (page 2), then the monitor (page 1).
+;   5. the rest, in the drivers' pages by far calls: the sound card (page 2), the video card's console and the boot
+;      splash with its sound (page 2), the banner, the card table (page 2), then the monitor (page 1).
+;
+; The sound card's commands are here too, in the fixed page, as the console's bell (BEL), the jump table's BEEP and
+; STOP, Break and the drivers' pages all reach them: snd_call sends a record into its command ring and waits for the
+; REPLY (hw/bios.md, "The sound card").
 
         .include "bios.inc"
 
         .export BIOS_COLD, BIOS_MONITOR, BIOS_PUTC, BIOS_GETC, BIOS_KEYHIT, BIOS_PUTHEX, BIOS_FARCALL, BIOS_VERSION
-        .export BIOS_DIAG, scr_out, diag_enter
-        .import video_init, card_table, monitor
+        .export BIOS_DIAG, BIOS_BEEP, BIOS_STOP, scr_out, diag_enter
+        .import video_init, card_table, monitor, sound_init
 
 SER_MODULE      = (SER - IO_BASE) / IO_BLOCK     ; 6: the serial card's IRQ entry
 USB_MODULE      = (USB - IO_BASE) / IO_BLOCK     ; $B: the USB card's
@@ -32,6 +36,8 @@ SCR_ROWS        = 30                   ; the text layer: 80 x 30 cells of a char
 SCR_COLS        = 80
 SCR_PITCH       = SCR_COLS * 2
 TIMEOUT_MS      = 1000                 ; how long any wait waits (the device protocol's READY: 1 s)
+BEEP_HZ         = 800                  ; BIOS_BEEP's pitch, the OO-1's ($C818's X = $A2)
+SND_TAG         = $5A                  ; the tag of the core's sound commands
 VSCROLL_AT      = VIDEO_L0_VSCROLL - VIDEO  ; layer 0's VSCROLL, an offset into the video card's block
 
 ; --- the direct page ----------------------------------------------------------------------------------------------
@@ -58,6 +64,17 @@ scr_cur:        .res    3              ; a cell's aperture address (scr_at)
 scr_curch:      .res    1              ; what `cursor` puts in the cursor's cell
 vblk:           .res    3              ; the video card's block, for VSCROLL and SPLASH
 spl_on:         .res    1              ; bit 7: the splash is playing, its handle to free once SPLASH reads 0
+; The sound card's, used with D = BIOS_DP alone (the bell switches to it, so the diagnostics' direct page is never
+; touched): past the core's console variables, which the diagnostics keep below $40 in theirs.
+snd_on:         .res    1              ; bit 7: the card is up (cards.s's sound_init); bit 6: the boot sound loaded
+snd_head:       .res    2              ; DP_CMDHEAD as the BIOS last wrote it
+snd_tail:       .res    2              ; DP_EVTTAIL as the BIOS last wrote it
+snd_cmd:        .res    3              ; the record snd_call sends
+snd_rec:        .res    2              ; a record's length, 4-byte aligned
+snd_ptr:        .res    3              ; into the card's rings
+snd_want:       .res    1              ; the event kind snd_wait waits for
+snd_buf:        .res    12             ; a record built at run time: BEEP's
+        .assert * <= $40, error, "the core's direct page variables must stay below $40 (the diagnostics' start there)"
 
 ; --- the jump table, at $FF0000 -----------------------------------------------------------------------------------
 ; PROVISIONAL (the owner, 2026-12-03: the plan's decision 3). The BIOS's own entries for programs the monitor runs,
@@ -77,6 +94,9 @@ BIOS_FARCALL:   jml     far_call       ; $FF0018: the far call: JSL, then the ta
 BIOS_VERSION:   jml     j_version      ; $FF001C: A the BIOS's major version, X its minor
 BIOS_DIAG:      jml     diag_enter     ; $FF0020: the diagnostics, A the options (DG_ASK, DG_LOOP, DG_FULL); they never
                                        ;   come back, but with carry set if pages 6-7 hold none
+BIOS_BEEP:      jml     j_beep         ; $FF0024: the sound card's BEEP, 800 Hz for A x 10 ms (A = 0: 250 ms); carry
+                                       ;   set if there is no sound card, or it refused or didn't answer
+BIOS_STOP:      jml     j_stop         ; $FF0028: the sound card's STOP: every sound stopped; carry set as BEEP's
 
 ; A jump table entry's gate: the BIOS's direct page for the call, the caller's back after.
 .macro GATE routine
@@ -95,6 +115,8 @@ j_putc:         GATE    putc
 j_getc:         GATE    getc
 j_keyhit:       GATE    keyhit
 j_puthex:       GATE    puthex
+j_beep:         GATE    snd_beep
+j_stop:         GATE    snd_stop
 j_version:      lda     #BIOS_MINOR
                 tax
                 lda     #BIOS_MAJOR
@@ -320,8 +342,10 @@ cold:   sei
         lda     #USB_NMI_PAUSE
         sta     f:USB_KBCFG
 :       cli
-        ; 5. The rest. COM1 starts on a fresh line before the screen is up.
+        ; 5. The rest. COM1 starts on a fresh line before the screen is up. The sound card first: the splash, at the
+        ;    end of video_init, loads its sound into it.
         jsl     crlf
+        FAR     sound_init, PAGE_CARDS
         FAR     video_init, PAGE_CARDS
         PUTS    banner
         FAR     card_table, PAGE_CARDS
@@ -364,13 +388,14 @@ brk_entry:
         jsl     crlf
         jml     monitor_entry
 
-; NMI in native mode (the system area's nmi_n): the USB card's Pause/Break or the Console card's breakpoint. Where
-; the CPU was, then the monitor.
+; NMI in native mode (the system area's nmi_n): the USB card's Pause/Break or the Console card's breakpoint. The
+; sound card quieted (Break stops every sound, the splash's among them), then where the CPU was, then the monitor.
 nmi_entry:
         AXY16
         pea     BIOS_DP
         pld
         AXY8
+        jsr     snd_quiet
         PUTS    s_break
         lda     4,s
         jsl     puthex
@@ -493,7 +518,10 @@ putc:   pha
         beq     @wait
         lda     1,s
         sta     f:COM1 + UART_THR
-        bit     scr_on
+        cmp     #$07
+        bne     :+
+        jsr     bell                   ; BEL: the sound card's bell too (the terminal rings its own)
+:       bit     scr_on
         bpl     @done
         jsr     scr_putc
 @done:  pla
@@ -742,6 +770,243 @@ getc:   jsl     keyhit
         pla
 @got:   rtl
 
+; --- the sound card -----------------------------------------------------------------------------------------------
+; The sound card (module $A, SOUND) on the device protocol (hw/design.md, "Sound"; hw/bios.md, "The sound card").
+; cards.s's sound_init finds it at the boot (its ID read twice, DP_MAGIC, the sound class), strobes its CTRL's RESET
+; (both rings empty, every head and tail 0) and waits for READY; then snd_on's bit 7 says it is up, and the bell,
+; BEEP and STOP reach it. With no card, or one that didn't come up, they do nothing: BEL rings only the terminal's
+; bell, and BEEP and STOP return carry set. One command at a time, each REPLY waited for, so the command ring always
+; has room; the events that aren't the one waited for (a BELL's BEEP_DONE) are passed over.
+
+; bell: BEL's: the card's BELL, if it is up. A, X and Y kept; any direct page (the BIOS's for the call).
+bell:   pha
+        phx
+        phy
+        phd
+        pea     BIOS_DP
+        pld
+        bit     snd_on
+        bpl     @done
+        lda     #<c_bell
+        sta     snd_cmd
+        lda     #>c_bell
+        sta     snd_cmd + 1
+        lda     #^c_bell
+        sta     snd_cmd + 2
+        jsr     snd_call
+@done:  pld
+        ply
+        plx
+        pla
+        rts
+
+; snd_beep (BIOS_BEEP's, D = BIOS_DP): BEEP, 800 Hz for A x 10 ms (0: 250 ms), at the card's default volume. Carry
+; clear: the card took it. X and Y kept. RTL.
+snd_beep:
+        phx
+        phy
+        bit     snd_on
+        bpl     snd_none
+        A16
+        and     #$00FF
+        bne     :+
+        lda     #25                    ; 0: 250 ms
+:       asl     a                      ; x 10: x 2, plus x 8
+        sta     snd_buf + DP_CR_ARGS + 2
+        asl     a
+        asl     a
+        clc
+        adc     snd_buf + DP_CR_ARGS + 2
+        sta     snd_buf + DP_CR_ARGS + 2 ; +2-3 the length in ms
+        lda     #BEEP_HZ
+        sta     snd_buf + DP_CR_ARGS   ; +0-1 the pitch
+        lda     #SOUND_BEEP | (5 << 8)
+        sta     snd_buf                ; the op, the arguments' length,
+        lda     #SND_TAG
+        sta     snd_buf + DP_CR_TAG    ;   the tag, no flags
+        A8
+        stz     snd_buf + DP_CR_ARGS + 4 ; +4 the volume: the default
+        lda     #<(BIOS_DP + snd_buf)
+        sta     snd_cmd
+        lda     #>(BIOS_DP + snd_buf)
+        sta     snd_cmd + 1
+        stz     snd_cmd + 2            ; bank 0
+        bra     snd_go
+
+; snd_stop (BIOS_STOP's, D = BIOS_DP): the protocol's STOP: every sound stopped (tunes, music, effects, MOD, streams,
+; the beep, the boot sound). Carry as snd_beep's. X and Y kept. RTL.
+snd_stop:
+        phx
+        phy
+        bit     snd_on
+        bpl     snd_none
+        lda     #<c_stop
+        sta     snd_cmd
+        lda     #>c_stop
+        sta     snd_cmd + 1
+        lda     #^c_stop
+        sta     snd_cmd + 2
+snd_go: jsr     snd_call
+        ply
+        plx
+        rtl
+snd_none:
+        ply
+        plx
+        sec
+        rtl
+
+; snd_quiet (Break's): the card's CTRL's RESET, if it is up: every sound stops at once, the rings are emptied (a
+; record half written is never published), and the BIOS's view of them starts again at 0. D = BIOS_DP; A changed.
+snd_quiet:
+        bit     snd_on
+        bpl     :+
+        lda     #DP_CTRL_RESET
+        sta     f:SOUND + DP_CTRL
+        stz     snd_head
+        stz     snd_head + 1
+        stz     snd_tail
+        stz     snd_tail + 1
+:       rts
+
+; snd_call: the record at [snd_cmd] to the card, then its REPLY (snd_wait). Carry clear: the REPLY came with status 0.
+; Carry set: A the REPLY's status, or $FF if none came within 1 s. D = BIOS_DP; X and Y changed. RTS, and snd_send and
+; snd_wait the same; the drivers' pages reach the three by JSL, through snd_call_l, snd_send_l and snd_wait_l.
+snd_call_l:
+        jsr     snd_call
+        rtl
+snd_send_l:
+        jsr     snd_send
+        rtl
+snd_wait_l:
+        jsr     snd_wait
+        rtl
+snd_call:
+        jsr     snd_send
+        lda     #DP_EV_REPLY
+        ; on into snd_wait
+
+; snd_wait: events taken from the card's ring until one of kind A, the others passed over, 1 s at most. Carry clear:
+; it came with status 0 (A 0). Carry set: A its status, or $FF if none came.
+snd_wait:
+        sta     snd_want
+        jsl     ms_start
+@poll:  lda     f:SOUND + DP_EVTHEAD   ; the low byte latches the high
+        cmp     snd_tail
+        bne     @got
+        lda     f:SOUND + DP_EVTHEAD + 1
+        cmp     snd_tail + 1
+        bne     @got
+        jsl     ms_late
+        bcc     @poll
+        lda     #$FF
+        rts                            ; (carry set: late)
+@got:   A16
+        lda     snd_tail
+        clc
+        adc     #.loword(SOUND + DP_EVTRING)
+        sta     snd_ptr
+        A8
+        lda     #^SOUND
+        sta     snd_ptr + 2
+        lda     [snd_ptr]
+        cmp     #DP_WRAP
+        bne     @rec
+        stz     snd_tail               ; the wrap marker: on from 0
+        stz     snd_tail + 1
+        bra     @poll
+@rec:   ldy     #DP_ER_LEN
+        lda     [snd_ptr],y
+        clc
+        adc     #DP_ER_HDR + DP_ALIGN - 1
+        and     #<(-DP_ALIGN)
+        sta     snd_rec                ; 8 + LEN, rounded up to 4
+        lda     #0
+        rol     a
+        sta     snd_rec + 1
+        ldy     #DP_ER_STATUS
+        lda     [snd_ptr],y
+        tax                            ; its status
+        lda     [snd_ptr]              ; its kind
+        tay
+        A16
+        lda     snd_tail
+        clc
+        adc     snd_rec
+        and     #DP_EVT_SIZE - 1
+        sta     snd_tail
+        A8
+        lda     snd_tail
+        sta     f:SOUND + DP_EVTTAIL
+        lda     snd_tail + 1
+        sta     f:SOUND + DP_EVTTAIL + 1 ; the room given back
+        cpy     snd_want
+        bne     @poll
+        txa
+        cmp     #1                     ; carry set: a status not 0
+        rts
+
+; snd_send: the record at [snd_cmd] into the command ring at snd_head, a wrap marker first if it wouldn't fit before
+; the ring's end (the protocol's rule), then DP_CMDHEAD, its high byte the doorbell.
+snd_send:
+        ldy     #DP_CR_LEN
+        lda     [snd_cmd],y
+        clc
+        adc     #DP_CR_HDR + DP_ALIGN - 1
+        and     #<(-DP_ALIGN)
+        sta     snd_rec                ; 4 + LEN, rounded up to 4
+        lda     #0
+        rol     a
+        sta     snd_rec + 1
+        A16
+        lda     snd_head
+        clc
+        adc     snd_rec
+        cmp     #DP_CMD_SIZE + 1
+        A8
+        bcc     @fits
+        jsr     snd_cptr               ; no room before the end: the marker, and on from 0
+        lda     #DP_WRAP
+        sta     [snd_ptr]
+        stz     snd_head
+        stz     snd_head + 1
+@fits:  jsr     snd_cptr
+        ldy     #DP_CR_LEN
+        lda     [snd_cmd],y
+        clc
+        adc     #DP_CR_HDR
+        tax                            ; the header and the arguments
+        ldy     #0
+:       lda     [snd_cmd],y
+        sta     [snd_ptr],y
+        iny
+        dex
+        bne     :-
+        A16
+        lda     snd_head
+        clc
+        adc     snd_rec
+        and     #DP_CMD_SIZE - 1
+        sta     snd_head
+        A8
+        lda     snd_head
+        sta     f:SOUND + DP_CMDHEAD
+        lda     snd_head + 1
+        sta     f:SOUND + DP_CMDHEAD + 1 ; the doorbell
+        rts
+
+; snd_ptr at the command ring's snd_head.
+snd_cptr:
+        A16
+        lda     snd_head
+        clc
+        adc     #.loword(SOUND + DP_CMDRING)
+        sta     snd_ptr
+        A8
+        lda     #^SOUND
+        sta     snd_ptr + 2
+        rts
+
 ; --- time ---------------------------------------------------------------------------------------------------------
 ; ms_start: note the bridge's millisecond count. ms_late: carry set once TIMEOUT_MS have passed since. A, X and Y
 ; kept. The count is read with 8-bit loads, MS0 first, which latches the rest (hw/design.md, "The timebase").
@@ -774,6 +1039,8 @@ banner:         .byte   BIOS_TITLE, $0D, $0A, 0
 s_brk:          .byte   $0D, $0A, "BRK at ", 0
 s_break:        .byte   $0D, $0A, "Break at ", 0
 s_own:          .byte   $0D, $0A, "BIOS: a far call into its own slot, to ", 0
+c_bell:         .byte   SOUND_BELL, 0, SND_TAG, 0      ; the console's bell, from the card's flash
+c_stop:         .byte   DP_STOP, 0, SND_TAG, 0         ; every sound stopped
 s_ask:          .byte   $0D, $0A, "OO-2: the diagnostics? CONT or Y within 5 s; any other key boots", $0D, $0A, 0
 s_nodiag:       .byte   "OO-2: no diagnostics in flash pages 6-7", $0D, $0A, 0
 dg_sig:         .byte   "OO2DIAG"              ; pages 6 and 7 start with it, then their digit

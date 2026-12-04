@@ -5,16 +5,16 @@
 
 Writes, into the linked image, page 7's table at its offset $FFC0: for each of pages 0-11, the 32-bit sum (modulo
 2^32) of the page's little-endian 16-bit words, low byte first; page 7's own sum covers $0000-$FFBF, the table
-left out. Pages 4-5 (the user's Apple IIe images) and 9-11 (free; the flash update may write them) aren't the build's
-to sum: their entries stay $FFFFFFFF, which stage 1 reads as "not summed". The sums are what diag6.s's SUMPAGE adds
-up through slot 0, word by word.
+left out; pages 9-10 (the splash's sound, BIOS 0.4) are the build's too. Pages 4-5 (the user's Apple IIe images) and
+11 (free; the flash update may write it) aren't the build's to sum: their entries stay $FFFFFFFF, which stage 1 reads
+as "not summed". The sums are what diag6.s's SUMPAGE adds up through slot 0, word by word.
 """
 
 import sys
 
 PAGE = 0x10000
 TABLE = 7 * PAGE + 0xFFC0
-SUMMED = (0, 1, 2, 3, 6, 7, 8)
+SUMMED = (0, 1, 2, 3, 6, 7, 8, 9, 10)
 PAGES = 12
 
 

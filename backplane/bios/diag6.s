@@ -309,8 +309,9 @@ ok:     sep     #$20
         .a8
 .endmacro
 
-; The pages' sums: page 7's to its table ($FFC0), the BIOS's own pages checked; pages 4-5 (the user's IIe images) and
-; 9-11 (free: the flash update writes them) read and not checked, since nothing but the user decides what they hold.
+; The pages' sums: page 7's to its table ($FFC0), the BIOS's own pages checked (0-3, 6-8, and 9-10, the splash's
+; sound, since BIOS 0.4); pages 4-5 (the user's IIe images) and 11 (free: the flash update writes it) read and not
+; checked, since nothing but the user decides what they hold.
 SUM_LEN         = $10000
 SUM7_LEN        = .loword(DG_SUMS)
 
@@ -414,8 +415,8 @@ ds_sums:  SUMPAGE 0, SUM_LEN, 1
         SUMPAGE 6, SUM_LEN, 1
         SUMPAGE 7, SUM7_LEN, 1
         SUMPAGE 8, SUM_LEN, 1
-        SUMPAGE 9, SUM_LEN, 0
-        SUMPAGE 10, SUM_LEN, 0
+        SUMPAGE 9, SUM_LEN, 1
+        SUMPAGE 10, SUM_LEN, 1
         SUMPAGE 11, SUM_LEN, 0
         lda     #PAGE_MONITOR          ; slot 0 as the BIOS leaves it
         sta     f:NB_ROMPG0
@@ -1400,7 +1401,7 @@ stage1: lda     #1
         jsl     dg_fail_t
         bra     @sums
 :       jsl     dg_pass_t
-@sums:  TEST    "SUMS: PAGES 0-3 (THE BIOS), 6-7 (THESE), 8 (THE SPLASH)"
+@sums:  TEST    "SUMS: PAGES 0-3 (THE BIOS), 6-7 (THESE), 8-10 (THE SPLASH, ITS SOUND)"
         lda     dg_flags
         and     #DF_PAGE
         beq     :+
@@ -1418,7 +1419,7 @@ stage1: lda     #1
         jsl     dg_crlf
         bra     @user
 :       jsl     dg_pass_t
-@user:  TEST    "PAGES 4-5 AND 9-11 READ, NOT SUMMED (THE USER'S)"
+@user:  TEST    "PAGES 4-5 AND 11 READ, NOT SUMMED (THE USER'S)"
         jsl     dg_info_t
         jml     dg_stage_end
 

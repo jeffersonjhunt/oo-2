@@ -36,6 +36,7 @@ cnt:            .res    2              ; a loop's count
 keep_tc:        .res    1              ; bit 7: tc_of leaves the terminal count set (NB3)
 sub1:           .res    2              ; NB5: TBSUB at the first change (after ms1)
 sub2:           .res    2              ;   and at the second
+snd_ok:         .res    1              ; bit 7: stage 10 found the sound card up, so stage 14 may play its tones
 
 ; --- the page's header -----------------------------------------------------------------------------------------------
         .segment "DIAG7"
@@ -833,7 +834,7 @@ proto:  stz     pr_ok
         and     #DP_F_SELFTEST
         bne     :+
         SKIPS   "THE CARD HAS NONE"
-        bra     @p6
+        brl     @p6
 :       CALL    c_selftest
         bcc     :+
         jmp     @nocmd
@@ -841,10 +842,19 @@ proto:  stz     pr_ok
         ora     f:DG_EV + DP_ER_DATA + 5
         ora     f:DG_EV + DP_ER_DATA + 6
         ora     f:DG_EV + DP_ER_DATA + 7
-        bne     :+
-        jsl     dg_pass_t
+        bne     @p5bad
+        lda     dg_cls                 ; sound's: every one of its four parts tested
+        cmp     #DP_CLASS_SOUND
+        bne     @p5ok
+        lda     f:DG_EV + DP_ER_DATA
+        and     #SOUND_PARTS
+        cmp     #SOUND_PARTS
+        beq     @p5ok
+        FAILH   "SELFTEST TESTED ONLY THESE OF ITS FOUR PARTS: $"
         bra     @p6
-:       jsl     dg_fail_t
+@p5ok:  jsl     dg_pass_t
+        bra     @p6
+@p5bad: jsl     dg_fail_t
         jsr     st_parts
 @p6:    ; P6: the event path: DP_IEN's EVT, a NOP's REPLY pulls the line (the poll's bit, IRQWHO the module); read,
         ; the line lets go.
@@ -918,7 +928,7 @@ poll_low:
         rts
 bits7:  .byte   $01, $02, $04, $08, $10, $20, $40, $80
 
-; st_parts: SELFTEST's failed parts, a line each by name where the class has one.
+; st_parts: SELFTEST's failed parts, a line each by name where the class has one (video's three, sound's four).
 st_parts:
         lda     f:DG_EV + DP_ER_DATA + 4
         sta     dg_t
@@ -926,20 +936,30 @@ st_parts:
 @bit:   lsr     dg_t
         bcc     @next
         DPUTS   "      PART "
+        stx     dg_u                   ; the part's number, and its name's index in parts (video's 0-2, sound's 3-6)
         lda     dg_cls
         cmp     #DP_CLASS_VIDEO
-        bne     @num
+        bne     :+
         cpx     #3
         bcs     @num
-        phx
+        bra     @name
+:       cmp     #DP_CLASS_SOUND
+        bne     @num
+        cpx     #4
+        bcs     @num
         txa
+        clc
+        adc     #3
+        sta     dg_u
+@name:  phx
+        lda     dg_u
         asl     a
         tax
-        lda     f:vparts,x
+        lda     f:parts,x
         sta     ptr
-        lda     f:vparts + 1,x
+        lda     f:parts + 1,x
         sta     ptr + 1
-        lda     #^vparts
+        lda     #^parts
         sta     ptr + 2
         jsl     dg_puts
         plx
@@ -950,7 +970,7 @@ st_parts:
         jsl     dg_crlf
 @next:  inx
         cpx     #8
-        bne     @bit
+        JNE     @bit
         lda     f:DG_EV + DP_ER_DATA + 5
         ora     f:DG_EV + DP_ER_DATA + 6
         ora     f:DG_EV + DP_ER_DATA + 7
@@ -958,10 +978,16 @@ st_parts:
         DPUTS   "      AND PARTS PAST 7"
         jsl     dg_crlf
 :       rts
-vparts:     .word   .loword(vp0), .loword(vp1), .loword(vp2)
+parts:      .word   .loword(vp0), .loword(vp1), .loword(vp2)
+            .word   .loword(sp0), .loword(sp1), .loword(sp2), .loword(sp3)
 vp0:        .byte   "VIDEO_T_MEMORY (CARD MEMORY)", 0
 vp1:        .byte   "VIDEO_T_LINES (THE LINE BUFFERS, THE PALETTE)", 0
 vp2:        .byte   "VIDEO_T_DRAW (THE DRAW ENGINE)", 0
+sp0:        .byte   "SOUND_T_STORE (THE STORE, 8 MB)", 0
+sp1:        .byte   "SOUND_T_WAVE (THE ES5503'S WAVE RAM)", 0
+sp2:        .byte   "SOUND_T_SIDS (THE SIDS)", 0
+sp3:        .byte   "SOUND_T_CODEC (THE CODEC'S LOOP)", 0
+SOUND_PARTS = SOUND_T_STORE | SOUND_T_WAVE | SOUND_T_SIDS | SOUND_T_CODEC
 
 ; p_end: P7: FREEALL, then CTRL's RESET, so the boot finds the card as a power-on leaves it.
 p_end:  TEST    "P7 FREEALL AND RESET"
@@ -1063,6 +1089,7 @@ dg_stage9:
 dg_stage10:
         lda     #10
         jsl     dg_stage_begin
+        stz     snd_ok
         lda     #10
         sta     dg_mod
         lda     #DP_CLASS_SOUND
@@ -1070,7 +1097,19 @@ dg_stage10:
         sta     dg_cls
         lda     #SOUND_ID_V3
         sta     pr_id
-        bra     generic
+        jsr     card_present
+        bcs     :+
+        jml     dg_stage_end
+:       jsr     proto                  ; P1-P6, P5 the four parts by name
+        bit     pr_ok
+        bpl     :+
+        lda     #$80
+        sta     snd_ok
+        jsr     sound_tests
+        jsr     p_end
+        jml     dg_stage_end
+:       jsr     p_reset
+        jml     dg_stage_end
 dg_stage11:
         lda     #11
         jsl     dg_stage_begin
@@ -1106,6 +1145,153 @@ card_present:
         SKIPS   "NOT THERE: ITS ID BYTE ISN'T READ TWICE ALIKE"
         clc
         rts
+
+; --- sound's own tests --------------------------------------------------------------------------------------------
+; S1: a short stream's rate. S_MS of 48 kHz 16-bit mono silence (S_BYTES, from stage 8's RAM, zeroed) by STREAM_OPEN,
+; STREAM_DATA (fed by DMA channel 4, WIDE) and STREAM_END, which starts it: the card plays it on the codec's clock,
+; and its STREAM_ENDED comes when the last frame has played. The native cycles from STREAM_END's REPLY to it, by the
+; timebase, against S_MS's at HZ, within S_TOL; and its frames all played. A codec whose clock is wrong plays it
+; early or late by as much (25% fast: about 160 ms).
+S_MS            = 200                              ; the stream's length, ms
+S_RATE          = 48000                            ; its rate (the codec's), mono, 16-bit
+S_FRAMES        = S_RATE * S_MS / 1000             ; 9,600
+S_BYTES         = S_FRAMES * 2                     ; 19,200
+S_CYC           = (HZ * S_MS + 500) / 1000         ; 2,045,454 native cycles
+S_TOL           = (HZ + 100) / 200                 ; 5 ms: 51,136 cycles (2.5%), past the card's start and its event
+H_STREAM        = $7D03
+        .assert S_BYTES < $10000, error, "S1's stream is one DMA run"
+        .assert S_TOL < $10000, error, "in_range's tolerance is 16 bits"
+
+sound_tests:
+        TEST    "S1 A STREAM: 200 MS AT 48 KHZ, AGAINST THE TIMEBASE"
+        AXY16                          ; its data: silence
+        lda     #0
+        ldx     #S_BYTES - 2
+:       sta     f:DG_DMA_A,x
+        dex
+        dex
+        bpl     :-
+        AXY8
+        SETP    dg_q, c_sopen
+        jsr     p_reply
+        JCS     @cmd
+        SETP    dg_q, c_sdata
+        jsr     p_reply
+        JCS     @cmd
+        jsr     s_xfer
+        bcc     :+
+        FAILS   "STREAM_DATA'S TRANSFER DIDN'T END"
+        brl     @close
+:       SETP    dg_q, c_send
+        jsr     p_reply
+        JCS     @cmd
+        jsr     stamp                  ; it plays from here
+        lda     #SOUND_EV_STREAM_ENDED
+        jsr     p_until
+        bcc     :+
+        FAILS   "NO STREAM_ENDED"
+        brl     @close
+:       jsr     elapsed
+        lda     f:DG_EV + DP_ER_DATA + 2 ; its frames played: all of them
+        cmp     #<S_FRAMES
+        JNE     @frames
+        lda     f:DG_EV + DP_ER_DATA + 3
+        cmp     #>S_FRAMES
+        bne     @frames
+        LIMIT   S_CYC, S_TOL
+        jsr     in_range
+        bcc     :+
+        jsl     dg_fail_t
+        DPUTS   "      IT TOOK "
+        jsl     dg_dec
+        DPUTS   " CYCLES (THE CODEC'S CLOCK)"
+        jsl     dg_crlf
+        bra     @close
+:       jsl     dg_pass_t
+        bra     @close
+@frames:
+        FAILS   "NOT EVERY FRAME PLAYED"
+        bra     @close
+@cmd:   FAILS   "A COMMAND FAILED"
+@close: SETP    dg_q, c_sclose
+        jsr     p_reply
+        rts
+
+; s_xfer: the open transfer (STREAM_DATA's) fed S_BYTES from DG_DMA_A by channel 4 (WIDE where the card takes words),
+; then its XFERDONE (NEEDs passed over). Carry clear: the terminal count, and XFERDONE with status 0.
+s_xfer: lda     #<DG_DMA_A
+        sta     f:DMA_ADDR + DMA_B4
+        lda     #>DG_DMA_A
+        sta     f:DMA_ADDR + DMA_B4 + 1
+        lda     #^DG_DMA_A
+        sta     f:DMA_ADDR + DMA_B4 + 2
+        lda     #0
+        sta     f:DMA_ASPACE + DMA_B4
+        lda     #<S_BYTES
+        sta     f:DMA_COUNT + DMA_B4
+        lda     #>S_BYTES
+        sta     f:DMA_COUNT + DMA_B4 + 1
+        lda     #DMA_DEMAND_OUT
+        sta     f:DMA_MODE + DMA_B4
+        lda     pr_feat
+        and     #DP_F_WIDE
+        beq     :+
+        lda     #DMA_WIDE
+:       ora     dg_mod
+        sta     f:DMA_CARD + DMA_B4
+        lda     #DMA_CH4
+        sta     f:DMA_STATUS
+        lda     #DMA_ENABLE
+        sta     f:DMA_CTRL + DMA_B4
+        ldy     #DP_CTRL
+        lda     #DP_CTRL_DRQ
+        sta     [dg_blk],y
+        lda     #DMA_CH4
+        jsr     tc_of
+        php
+        ldy     #DP_CTRL
+        lda     #0
+        sta     [dg_blk],y
+        lda     #DMA_NONE
+        sta     f:DMA_CARD + DMA_B4
+        plp
+        bcs     :+
+        lda     #DP_EV_XFERDONE
+        jmp     p_until
+:       rts
+
+; p_reply: send the record at [dg_q], then wait for its REPLY, the class's events (a stream's NEED) passed over.
+; Carry clear: the REPLY, status 0. p_until: the same wait for an event of kind A, without the send.
+p_reply:
+        jsr     p_send
+        lda     #DP_EV_REPLY
+p_until:
+        sta     dg_w
+:       jsr     p_event
+        beq     @none                  ; none within 1 s
+        cmp     dg_w
+        bne     :-
+        lda     f:DG_EV + DP_ER_STATUS
+        cmp     #1                     ; carry set: a status not 0
+        rts
+@none:  sec
+        rts
+
+c_sopen:    CMD     SOUND_STREAM_OPEN, $C1, 15
+            .word   H_STREAM
+            .byte   0                  ; raw PCM
+            .word   S_RATE
+            .byte   $02                ; 16-bit, mono
+            .dword  $10000             ; the ring: 64 KB
+            .faraddr 0                 ; the chunk: the default, 32 KB
+            .word   0                  ; the prebuffer: the default (STREAM_END starts it sooner)
+c_sdata:    CMD     SOUND_STREAM_DATA, $C2, 6
+            .word   H_STREAM
+            .dword  S_BYTES
+c_send:     CMD     SOUND_STREAM_END, $C3, 2
+            .word   H_STREAM
+c_sclose:   CMD     SOUND_STREAM_CLOSE, $C4, 2
+            .word   H_STREAM
 
 ; --- video's own tests --------------------------------------------------------------------------------------------
 ; V1: the aperture: a mappable handle given an address by MEM_HOST, 4 KB written and read back through it, and its
@@ -3264,6 +3450,47 @@ dg_stage14:
         sep     #$10
         .i8
         jsr     yes_no
+        ; The sound card's tones, if stage 10 found it up: 500 Hz, 1 kHz and 2 kHz, 0.3 s each, then asked.
+        bit     snd_ok
+        bmi     :+
+        jmp     @bp
+:
+        TEST    "I4 THE SOUND CARD: 500 HZ, 1 KHZ, 2 KHZ, 0.3 S EACH"
+        jsr     ask_line
+        DPUTS   "LISTEN"
+        jsl     dg_crlf
+        lda     #10
+        sta     dg_mod
+        jsr     p_open
+        jsr     p_reset
+        ldx     #0
+@tone:  phx
+        lda     f:tones,x
+        sta     f:DG_CMD + DP_CR_ARGS
+        lda     f:tones + 1,x
+        sta     f:DG_CMD + DP_CR_ARGS + 1
+        ldx     #DP_CR_ARGS - 1        ; BEEP's header, its length and volume (the pitch just set)
+:       lda     f:c_tone,x
+        sta     f:DG_CMD,x
+        dex
+        bpl     :-
+        ldx     #2
+:       lda     f:c_tone + DP_CR_ARGS + 2,x
+        sta     f:DG_CMD + DP_CR_ARGS + 2,x
+        dex
+        bpl     :-
+        SETP    dg_q, DG_CMD
+        jsr     p_reply
+        bcs     :+
+        lda     #SOUND_EV_BEEP_DONE    ; its end
+        jsr     p_until
+:       plx
+        inx
+        inx
+        cpx     #6
+        bne     @tone
+        jsr     p_reset
+        jsr     yes_no
 @bp:    ; The breakpoint: armed for a read at DG_BP_ADDR, the read halts the CPU until CONT; then HIT, LADDR, LDATA.
         lda     #$0E
         jsl     dg_probe
@@ -3324,6 +3551,12 @@ dg_stage14:
         lda     #CONSOLE_ST_HIT
         sta     f:CONSOLE_STATUS
         jml     dg_stage_end
+
+tones:      .word   500, 1000, 2000
+c_tone:     CMD     SOUND_BEEP, $C5, 5
+            .word   0                  ; the pitch (tones')
+            .word   300                ; 0.3 s
+            .byte   0                  ; the default volume
 
 CONSOLE_ST_HIT    = $02                ; STATUS: the breakpoint matched (write 1 to clear)
 CONSOLE_BP_ENABLE = $01                ; BPCTRL: armed

@@ -1,19 +1,26 @@
-; cards.s: flash page 2, in slot 1: the video card as the console's screen, and the card table (bios.inc).
+; cards.s: flash page 2, in slot 1: the sound card's start, the video card as the console's screen, the boot splash
+; and its sound, and the card table (bios.inc).
+;
+; sound_init finds the sound card (module $A: its ID byte read twice, DP_MAGIC, the sound class), strobes its CTRL's
+; RESET and waits for READY (1 s); then core.s's snd_ routines reach it (snd_on). With no card, or none ready, the
+; boot carries on: the splash is silent, BEL rings the terminal alone, BEEP and STOP return carry set.
 ;
 ; video_init finds the video card by its ID byte and DP_MAGIC (hw/design.md, "Identification and discovery"), waits
 ; for its firmware (READY, up to 1 s), and sets up the console's screen through the device protocol: a palette of 16
 ; colours, the font (DMA channel 1 from its flash page into the card), and text layer 0's cells, which the BIOS holds
 ; through the aperture and writes as it prints. Then it starts the boot splash (hw/design.md, "Boot splash"): its
-; image from flash page 8 into a handle by DMA, SPLASHSRC, SPLASH; the boot carries on behind it, and the monitor
-; frees the handle once the card says the splash is over (splash_poll). card_table walks the 16 modules and names
-; what answers.
+; image from flash page 8 into a handle by DMA, and its sound from pages 9-10 into the sound card (BOOT_LOAD, DMA
+; channel 2), then SPLASHSRC, SPLASH, and BOOTSOUND at the vertical blank where the splash's frame 0 begins; the boot
+; carries on behind it, and the monitor frees both handles once the card says the splash is over (splash_poll).
+; card_table walks the 16 modules and names what answers.
 ;
 ; Commands go into the card's ring one at a time, each one's REPLY waited for (dp_call). Every wait gives up after
 ; 1 s (core.s's ms_late), and a card that doesn't answer leaves the BIOS on COM1 alone.
 
         .include "bios.inc"
 
-        .export video_init, card_table, splash_poll
+        .export video_init, card_table, splash_poll, sound_init
+        .import BOOTSND_SIZE: far
 
 ; The BIOS's handles on the video card, its own choice (the protocol's: the host names them).
 H_PAL           = 1                    ; the palette: 256 entries of 2 bytes, held through the aperture
@@ -40,6 +47,18 @@ fd_len:         .res    2              ;   and its bytes
 c_id:           .res    2              ; a card's ID byte, or a length (not the core's tmp: putc changes that)
 module:         .res    1              ; the module being looked at
 
+; The same for the sound card, by core.s's snd_call: carry clear with its status 0, else set and A the status ($FF:
+; none came).
+.macro SCALL rec
+        lda     #<(rec)
+        sta     snd_cmd
+        lda     #>(rec)
+        sta     snd_cmd + 1
+        lda     #^(rec)
+        sta     snd_cmd + 2
+        jsl     snd_call_l
+.endmacro
+
 ; Send the command record at `rec` (in this page) and wait for its REPLY: carry clear with its status 0, else set.
 .macro CALL rec
         lda     #<(rec)
@@ -57,6 +76,172 @@ module:         .res    1              ; the module being looked at
 .endmacro
 
         .segment "CARDS"
+
+; --- the sound card ---------------------------------------------------------------------------------------------
+; sound_init (the boot's, before video_init): the sound card found and started, snd_on's SND_UP set. Its block is
+; module $A's (SOUND): the module decode gives each card type its ID, so there is nowhere else to look. Its ID byte
+; read twice and agreeing (a floating bus doesn't), DP_MAGIC "DP", DP_CLASS sound; then CTRL's RESET (both rings
+; empty, every head and tail 0; card memory and its handles kept, the firmware's sounds stopped) and READY, within
+; 1 s (the protocol's: power-on's 250 ms, and more). RTL.
+sound_init:
+        stz     snd_on
+        lda     f:SOUND_ID
+        cmp     #SOUND_ID_V3
+        bne     @none
+        lda     f:SOUND_ID
+        cmp     #SOUND_ID_V3
+        bne     @none
+        lda     f:SOUND + DP_MAGIC
+        cmp     #<DP_MAGIC_V
+        bne     @none
+        lda     f:SOUND + DP_MAGIC + 1
+        cmp     #>DP_MAGIC_V
+        bne     @none
+        lda     f:SOUND + DP_CLASS
+        cmp     #DP_CLASS_SOUND
+        bne     @none
+        lda     #DP_CTRL_RESET
+        sta     f:SOUND + DP_CTRL
+        stz     snd_head
+        stz     snd_head + 1
+        stz     snd_tail
+        stz     snd_tail + 1
+        jsl     ms_start
+@ready: lda     f:SOUND + DP_STATUS
+        and     #DP_ST_READY
+        bne     @up
+        jsl     ms_late
+        bcc     @ready
+        PUTS    s_snotready
+@none:  rtl
+@up:    lda     #SND_UP
+        sta     snd_on
+        rtl
+
+; sound_load (splash_start's, before SPLASH): the splash's sound into the sound card, if it is up (hw/design.md, "The
+; splash's sound"): BOOT_LOAD with H_BOOTSND and the object's length opens a transfer; DMA channel 2 feeds it straight
+; from the flash (ASPACE's FLASH, WIDE, on the card's demand), in two runs, as a channel's COUNT is 64 KB at most:
+; page 9 whole, then the rest from page 10's start; then its XFERDONE, where the card checks the object (its magic,
+; version, lengths and CRC-32). SND_BOOT set once it took it. A step that fails says so, and the splash runs silent.
+sound_load:
+        bit     snd_on
+        bmi     :+
+        rts
+:       SCALL   c_bload
+        bcs     @bad
+        lda     #DP_CTRL_DRQ           ; the card asks while the transfer is open and DP_DATA has room
+        sta     f:SOUND + DP_CTRL
+        ldx     #0                     ; page 9, whole
+        jsr     bs_run
+        bcs     @off
+        ldx     #4                     ; then page 10's part
+        jsr     bs_run
+@off:   php
+        lda     #0
+        sta     f:SOUND + DP_CTRL
+        plp
+        bcs     @abort
+        lda     #DP_EV_XFERDONE
+        jsl     snd_wait_l             ; its status: 0, or E_DATA for an object the card refused
+        bcs     @bad
+        lda     snd_on
+        ora     #SND_BOOT
+        sta     snd_on
+        rts
+@abort: lda     #DP_CTRL_XABORT        ; a run that didn't end: the transfer ended here (the handle left free)
+        sta     f:SOUND + DP_CTRL
+        lda     #$FF
+@bad:   pha
+        PUTS    s_nosound
+        pla
+        jsl     puthex
+        jsl     crlf
+        rts
+
+; bs_run: one DMA run of the boot sound, channel 2 from the flash into the sound card's DP_DATA: run X/4 of bs_runs
+; (its flash offset and its COUNT, 0 for 65,536). Carry clear at its terminal count; set after 1 s (the channel
+; aborted).
+bs_run: lda     f:bs_runs,x
+        sta     f:DMA_ADDR + DMA_B2
+        lda     f:bs_runs + 1,x
+        sta     f:DMA_ADDR + DMA_B2 + 1
+        lda     f:bs_runs + 2,x
+        sta     f:DMA_ADDR + DMA_B2 + 2
+        lda     #DMA_SP_FLASH
+        sta     f:DMA_ASPACE + DMA_B2
+        lda     f:bs_count,x
+        sta     f:DMA_COUNT + DMA_B2
+        lda     f:bs_count + 1,x
+        sta     f:DMA_COUNT + DMA_B2 + 1
+        lda     #DMA_MOD_SOUND | DMA_WIDE
+        sta     f:DMA_CARD + DMA_B2
+        lda     #DMA_DEMAND_OUT
+        sta     f:DMA_MODE + DMA_B2
+        lda     #DMA_CH2
+        sta     f:DMA_STATUS
+        lda     #DMA_ENABLE
+        sta     f:DMA_CTRL + DMA_B2
+        jsl     ms_start
+@wait:  lda     f:DMA_STATUS
+        and     #DMA_CH2
+        bne     @tc
+        jsl     ms_late
+        bcc     @wait
+        lda     #DMA_CH2
+        sta     f:DMA_ABORT
+        sec
+        rts
+@tc:    sta     f:DMA_STATUS           ; the terminal count cleared
+        clc
+        rts
+bs_runs:    .faraddr BOOTSND_FLASH
+            .byte   0
+            .faraddr BOOTSND_FLASH + $10000
+            .byte   0
+bs_count:   .word   0                  ; 65,536
+            .word   0
+            .word   .loword(BOOTSND_SIZE - $10000)
+            .word   0
+
+; sound_play (splash_start's, once SPLASH is written): BOOTSOUND with H_BOOTSND at the vertical blank where the
+; splash's frame 0 begins, if the boot sound is loaded. The card latches SPLASH at the start of the next vertical
+; blank and draws frame 0 after it, so that blank is the first rising edge of VIDEO_STATUS's VBLANK from now:
+; vb_edge waits for the card to be out of a blank (at once, unless SPLASH was written inside one), then for VBLANK to
+; rise, and BOOTSOUND goes then. The card plays it on its own clock from there: the same 300 frames as the picture.
+sound_play:
+        bit     snd_on
+        bvs     :+
+        rts
+:       jsr     vb_edge
+        bcs     @bad                   ; no vertical blank in 1 s: no sound, rather than sound out of step
+        SCALL   c_bplay
+        bcs     @bad
+        rts
+@bad:   lda     snd_on                 ; not played: the handle freed now, not when the splash ends
+        and     #<~SND_BOOT
+        sta     snd_on
+        SCALL   c_bfree
+        PUTS    s_noplay
+        rts
+
+; vb_edge: wait for the video card's VIDEO_STATUS's VBLANK to rise (out of a blank, then into one). Carry set after
+; 1 s.
+vb_edge:
+        jsl     ms_start
+@out:   ldy     #VIDEO_STATUS - VIDEO
+        lda     [vblk],y
+        bpl     @in
+        jsl     ms_late
+        bcc     @out
+        rts
+@in:    ldy     #VIDEO_STATUS - VIDEO
+        lda     [vblk],y
+        bmi     @done
+        jsl     ms_late
+        bcc     @in
+        rts
+@done:  clc
+        rts
 
 ; --- the video card as the console's screen -----------------------------------------------------------------------
 ; Sets scr_on's bit 7 once the screen is up (core.s then prints there too). RTL.
@@ -170,8 +355,9 @@ video_init:
 ; MEM_WRITE of it fed by DMA channel 1 straight from flash page 8, then SPLASHSRC and SPLASH's bit 0. The card starts
 ; it at the next vertical blank and covers the screen with it for its 300 frames, then shows its layers again and
 ; SPLASH reads 0; the boot and the monitor carry on behind it meanwhile. spl_on's bit 7 says the handle is to be
-; freed (splash_poll). No sound: the sound card's model isn't there yet. A step that fails says so, and the boot goes
-; on without the splash.
+; freed (splash_poll). Its sound (hw/design.md, "The splash's sound") is loaded into the sound card before SPLASH is
+; written (sound_load) and started at the blank the splash starts at (sound_play). A step that fails says so, and the
+; boot goes on without the splash, or with it silent.
 splash_start:
         CALL    c_spl
         bcs     @bad
@@ -189,6 +375,7 @@ splash_start:
         sta     fd_len + 1
         jsr     flash_dma
         bcs     @bad
+        jsr     sound_load             ; its sound into the sound card, ready to start with it
         ldy     #VIDEO_SPLASHSRC - VIDEO
         lda     #<H_SPLASH
         sta     [vblk],y
@@ -200,13 +387,14 @@ splash_start:
         sta     [vblk],y               ; from the next vertical blank, latched with SPLASHSRC
         lda     #$80
         sta     spl_on
-        rts
+        jmp     sound_play             ; BOOTSOUND at the blank the splash starts at
 @bad:   PUTS    s_nosplash
         rts
 
 ; splash_poll (the monitor's, by a far call, while it waits for a key): once the splash is over (SPLASH reads 0, the
-; card back to its layers by itself), its handle freed and spl_on cleared. Nothing if there's no splash to wait for.
-; RTL.
+; card back to its layers by itself), its handle freed and spl_on cleared, and the boot sound's handle on the sound
+; card too (its 300 frames, on the card's own clock, are over by then; the sound itself by about 2.4 s). Nothing if
+; there's no splash to wait for. RTL.
 splash_poll:
         bit     spl_on
         bpl     @done
@@ -221,6 +409,12 @@ splash_poll:
         dex
         bpl     :-
         CALL    c_splfree              ; (a failure leaves 32 KB of card memory held: nothing else to do)
+        bit     snd_on
+        bvc     @done
+        lda     snd_on
+        and     #<~SND_BOOT
+        sta     snd_on
+        SCALL   c_bfree                ; (the same: 82 KB of the card's 8 MB held)
 @done:  rtl
 
 ; fd_len bytes from the flash at fd_src into the open transfer (MEM_WRITE's): DMA channel 1 from the flash to the
@@ -546,6 +740,9 @@ s_novideo:  .byte   "video: no card; the console is COM1's alone", $0D, $0A, 0
 s_notready: .byte   "video: the card's firmware isn't up", $0D, $0A, 0
 s_vbad:     .byte   "video: a command failed, status ", 0
 s_nosplash: .byte   "video: the splash didn't start", $0D, $0A, 0
+s_snotready: .byte  "sound: the card's firmware isn't up", $0D, $0A, 0
+s_nosound:  .byte   "sound: the boot sound didn't load, status ", 0
+s_noplay:   .byte   "sound: the boot sound didn't start", $0D, $0A, 0
 s_head:     .byte   "module  ID  card", $0D, $0A, 0
 s_class:    .byte   " (protocol class ", 0
 s_fw:       .byte   ", firmware ", 0
@@ -634,3 +831,11 @@ c_splw:     CMD     DP_MEM_WRITE, 9, 10
             .dword  0, SPLASH_SIZE
 c_splfree:  CMD     DP_MEM_FREE, 10, 2
             .word   H_SPLASH
+; The sound card's: the boot sound's object loaded from flash pages 9-10, played, and freed.
+c_bload:    CMD     SOUND_BOOT_LOAD, 11, 6
+            .word   H_BOOTSND
+            .dword  BOOTSND_SIZE
+c_bplay:    CMD     SOUND_BOOTSOUND, 12, 2
+            .word   H_BOOTSND
+c_bfree:    CMD     DP_MEM_FREE, 13, 2
+            .word   H_BOOTSND

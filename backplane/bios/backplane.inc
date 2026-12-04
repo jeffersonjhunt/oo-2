@@ -725,6 +725,7 @@ SOUND_STREAM_CLOSE = $58
 SOUND_BEEP      = $60                  ; the beep, the bell and the boot sound
 SOUND_BELL      = $61
 SOUND_BOOTSOUND = $62
+SOUND_BOOT_LOAD = $63                  ; the boot sound's object under a handle: a transfer opens
 SOUND_VOLUME    = $70                  ; the mix, the EQ and the vis page
 SOUND_MIX       = $71
 SOUND_EQ        = $72
