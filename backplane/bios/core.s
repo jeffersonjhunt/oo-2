@@ -88,7 +88,7 @@ snd_buf:        .res    12             ; a record built at run time: BEEP's
 ; A, X and Y 8 bits; the carry where it says; the other flags undefined.
         .segment "JUMPS"
 BIOS_COLD:      jml     cold           ; $FF0000: start again as at reset, the boot shadow aside (FROZEN at 2.0)
-BIOS_MONITOR:   jml     monitor_entry  ; $FF0004: the monitor, afresh (its stack reset) (FROZEN at 2.0)
+BIOS_MONITOR:   jml     j_monitor      ; $FF0004: the monitor, afresh: the system area too (FROZEN at 2.0)
 BIOS_PUTC:      jml     j_putc         ; $FF0008: A to the console (COM1 and the screen)
 BIOS_GETC:      jml     j_getc         ; $FF000C: wait for a key: A
 BIOS_KEYHIT:    jml     j_keyhit       ; $FF0010: a key? carry set and A, or carry clear
@@ -102,6 +102,29 @@ BIOS_BEEP:      jml     j_beep         ; $FF0024: the sound card's BEEP, 800 Hz 
 BIOS_STOP:      jml     j_stop         ; $FF0028: the sound card's STOP: every sound stopped; carry set as BEEP's
 BIOS_APPLE:     jml     j_apple        ; $FF002C: Apple IIe mode, A the image (0-3, or $FF the first there is); never
                                        ;   back, but with carry set if there is no such image (BIOS 0.5) (FROZEN at 2.0)
+
+; SYS_COPY: the system area's image into bank 0 by one MVN, read by its ROM addresses (which the boot shadow doesn't
+; touch) and written to bank 0's RAM whether the shadow is on or not; then the shadow off (bank 0 is RAM from the next
+; cycle), S at STACK_TOP and D at BIOS_DP. Native mode, interrupts off. Nothing in RAM survives the copy, so D carries
+; a word through it, which comes back in A. Ends with A, X and Y 16 bits and the data bank 0.
+.macro SYS_COPY
+        AXY16
+        ldx     #.loword(ROM_FIXED + BANK0_SYS)
+        ldy     #BANK0_SYS
+        lda     #$10000 - BANK0_SYS - 1
+        mvn     #^ROM_FIXED, #$00
+        AXY8
+        lda     #0
+        sta     f:NB_BOOTCTL
+        AXY16
+        lda     #STACK_TOP
+        tcs
+        tdc
+        tax                            ; the word carried
+        lda     #BIOS_DP
+        tcd
+        txa
+.endmacro
 
 ; A jump table entry's gate: the BIOS's direct page for the call, the caller's back after.
 .macro GATE routine
@@ -122,13 +145,45 @@ j_keyhit:       GATE    keyhit
 j_puthex:       GATE    puthex
 j_beep:         GATE    snd_beep
 j_stop:         GATE    snd_stop
-j_apple:        phd                    ; (cards.s's apple_launch: back only when there is no image)
-                pea     BIOS_DP
-                pld
-                FAR     apple_launch, PAGE_CARDS
-                pld
+; BIOS_APPLE's (BIOS 0.8): the image looked for first with no RAM of the BIOS's (iie_seek, the caller's stack
+; alone), so a refusal changes nothing a booted system owns: said on COM1 alone, as the system left the line, and back
+; with carry set. With an image there, the system area and the interrupts afresh (SYS_COPY, sys_init), whatever the
+; caller did with bank 0, and the launcher, which never comes back but if the image's DMA copy fails: then the monitor.
+j_apple:        jsl     iie_seek
+                bcc     @there
+                rep     #$10
+                .i16
+                cmp     #IIE_ANY
+                bne     @one
+                ldx     #.loword(s_anone)
+                jsr     com1_puts
+                bra     @no
+@one:           pha
+                ldx     #.loword(s_anoimage)
+                jsr     com1_puts
+                pla
+                jsr     com1_hex
+                lda     #$0D
+                jsr     com1_putc
+                lda     #$0A
+                jsr     com1_putc
+@no:            AXY8
                 sec
                 rtl
+@there:         sei
+                cld
+                clc
+                xce
+                AXY16
+                and     #$00FF
+                tcd                    ; the image, carried through the copy
+                SYS_COPY
+                AXY8
+                pha
+                jsr     sys_init
+                pla
+                FAR     apple_launch, PAGE_CARDS
+                jmp     mon_cards      ; (the copy didn't end: said; the monitor)
 j_version:      lda     #BIOS_MINOR
                 tax
                 lda     #BIOS_MAJOR
@@ -302,57 +357,11 @@ cold:   sei
         cld
         clc
         xce
-        ; 2. The copy: the system area's image into bank 0. The source is read by its ROM address, which the
-        ;    shadow doesn't touch; the writes go to bank 0's RAM whether the shadow is on or not.
-        AXY16
-        ldx     #.loword(ROM_FIXED + BANK0_SYS)
-        ldy     #BANK0_SYS
-        lda     #$10000 - BANK0_SYS - 1
-        mvn     #^ROM_FIXED, #$00      ; (the data bank is 0 after it)
-        ; 3. The shadow off: bank 0 is RAM from the next cycle. Then the stack and the direct page there.
+        ; 2-3. The system area afresh, the shadow off, the stack and the direct page (SYS_COPY); 4. the bridge, DMA,
+        ;    every interrupt source but the BIOS's off, COM1 and the USB keyboard, interrupts on (sys_init).
+        SYS_COPY
         AXY8
-        lda     #0
-        sta     f:NB_BOOTCTL
-        AXY16
-        lda     #STACK_TOP
-        tcs
-        lda     #BIOS_DP
-        tcd
-        AXY8
-        ; 4. The bridge: the IRQ table where the image put it, the slots as at reset, the flash read-only.
-        lda     #<IVTABLE
-        sta     f:NB_IVBASEL
-        lda     #>IVTABLE
-        sta     f:NB_IVBASEH
-        lda     #1
-        sta     f:NB_ROMPG0
-        lda     #2
-        sta     f:NB_ROMPG1
-        lda     #3
-        sta     f:NB_ROMPG2
-        lda     #0
-        sta     f:NB_ROMCTL
-        ;    DMA: every channel stopped and its terminal count cleared, then the master enable.
-        lda     #DMA_ALL
-        sta     f:DMA_ABORT
-        sta     f:DMA_STATUS
-        lda     #DMA_ON
-        sta     f:DMA_CONTROL
-        ;    COM1, and its receive interrupt (OUT2, which SERSET sets, lets it out).
-        SERSET
-        lda     #UART_IER_DATA
-        sta     f:COM1 + UART_IER
-        ;    The USB keyboard, if the card is there: a key's interrupt, and Pause/Break to the monitor by NMI.
-        lda     f:USB_ID
-        cmp     #USB_ID_V2
-        bne     :+
-        lda     #USB_IRQ_ALL
-        sta     f:USB_ISR              ; what was pending, cleared
-        lda     #USB_IRQ_KEY
-        sta     f:USB_IEN
-        lda     #USB_NMI_PAUSE
-        sta     f:USB_KBCFG
-:       cli
+        jsr     sys_init
         ; 5. The rest. COM1 starts on a fresh line before the screen is up. The sound card first: the splash, at the
         ;    end of video_init, loads its sound into it.
         jsl     crlf
@@ -372,6 +381,7 @@ cold:   sei
         FAR     apple_launch, PAGE_CARDS ; back only when there is no image
 @native:
         FAR     sound_init, PAGE_CARDS
+        lda     #$80                   ; the screen, and the splash
         FAR     video_init, PAGE_CARDS
         PUTS    banner
         FAR     card_table, PAGE_CARDS
@@ -379,7 +389,25 @@ cold:   sei
         FAR     os_boot, PAGE_MONITOR
         ; on into the monitor
 
-; BIOS_MONITOR's, BRK's and NMI's: the monitor afresh, from either mode.
+; BIOS_MONITOR's (BIOS 0.8), from either mode, whatever a booted system did with bank 0 and the cards: the system
+; area and the interrupts afresh as the cold boot sets them (SYS_COPY, sys_init), then the console's cards (mon_cards):
+; the sound card reset (its sounds stopped, the bell back) and the screen made again, with no splash; then the monitor.
+j_monitor:
+        sei
+        cld
+        clc
+        xce
+        SYS_COPY
+        AXY8
+        jsr     sys_init
+mon_cards:
+        FAR     sound_init, PAGE_CARDS
+        lda     #0                     ; the screen, no splash
+        FAR     video_init, PAGE_CARDS
+        ; on into the monitor
+
+; BRK's and NMI's, and the BIOS's own ways back: the monitor afresh, from either mode, its stack and direct page
+; reset. The system area is the BIOS's already: these come only from the BIOS's own vectors and code.
 monitor_entry:
         clc
         xce
@@ -392,6 +420,172 @@ monitor_entry:
         cli
         FAR     monitor, PAGE_MONITOR  ; it never returns
         bra     monitor_entry
+
+; sys_init: the rest of the machine as the BIOS runs it, after SYS_COPY (the cold boot's step 4, and BIOS_MONITOR's
+; and BIOS_APPLE's since BIOS 0.8, which find it as a booted system left it). Then interrupts on. A, X and Y
+; changed. RTS.
+;   - The bridge: IVBASE at the table just copied, the slots as at reset, the flash read-only; the timebase's tick
+;     interrupt (TBCTL's MSIE) and the millisecond mirror (MIRCTL's MIRE) off, their flags cleared.
+;   - DMA: every channel stopped and its terminal count cleared, its interrupts off, the master enable on.
+;   - Every interrupt source the BIOS doesn't serve, off: COM2's IER, the VIA's IER, the SD card's and the Console
+;     card's IEN, and each protocol card's DP_IEN (any module whose DP_MAGIC reads "DP"). Their IRQ table entries
+;     only return, so a source left on would interrupt for ever. A card not fitted drops the write.
+;   - COM1 (SERSET), and its receive interrupt; the USB keyboard, if the card is there: its pending interrupts
+;     cleared, its key interrupt alone on, and Pause/Break to the monitor by NMI.
+sys_init:
+        lda     #<IVTABLE
+        sta     f:NB_IVBASEL
+        lda     #>IVTABLE
+        sta     f:NB_IVBASEH
+        lda     #1
+        sta     f:NB_ROMPG0
+        lda     #2
+        sta     f:NB_ROMPG1
+        lda     #3
+        sta     f:NB_ROMPG2
+        lda     #0
+        sta     f:NB_ROMCTL
+        lda     #NB_TB_MSF | NB_TB_OVR ; MSIE 0
+        sta     f:NB_TBCTL
+        lda     #NB_MIR_MLATE          ; MIRE 0
+        sta     f:NB_MIRCTL
+        lda     #DMA_ALL
+        sta     f:DMA_ABORT
+        sta     f:DMA_STATUS
+        lda     #0
+        sta     f:DMA_IEN
+        lda     #DMA_ON
+        sta     f:DMA_CONTROL
+        lda     #0
+        sta     f:COM2 + UART_IER
+        sta     f:SD_IEN
+        sta     f:CONSOLE_IEN
+        lda     #VIA_IRQ_T1 | VIA_IRQ_OTHERS ; bit 7 clear: these off
+        sta     f:VIA_IER
+        stz     ptr                    ; each module's block, 0-$E, its DP_MAGIC read
+        stz     ptr + 1
+        lda     #^IO_BASE
+        sta     ptr + 2
+@dp:    ldy     #<DP_MAGIC
+        lda     [ptr],y
+        cmp     #<DP_MAGIC_V
+        bne     @next
+        iny
+        lda     [ptr],y
+        cmp     #>DP_MAGIC_V
+        bne     @next
+        ldy     #<DP_IEN
+        lda     #0
+        sta     [ptr],y
+@next:  lda     ptr + 1
+        clc
+        adc     #>IO_BLOCK
+        sta     ptr + 1
+        cmp     #>(15 * IO_BLOCK)
+        bne     @dp
+        SERSET
+        lda     #UART_IER_DATA
+        sta     f:COM1 + UART_IER
+        lda     f:USB_ID
+        cmp     #USB_ID_V2
+        bne     :+
+        lda     #USB_IRQ_ALL
+        sta     f:USB_ISR              ; what was pending, cleared
+        lda     #USB_IRQ_KEY
+        sta     f:USB_IEN
+        lda     #USB_NMI_PAUSE
+        sta     f:USB_KBCFG
+:       cli
+        rts
+
+; iie_seek (BIOS_APPLE's and cards.s's iie_find): A the image asked, 0-3, or IIE_ANY for the first there is. Carry
+; clear: A the image, which is there. Carry set: none (A as asked). An image is there when its machine byte, at
+; IIE_ID_AT, is IIE_ID; slot 2 shows page 4 while they are read, and its own page after. No RAM but the stack, so it
+; serves a caller whose bank 0 isn't the BIOS's. X kept; Y changed. RTL.
+iie_seek:
+        phx
+        tay
+        lda     f:NB_ROMPG2
+        pha                            ; slot 2's page
+        lda     #IIE_PAGE
+        sta     f:NB_ROMPG2
+        cpy     #IIE_ANY
+        bne     @one
+        ldy     #0
+@any:   jsr     iie_there
+        bcc     @done
+        iny
+        cpy     #IIE_IMAGES
+        bne     @any
+        ldy     #IIE_ANY
+        bra     @done                  ; (carry set)
+@one:   cpy     #IIE_IMAGES
+        bcs     @done                  ; not an image's number
+        jsr     iie_there
+@done:  pla                            ; (the carry kept)
+        sta     f:NB_ROMPG2
+        tya
+        plx
+        rtl
+
+; iie_there: image Y (0-3, in slot 2's page 4) is a IIe's: carry clear. A and X changed.
+iie_there:
+        tya
+        asl     a
+        asl     a
+        asl     a
+        asl     a
+        asl     a
+        asl     a                      ; x $40: image Y's 16 KB, in the address's middle byte
+        clc
+        adc     #>IIE_ID_AT
+        xba
+        lda     #<IIE_ID_AT
+        rep     #$10
+        .i16
+        tax                            ; (the whole 16-bit accumulator)
+        lda     f:ROM_SLOT2,x
+        sep     #$10
+        .i8
+        cmp     #IIE_ID
+        beq     :+
+        sec
+        rts
+:       clc
+        rts
+
+; com1_puts: the 0-ended string at $FF:X (X 16 bits) on COM1 alone; com1_putc: A; com1_hex: A as two hex digits. No
+; RAM but the stack, for BIOS_APPLE's refusal: the line as the caller left it. A and X changed.
+        .i16
+com1_puts:
+        lda     f:ROM_FIXED,x
+        beq     @done
+        jsr     com1_putc
+        inx
+        bra     com1_puts
+@done:  rts
+com1_hex:
+        pha
+        lsr     a
+        lsr     a
+        lsr     a
+        lsr     a
+        jsr     @digit
+        pla
+@digit: and     #$0F
+        cmp     #10
+        bcc     :+
+        adc     #'A' - '0' - 10 - 1    ; carry set: A-F
+:       adc     #'0'
+com1_putc:
+        pha
+:       lda     f:COM1 + UART_LSR
+        and     #UART_LSR_THRE
+        beq     :-
+        pla
+        sta     f:COM1 + UART_THR
+        rts
+        .i8
 
 ; boot_call: the OS boot's call (page 1's os_boot jumps here, its stack left behind; hw/bios.md, "The call"): JSL to
 ; BOOT.BIN at BOOT_LOAD in native mode, A, X and Y 16 bits; A the boot record's address's low 16 bits and Y its bank
@@ -1106,6 +1300,8 @@ s_ask:          .byte   $0D, $0A, "OO-2: the diagnostics? CONT or Y within 5 s; 
 s_nodiag:       .byte   "OO-2: no diagnostics in flash pages 6-7", $0D, $0A, 0
 s_switch20:     .byte   "OO-2: switch 20 is up: Apple IIe mode", $0D, $0A, 0
 s_back:         .byte   $0D, $0A, "boot: BOOT.BIN came back", $0D, $0A, 0
+s_anone:        .byte   "Apple IIe: no IIe ROM in flash images 0-3 (page 4)", $0D, $0A, 0
+s_anoimage:     .byte   "Apple IIe: no IIe ROM in flash image ", 0
 dg_sig:         .byte   "OO2DIAG"              ; pages 6 and 7 start with it, then their digit
 
 ; --- the system area's image: $FFF800-$FFFFFF, copied to bank 0's $00F800 at the boot ------------------------------

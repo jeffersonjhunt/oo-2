@@ -21,6 +21,8 @@
   BIOS_VERSION, BIOS_DIAG, BIOS_APPLE) are at their addresses;
 - the OS boot's parts are where they run: os_boot in page 1 (slot 0), boot_find and boot_load in page 3 and card_build
   in page 2 (slot 1), boot_call in page 0;
+- BIOS_MONITOR's JML goes to j_monitor (BIOS 0.8: the system area afresh), and what it and BIOS_APPLE run before the
+  slots are the BIOS's again (j_monitor, j_apple, sys_init, iie_seek) is in page 0;
 - the font in page 3 is font/vga8x16.bin, byte for byte, at the label `font`;
 - the labels are 24-bit (`al FF0000 .BIOS_COLD`);
 - the two halves interleave to bios.rom.
@@ -82,7 +84,7 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
                  "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__", "BIOS_DIAG", "diag_start", "dg_sums",
                  "__DGKERN_RUN__", "__DGKERN_SIZE__", "BIOS_BEEP", "BIOS_STOP", "sound_init", "BIOS_APPLE",
                  "apple_find", "apple_launch", "BIOS_MONITOR", "BIOS_VERSION", "os_boot", "boot_find", "boot_load",
-                 "card_build", "boot_call"):
+                 "card_build", "boot_call", "j_monitor", "j_apple", "sys_init", "iie_seek"):
         if name not in lbl:
             fail(f"no label {name}")
     if lbl["BIOS_COLD"] != 0xFF0000:
@@ -132,6 +134,11 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
     if (lbl["os_boot"] >> 16 != 0xFC or lbl["boot_find"] >> 16 != 0xFD or lbl["boot_load"] >> 16 != 0xFD
             or lbl["card_build"] >> 16 != 0xFD or lbl["boot_call"] >> 16 != 0xFF):
         fail("the OS boot's parts aren't in pages 1 (slot 0), 2 and 3 (slot 1) and 0")
+    monitor_jml = p0[5] | p0[6] << 8 | p0[7] << 16
+    if monitor_jml != lbl["j_monitor"]:
+        fail(f"BIOS_MONITOR's JML goes to {monitor_jml:06X}, not j_monitor ({lbl['j_monitor']:06X})")
+    if any(lbl[name] >> 16 != 0xFF for name in ("j_monitor", "j_apple", "sys_init", "iie_seek")):
+        fail("BIOS_MONITOR's and BIOS_APPLE's restoring code isn't in page 0")
     if lbl["__FLRAM_RUN__"] != SECBUF or lbl["fl_write"] != SECBUF or lbl["__FLRAM_SIZE__"] > SECBUF_SIZE:
         fail("the flash update's writer doesn't run at SECBUF, or is larger than it")
 
