@@ -7,9 +7,9 @@
 #
 #   emulator --machine oo2/0.1/oo-2.machine
 #
-# It is the spec's text with one line left as a comment until the emulator has what it needs: the Disk II (Apple IIe
-# mode's, hw/design.md's order of work, item 7). The sound card's (`dpsound`) is in since BIOS 0.4 (kit oo2/0.4),
-# which plays the splash's sound on it.
+# It is the spec's text. The sound card's (`dpsound`) is in since BIOS 0.4 (kit oo2/0.4), which plays the splash's
+# sound on it; the Disk II's (`disk2`) since BIOS 0.5 (kit oo2/0.5), whose launcher enters Apple IIe mode, where it is
+# slot 6 (hw/design.md's order of work, item 7).
 
 cpu          w65c816s
 northbridge  oo2  rng_chip=locked              # ID $D5 at $F8D000; add `bootsel` to start from RAM
@@ -46,6 +46,6 @@ serial    6000-607F  space=io  name=serial  irq  drq  wait=0   # ID $61: COM1 (t
 via6522   6040-604F  space=io  name=via  irq                   # the serial card's VIA, in its block
 joyports  name=joysticks  via=via                              # on PA0-4 and PB0-4
 usb       B000-B07F  space=io  name=usb  irq  rev=2            # ID $B2: four gamepads
-# disk2     C000-C07F  space=io  name=disk2                    # slot 6 in Apple IIe mode (with Apple IIe mode: later)
+disk2     C000-C07F  space=io  name=disk2                      # ID $C1: slot 6 in Apple IIe mode
 console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
 # ooap    5000-5FFF  space=io  name=ooap  irq  drq             # ID $51, when its model is built

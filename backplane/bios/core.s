@@ -16,7 +16,8 @@
 ;   4. the bridge (IVBASE, the ROM's pages, the flash's write enable off), DMA (every channel stopped, the master
 ;      enable on), COM1 (19,200 8-N-1, its receive interrupt), the USB keyboard's interrupt and Pause/Break; then
 ;      interrupts on;
-;   5. the rest, in the drivers' pages by far calls: the sound card (page 2), the video card's console and the boot
+;   5. the rest, in the drivers' pages by far calls: Apple IIe mode at once if the Console card's switch 20 is up
+;      (page 2's launcher, BIOS 0.5, proposed); else the sound card (page 2), the video card's console and the boot
 ;      splash with its sound (page 2), the banner, the card table (page 2), then the monitor (page 1).
 ;
 ; The sound card's commands are here too, in the fixed page, as the console's bell (BEL), the jump table's BEEP and
@@ -26,7 +27,7 @@
         .include "bios.inc"
 
         .export BIOS_COLD, BIOS_MONITOR, BIOS_PUTC, BIOS_GETC, BIOS_KEYHIT, BIOS_PUTHEX, BIOS_FARCALL, BIOS_VERSION
-        .export BIOS_DIAG, BIOS_BEEP, BIOS_STOP, scr_out, diag_enter
+        .export BIOS_DIAG, BIOS_BEEP, BIOS_STOP, BIOS_APPLE, scr_out, diag_enter
         .import video_init, card_table, monitor, sound_init
 
 SER_MODULE      = (SER - IO_BASE) / IO_BLOCK     ; 6: the serial card's IRQ entry
@@ -97,6 +98,8 @@ BIOS_DIAG:      jml     diag_enter     ; $FF0020: the diagnostics, A the options
 BIOS_BEEP:      jml     j_beep         ; $FF0024: the sound card's BEEP, 800 Hz for A x 10 ms (A = 0: 250 ms); carry
                                        ;   set if there is no sound card, or it refused or didn't answer
 BIOS_STOP:      jml     j_stop         ; $FF0028: the sound card's STOP: every sound stopped; carry set as BEEP's
+BIOS_APPLE:     jml     j_apple        ; $FF002C: Apple IIe mode, A the image (0-3, or $FF the first there is); never
+                                       ;   back, but with carry set if there is no such image (BIOS 0.5)
 
 ; A jump table entry's gate: the BIOS's direct page for the call, the caller's back after.
 .macro GATE routine
@@ -117,6 +120,13 @@ j_keyhit:       GATE    keyhit
 j_puthex:       GATE    puthex
 j_beep:         GATE    snd_beep
 j_stop:         GATE    snd_stop
+j_apple:        phd                    ; (cards.s's apple_launch: back only when there is no image)
+                pea     BIOS_DP
+                pld
+                FAR     apple_launch, PAGE_CARDS
+                pld
+                sec
+                rtl
 j_version:      lda     #BIOS_MINOR
                 tax
                 lda     #BIOS_MAJOR
@@ -345,6 +355,21 @@ cold:   sei
         ; 5. The rest. COM1 starts on a fresh line before the screen is up. The sound card first: the splash, at the
         ;    end of video_init, loads its sound into it.
         jsl     crlf
+        ;    Switch 20 up: Apple IIe mode, the first image there is, before anything else starts (hw/bios.md, "Apple
+        ;    IIe mode"). With none, the launcher says so and the boot goes on.
+        lda     f:CONSOLE_ID
+        cmp     #CONSOLE_ID_V2
+        bne     @native
+        lda     f:CONSOLE_ID           ; read twice, agreeing
+        cmp     #CONSOLE_ID_V2
+        bne     @native
+        lda     f:CONSOLE_SWR + 2
+        and     #APPLE_SWITCH20
+        beq     @native
+        PUTS    s_switch20
+        lda     #IIE_ANY
+        FAR     apple_launch, PAGE_CARDS ; back only when there is no image
+@native:
         FAR     sound_init, PAGE_CARDS
         FAR     video_init, PAGE_CARDS
         PUTS    banner
@@ -1043,6 +1068,7 @@ c_bell:         .byte   SOUND_BELL, 0, SND_TAG, 0      ; the console's bell, fro
 c_stop:         .byte   DP_STOP, 0, SND_TAG, 0         ; every sound stopped
 s_ask:          .byte   $0D, $0A, "OO-2: the diagnostics? CONT or Y within 5 s; any other key boots", $0D, $0A, 0
 s_nodiag:       .byte   "OO-2: no diagnostics in flash pages 6-7", $0D, $0A, 0
+s_switch20:     .byte   "OO-2: switch 20 is up: Apple IIe mode", $0D, $0A, 0
 dg_sig:         .byte   "OO2DIAG"              ; pages 6 and 7 start with it, then their digit
 
 ; --- the system area's image: $FFF800-$FFFFFF, copied to bank 0's $00F800 at the boot ------------------------------

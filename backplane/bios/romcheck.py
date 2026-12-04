@@ -15,8 +15,8 @@
   object ("OOBS", 1, its lengths adding up to its size, its CRC-32 right), longer than a page and no longer than two,
   and erased after it;
 - the flash update's writer (the FLRAM segment, copied to SECBUF to run) fits in SECBUF's 512 bytes;
-- page 0 starts with the jump table (a JML at each of its eleven entries: BIOS_DIAG the ninth, BIOS_BEEP and BIOS_STOP
-  the tenth and eleventh), its reset vector ($FFFC, read through the boot shadow) is the label `reset`, in page 0, and
+- page 0 starts with the jump table (a JML at each of its twelve entries: BIOS_DIAG the ninth, BIOS_BEEP and BIOS_STOP
+  the tenth and eleventh, BIOS_APPLE the twelfth), its reset vector ($FFFC, read through the boot shadow) is the label `reset`, in page 0, and
   its IRQ vector table at $FF80 is 16 JMLs;
 - the font in page 3 is font/vga8x16.bin, byte for byte, at the label `font`;
 - the labels are 24-bit (`al FF0000 .BIOS_COLD`);
@@ -37,7 +37,7 @@ SPLASH_PAGE = 8
 BOOTSND_PAGE = 9                # the splash's sound: pages 9-10
 SECBUF, SECBUF_SIZE = 0x00FC00, 512
 DG_KERN, DG_KERN_SIZE = 0x00FB00, 0x480   # the diagnostics' kernels: $00FB00-$00FF7F
-JUMPS = 11                    # the jump table's entries (core.s)
+JUMPS = 12                    # the jump table's entries (core.s)
 SUMS = 0xFFC0                 # page 7's table of the pages' sums (romsums.py)
 SUMMED = (0, 1, 2, 3, 6, 7, 8, 9, 10)
 SUM_PAGES = 12
@@ -75,7 +75,8 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
         fail(f"{lbl_path} has no labels")
     for name in ("BIOS_COLD", "reset", "font", "monitor", "video_init", "sd_boot", "splash_poll", "flash_update",
                  "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__", "BIOS_DIAG", "diag_start", "dg_sums",
-                 "__DGKERN_RUN__", "__DGKERN_SIZE__", "BIOS_BEEP", "BIOS_STOP", "sound_init"):
+                 "__DGKERN_RUN__", "__DGKERN_SIZE__", "BIOS_BEEP", "BIOS_STOP", "sound_init", "BIOS_APPLE",
+                 "apple_find", "apple_launch"):
         if name not in lbl:
             fail(f"no label {name}")
     if lbl["BIOS_COLD"] != 0xFF0000:
@@ -115,6 +116,10 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
         fail("pages 9-10 aren't the boot sound, then erased")
     if lbl["BIOS_BEEP"] != 0xFF0024 or lbl["BIOS_STOP"] != 0xFF0028:
         fail("BIOS_BEEP and BIOS_STOP aren't the jump table's $FF0024 and $FF0028")
+    if lbl["BIOS_APPLE"] != 0xFF002C:
+        fail("BIOS_APPLE isn't the jump table's $FF002C")
+    if lbl["apple_launch"] >> 16 != 0xFD or lbl["apple_find"] >> 16 != 0xFD:
+        fail("the Apple IIe launcher isn't in page 2, linked in slot 1")
     if lbl["__FLRAM_RUN__"] != SECBUF or lbl["fl_write"] != SECBUF or lbl["__FLRAM_SIZE__"] > SECBUF_SIZE:
         fail("the flash update's writer doesn't run at SECBUF, or is larger than it")
 

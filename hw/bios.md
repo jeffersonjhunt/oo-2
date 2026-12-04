@@ -1,15 +1,16 @@
 # The OO-2's ROM BIOS
 
 **Roadmap C6, stages R0 and R1 (the plan approved by the owner, 2026-12-03, "as recommended"), R2a (the owner,
-2026-12-03: "start R2"), R2b (the owner, 2026-12-03: "start R2b") and BIOS 0.4 (the owner, 2026-12-03: "start BIOS
-0.4").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
+2026-12-03: "start R2"), R2b (the owner, 2026-12-03: "start R2b"), BIOS 0.4 (the owner, 2026-12-03: "start BIOS
+0.4") and BIOS 0.5, Apple IIe mode's stage A2 (the owner, 2026-12-03: "start A2").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
 layout, its PROVISIONAL jump table, its boot, its monitor, the boot splash and the flash update. The machine is
 [design.md](design.md)'s: this note says only what the BIOS does with it. R1 ended at the kickoff's "done"
 ([design.md, "The order of work"](design.md#the-order-of-work), item 6). R2a adds [the boot splash](#the-boot-splash)
 and [the flash update](#the-flash-update), as BIOS 0.2 and the kit `oo2/0.2`. R2b adds [the diagnostics](#the-diagnostics)
 in pages 6-7, as BIOS 0.3 and the kit `oo2/0.3`; [diag.md](diag.md#as-built-r2b-bios-03) is their record. BIOS 0.4
 adds the sound card: [the splash's sound](#the-splashs-sound) in pages 9-10, [the bell, BEEP and STOP](#the-sound-card),
-and the diagnostics' stage 10 ([diag.md](diag.md#as-built-bios-04-stage-10)), as the kit `oo2/0.4`.
+and the diagnostics' stage 10 ([diag.md](diag.md#as-built-bios-04-stage-10)), as the kit `oo2/0.4`. BIOS 0.5 adds
+[Apple IIe mode's launcher](#apple-iie-mode), with the Disk II in the machine file, as the kit `oo2/0.5`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -57,6 +58,17 @@ BIOS 0.4's (the owner's brief, 2026-12-03):
 20. The machine file gets its `dpsound` line. The kit is `oo2/0.4`; the banner says "OO-2 BIOS 0.4". `oo2/0.1` to
     `oo2/0.3` stay as they are.
 
+BIOS 0.5's (the owner's brief for stage A2, 2026-12-03; A1, the emulator's side, was ooe-6502's):
+
+21. The launcher as design.md's ["Entering it"](design.md#entering-it) says: the image in page 4 checked (never Apple's
+    bytes in our source), and absent said so with the monitor kept; the copies by DMA; APPLE_CHARS from page 5 once
+    the video card is READY (left out, with a message, with no card); the DMA controller's master enable off; MODE's
+    APPLE.
+22. How it is started: what the spec gives (the ROM's entry for OODOS 2.x), and a monitor command and a key or switch
+    at a reset, recommended and marked proposed where the spec doesn't decide them.
+23. The machine file's `disk2` line. The kit is `oo2/0.5`; the banner says "OO-2 BIOS 0.5". `oo2/0.1` to `oo2/0.4`
+    stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`, `bootsound.s`,
@@ -81,8 +93,9 @@ checks them: [diag.md](diag.md#the-flashs-sums)).
 - pages 9-10 the splash's sound, the build's `bootsound.bin` byte for byte from page 9's start (its "OOBS" header,
   version 1, its lengths and its CRC-32 right, between 64 and 128 KB), and erased after it;
 - the flash update's writer linked to run at `SECBUF` and no larger;
-- the jump table (eleven entries, `BIOS_BEEP` at `$FF0024` and `BIOS_STOP` at `$FF0028`) and the IRQ table are all
-  JMLs;
+- the jump table (twelve entries, `BIOS_BEEP` at `$FF0024`, `BIOS_STOP` at `$FF0028` and `BIOS_APPLE` at `$FF002C`) and
+  the IRQ table are all JMLs;
+- the Apple IIe launcher (`apple_find`, `apple_launch`) in page 2, linked in slot 1;
 - the reset vector is the label `reset`;
 - the font is in page 3 at its label;
 - the halves interleave to the image.
@@ -106,11 +119,11 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 
 | Page | Linked at | What | Used (R1) |
 |---|---|---|---|
-| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image |
+| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all) |
 | 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF` | 2,929 bytes, and the writer's 446 |
-| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table | 1,729 bytes |
+| 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table; Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`) |
 | 3 | slot 1, `$FD0000` | the SD card (`sd_boot`); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font |
-| 4-5 | | erased (`$FF`); design.md's plan: the IIe images (the flash update writes them) | |
+| 4-5 | none: DMA reads them, the launcher checks page 4 through slot 2 | erased (`$FF`) as built: the IIe images and their character sets, written by the flash update from the owner's files | |
 | 6 | slot 1, `$FD0000` | the diagnostics' entry, stages 0-6 and their library ([diag.md](diag.md#the-pages)); the memory kernels, copied to `$00FB00` to run | 7,819 bytes, and the kernels' 597 |
 | 7 | slot 2, `$FE0000` | the diagnostics' stages 7-14, the device protocol's library; the flash's sums at `$FEFFC0` | 17,117 bytes, and the 48-byte table |
 | 8 | none: DMA reads it | the boot splash's image (`splash.s`), linked at its flash offset, `$080000` | 31,795 bytes |
@@ -157,11 +170,14 @@ four bytes (a JML) at `$FF0000`:
 | `$FF0020` | `BIOS_DIAG` | the diagnostics, A the options (bit 0 the interactive tests, 1 the loop, 2 the full run), from either mode; never back, but with carry set when pages 6-7 hold none (R2b) |
 | `$FF0024` | `BIOS_BEEP` | a beep on the sound card: 800 Hz for A x 10 ms (A = 0: 250 ms), the card's default volume; it doesn't wait for the beep's end. Carry set: no card up, or the card refused it (BIOS 0.4) |
 | `$FF0028` | `BIOS_STOP` | stop every sound the card plays (DP_STOP): the beep, the bell, the splash's sound. Carry set: no card up, or refused (BIOS 0.4) |
+| `$FF002C` | `BIOS_APPLE` | [Apple IIe mode](#apple-iie-mode), A the image (0-3, or `$FF` the first there is); never back, but with carry set when there is no such image, having said so (BIOS 0.5) |
 
 R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor. R2b adds
 `BIOS_DIAG`, the hand-off OODOS 2.x's `DIAG` will use. BIOS 0.4 adds `BIOS_BEEP` and `BIOS_STOP`, as the OO-1's
 BIOS had them (its `$C818`: 800 Hz, A x 10 ms); like the rest they are PROVISIONAL. `BIOS_PUTC` of BEL (`$07`) rings
-the card's bell ([the sound card](#the-sound-card)).
+the card's bell ([the sound card](#the-sound-card)). BIOS 0.5 adds `BIOS_APPLE`, the ROM's entry into Apple IIe mode that
+design.md's ["Entering it"](design.md#entering-it) has OODOS 2.x reach, as OODOS 1.x's `APPLE2` reached the OO-1's
+`$C806`; PROVISIONAL with the rest.
 
 **How to call them:**
 
@@ -199,7 +215,9 @@ its page's slot.
 5. **COM1:** set up as the OO-1's was (`SERSET`), with its receive interrupt on.
 6. **The USB keyboard:** found by its ID (`$B2`); its pending interrupts cleared, its key interrupt on, and
    Pause/Break routed to NMI.
-7. **Interrupts on.**
+7. **Interrupts on.** Then **switch 20** (BIOS 0.5, PROPOSED): with the Console card there (its ID read twice) and its
+   switch 20 up, "OO-2: switch 20 is up: Apple IIe mode", and [the launcher](#apple-iie-mode) with the first image
+   there is, before the cards are started. With no image it says so and the boot goes on.
 8. **The sound card** (`sound_init`, page 2): found by its ID (`$A3`, read twice), DP_MAGIC and its class (sound);
    reset (DP_CTRL's RESET), the BIOS's ring heads and tails zeroed, and READY waited for, 1 s at most. Up, it is
    marked so (`snd_on`) and the bell, BEEP, STOP and the splash's sound use it; not fitted, nothing is said; fitted
@@ -215,7 +233,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.4", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.5", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -258,6 +276,7 @@ again.
 | `B` | read the SD card's boot sector into `$00FC00` by DMA, and dump it |
 | `W 20000 2000 B0000` | the [flash update](#the-flash-update): write `2000` bytes of RAM from `20000` into the flash at offset `B0000` (page 11), asked first |
 | `T`, `T F L A` | [the diagnostics](#the-diagnostics), asked first: quick; `F` full, `L` looping, `A` with the interactive tests, in any order |
+| `I`, `I 2` | [Apple IIe mode](#apple-iie-mode) (BIOS 0.5, PROPOSED): the first image there is, or image 2; the image checked, then asked first |
 | `?` | the commands |
 
 **What `B` does** (`sd_boot`, page 3, through the far call):
@@ -364,6 +383,51 @@ ring positions in the BIOS's direct page (`snd_head`, `snd_tail`).
   not for the beep's end (its BEEP_DONE is left on the ring).
 - **`BIOS_STOP`** sends DP_STOP.
 - **Carry set** from both with no card up (`snd_on` clear), or when the card's REPLY isn't status 0 or doesn't come.
+
+## Apple IIe mode
+
+BIOS 0.5, stage A2: design.md's ["Entering it"](design.md#entering-it), the ROM's side (`cards.s`'s `apple_find` and
+`apple_launch`, page 2). Like the OO-1's `$C806`, it takes an image number, 0-3, or `$FF` for the first image there
+is.
+
+**How it is started:**
+
+| From | How | Status |
+|---|---|---|
+| A program, OODOS 2.x's | `BIOS_APPLE` (`$FF002C`), A the image | the spec's ("OODOS 2.x reaches it through the ROM"); the entry PROVISIONAL with the jump table |
+| The monitor | `I`, or `I n`: the image checked first (a missing one is said, and the monitor goes on), then "Enter it? (Y/N)", since banks `$00-$05` are cleared and only a hard reset comes back | **PROPOSED** (BIOS 0.5): the spec names no command. `I` for the IIe: `A` is a hex digit, as `D` was for `T` |
+| A reset | the Console card's switch 20 up: the first image there is, before anything else starts (boot step 7). START, or the reset button, with it still up enters the mode again: put it down to stay native | **PROPOSED** (BIOS 0.5): the spec names no switch. Beside the diagnostics' 16-19, as a PDP-11's boot options were switches |
+
+**The image's check** (design.md's step 1). An image is there when its machine byte, at `IIE_ID_AT` (`$FBB3` as the
+CPU sees it), is `IIE_ID` (`$06`): the IIe's own identification byte, the one the flash update checks before it
+writes page 4. An erased image reads `$FF` there. The launcher reads it through slot 2 (page 4 shown, the slot's own
+page put back after), and changes nothing else until one passes. With none: "Apple IIe: no IIe ROM in flash images
+0-3 (page 4)", or "... in flash image n" for one asked by number, then back with carry set.
+
+**The steps,** once the image passes, with "Apple IIe mode, image n: a hard reset (START, the reset button) comes
+back" said first:
+
+1. **The image** into `APPLE_ROM` (`$0EC000`): DMA channel 3, memory to memory, 16 KB from flash offset `$040000` +
+   n × `$4000` (ASPACE's FLASH). The CPU waits while it runs.
+2. **The character set:** the video card found (its ID, DP_MAGIC, its class), READY waited for (1 s), its rings
+   reset; APPLE_CHARS with 8 KB, then MEM_WRITE's way: DMA channel 1 from flash offset `$050000` + n × `$2000` into
+   DP_DATA, WIDE, on demand, and XFERDONE. With no video card: "Apple IIe: no video card; the IIe runs unseen"; with
+   one not READY, or one that refuses it, a line that says so; the mode is entered either way.
+3. **Quiet:** interrupts off; COM1 drained (its LSR's transmitter-empty bit, so the last line is out before the
+   /RESET); the interrupt enables of COM1, COM2, the USB card (and its Pause/Break NMI), the SD card, the Console card
+   and the DMA controller written 0; every channel aborted. The protocol cards are left to the /RESET, as the spec
+   says.
+4. **Banks `$00-$05` cleared:** channel 3, memory to memory with HOLD, from a 0 in page 2 (a flash offset), six runs
+   of 64 KB (393,216 bytes, about 38 ms). Bank 0 holds the BIOS's direct page and stack, so from the first run the
+   launcher uses neither: long addresses and registers only.
+5. **The controller held idle** (CONTROL's master enable off), then **MODE's APPLE**: the bridge switches the map and
+   the clock, drives AMODE and pulses /RESET, and the IIe starts from the image's reset vector.
+
+**What a missing card does:** none stops the mode but the image. Without the Disk II the IIe finds no boot ROM in slot 6
+and comes up in Applesoft; without the USB card it has no keyboard.
+
+**Leaving:** a hard reset, START or the reset button, starts the BIOS afresh (the splash, the banner, the monitor);
+nothing of the native machine survived.
 
 ## The flash update
 
