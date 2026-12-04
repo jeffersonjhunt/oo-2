@@ -10,7 +10,9 @@ and [the flash update](#the-flash-update), as BIOS 0.2 and the kit `oo2/0.2`. R2
 in pages 6-7, as BIOS 0.3 and the kit `oo2/0.3`; [diag.md](diag.md#as-built-r2b-bios-03) is their record. BIOS 0.4
 adds the sound card: [the splash's sound](#the-splashs-sound) in pages 9-10, [the bell, BEEP and STOP](#the-sound-card),
 and the diagnostics' stage 10 ([diag.md](diag.md#as-built-bios-04-stage-10)), as the kit `oo2/0.4`. BIOS 0.5 adds
-[Apple IIe mode's launcher](#apple-iie-mode), with the Disk II in the machine file, as the kit `oo2/0.5`.
+[Apple IIe mode's launcher](#apple-iie-mode), with the Disk II in the machine file, as the kit `oo2/0.5`. BIOS 0.6
+removes the north bridge's EMUCTL (the OO-2 runs no OO-1 software, the owner, 2026-12-04): the boot no longer writes
+it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -69,6 +71,13 @@ BIOS 0.5's (the owner's brief for stage A2, 2026-12-03; A1, the emulator's side,
 23. The machine file's `disk2` line. The kit is `oo2/0.5`; the banner says "OO-2 BIOS 0.5". `oo2/0.1` to `oo2/0.4`
     stay as they are.
 
+BIOS 0.6's (the owner, 2026-12-04, reversing the kickoff's 12: the OO-2 runs no OO-1 software):
+
+24. EMUCTL goes from the spec, `backplane.inc` (`NB_EMUCTL`, `NB_EMU_IOVIEW`, `NB_EMU_SYSRO`, `NB_EMU_ABORT`), the
+    boot and the diagnostics (stage 0's and the end's writes, NB4 and its bank-0 kernel). NB4's number is left unused
+    ([diag.md](diag.md#the-north-bridge-and-the-clock)).
+25. The kit is `oo2/0.6`; the banner says "OO-2 BIOS 0.6". `oo2/0.1` to `oo2/0.5` stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`, `bootsound.s`,
@@ -119,13 +128,13 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 
 | Page | Linked at | What | Used (R1) |
 |---|---|---|---|
-| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all) |
+| 0 | `ROM_FIXED`, `$FF0000` | the core: the jump table, reset and the boot, the far call, the console (COM1 and the screen), the keys, the timeouts; at `$FFF800-$FFFFFF` the system area's image | 1,122 bytes of code and text, and the 2 KB image (BIOS 0.5: 4,028 bytes not `$FF` in all; BIOS 0.6: 4,014) |
 | 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF` | 2,929 bytes, and the writer's 446 |
 | 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table; Apple IIe mode's launcher (`apple_find`, `apple_launch`, BIOS 0.5) | 1,729 bytes (BIOS 0.5: 3,260 not `$FF`) |
 | 3 | slot 1, `$FD0000` | the SD card (`sd_boot`); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font |
 | 4-5 | none: DMA reads them, the launcher checks page 4 through slot 2 | erased (`$FF`) as built: the IIe images and their character sets, written by the flash update from the owner's files | |
 | 6 | slot 1, `$FD0000` | the diagnostics' entry, stages 0-6 and their library ([diag.md](diag.md#the-pages)); the memory kernels, copied to `$00FB00` to run | 7,819 bytes, and the kernels' 597 |
-| 7 | slot 2, `$FE0000` | the diagnostics' stages 7-14, the device protocol's library; the flash's sums at `$FEFFC0` | 17,117 bytes, and the 48-byte table |
+| 7 | slot 2, `$FE0000` | the diagnostics' stages 7-14, the device protocol's library; the flash's sums at `$FEFFC0` | 17,117 bytes, and the 48-byte table (BIOS 0.6: 431 bytes fewer, NB4 and its 88-byte kernel gone) |
 | 8 | none: DMA reads it | the boot splash's image (`splash.s`), linked at its flash offset, `$080000` | 31,795 bytes |
 | 9-10 | none: DMA reads it | the splash's sound (`bootsound.s`), linked at its flash offset, `$090000`, on into page 10 | 82,426 bytes (BIOS 0.4) |
 | 11-31 | | erased, free | |
@@ -209,8 +218,7 @@ its page's slot.
 3. **The bridge:**
    - IVBASE is set to `$FF80` (the table just copied);
    - ROMPG0-ROMPG2 are set to 1, 2 and 3;
-   - ROMCTL is cleared (no flash writes);
-   - EMUCTL is cleared.
+   - ROMCTL is cleared (no flash writes).
 4. **DMA:** every channel aborted and its terminal count cleared, the controller on.
 5. **COM1:** set up as the OO-1's was (`SERSET`), with its receive interrupt on.
 6. **The USB keyboard:** found by its ID (`$B2`); its pending interrupts cleared, its key interrupt on, and
@@ -233,7 +241,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.5", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.6", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.

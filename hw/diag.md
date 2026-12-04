@@ -67,7 +67,7 @@ ROM's side of the hand-off.
 
 | Stage | Page | What it checks | Needs | No RAM? |
 |---|---|---|---|---|
-| 0 | 6 | **Quiet:** SEI, native mode; every DMA channel aborted, STATUS cleared, CONTROL `$70`; every register card's IEN 0; each protocol card's DP_IEN 0 and its CTRL's RESET; the VIA's IER off; TBCTL's MSIE and MIRCTL 0; EMUCTL 0. The lights on (DISPLAY `$00`), COM1 at 19,200 | the CPU, the bridge, the flash | yes |
+| 0 | 6 | **Quiet:** SEI, native mode; every DMA channel aborted, STATUS cleared, CONTROL `$70`; every register card's IEN 0; each protocol card's DP_IEN 0 and its CTRL's RESET; the VIA's IER off; TBCTL's MSIE and MIRCTL 0. The lights on (DISPLAY `$00`), COM1 at 19,200 | the CPU, the bridge, the flash | yes |
 | 1 | 6 | **The flash:** each programmed page's sum (pages 0-11, 768 KB) against the table in page 7, read through slot 0 page by page; ROMPG0 written and read back; the slots seen to show the pages named | stage 0 | yes |
 | 2 | 6 | **Bank 0:** BOOTCTL's SHADOW written 0 and read back 0 (a 1 then ignored); a direct page and stack candidate (`$0000-$01FF`, else the next 512 bytes that pass), and the system area (`BANK0_SYS`), by walking bits and a march; the vectors and the IRQ table copied in and read back | stage 1 | yes |
 | 3 | 6 | **The CPU and the data lines:** a W65C816S (XBA, 16-bit registers, emulation and native mode); the bank-byte latch (a long write and read in banks `$00`, `$01`, `$7F` and `$EF`, each seen apart); D0-D7 by walking bits at the first word of each of the RAM card's eight parts (A21-A23) | stage 2 | |
@@ -113,7 +113,7 @@ Stage 7, the bridge at `NB` (`$F8D000`):
 | NB1 | the ID byte `$D5`; STATUS's revision 5 |
 | NB2 | IVBASE, ROMPG0 written and read back, then put back; ROMCTL reads 0 |
 | NB3 | the interrupt poll: with every card quiet, IRQL and IRQH all 1 and IRQWHO's NONE; then channel 3's terminal count with its IEN pulls IRQH's bit 0, IRQWHO reads 8, and one vectored IRQ is taken (the I flag cleared for it alone) at IVBASE + 32; clearing STATUS lets the line go |
-| NB4 | emulation mode's controls: in emulation mode with IOVIEW, `$00C6FF` reads the bridge's own ID (`$D5`), the OO-1's layout; with SYSRO, a write to `$00F800` is dropped; with ABORT too, the ABORT vector is taken; EMUCTL 0 after |
+| NB4 | **retired, BIOS 0.6** (EMUCTL removed, the owner, 2026-12-04): its number is left unused, so NB5-NB8 keep their names in the reports, the fault table and the emulator's tests |
 | NB5 | the real-time clock: BUSY clears within 1 ms; SEC steps by one a second; LOST clear (a warning: set the time) |
 | NB6 | the timebase: MS0-MS3 count about 1,000 a DS3231 second; TBSUB stays within 0-10,227; MSF sets once a tick; the mirror (MIRCTL) writes MS0-MS3 to RAM by channel 7 |
 | NB7 | the clock: the native cycles between two changes of SEC, counted by the timebase, against `HZ` within 0.1% |
@@ -242,7 +242,7 @@ CONT OR RETURN: BOOT        EXAM OR ESC: MONITOR
 | Page | Slot | What | Used |
 |---|---|---|---|
 | 6 | 1, `$FD0000` | the header and entry; stages 0-2 with no RAM (macros, the run's state in S and D), `dg_fatal`; stages 3-6; the output library (a test's line, its dots and result, the details, the stage lines, the screen's form); the summary and the end; the memory kernels, copied to bank 0's `$FB00` to run | 8,416 bytes (the kernels' 597 among them) |
-| 7 | 2, `$FE0000` | stages 7-14; the device protocol's library (open, reset, a command and its reply, a transfer by DMA, the event ring); a 88-byte kernel copied to `$00E900` for stage 7's emulation mode test; at `$FEFFC0`, the sums' table | 17,165 bytes |
+| 7 | 2, `$FE0000` | stages 7-14; the device protocol's library (open, reset, a command and its reply, a transfer by DMA, the event ring); at `$FEFFC0`, the sums' table. (BIOS 0.6: NB4's 88-byte kernel, copied to `$00E900` to run, is gone) | 17,165 bytes (BIOS 0.6: 431 fewer, NB4 and its kernel gone) |
 
 **RAM** from stage 3 on: the direct page and stack in the 512 bytes stage 2 chose (`$0000-$01FF` unless they
 failed), the diagnostics' variables at its `$40-$ED` (the core's console routines keep theirs below `$40`); bank 0's
@@ -330,7 +330,7 @@ applies, run quick by switch 19, the first stage to fail and its test checked:
 | A20 stuck on the RAM card; a data line stuck on part 3 | stage 3: the bank latch; D0-D7 |
 | A12 stuck, A8 and A9 shorted (in stage 4's tags' block); part 3 floating | stage 4: the address lines; "RAM PART 3, `$600000-$7FFFFF`: NOT ANSWERING" |
 | a stuck bit at `$1A4123` | stage 6: "`$1A4123`: READ 08, WROTE 00, BIT 3" |
-| a poll line stuck low; IRQWHO wrong; SYSRO not dropping; ABORT not pulled; BUSY stuck; MSF never set; MSF not cleared; MSS not restarted; the clock 28 ticks to 30 | stage 7: NB3; NB3; NB4; NB4; NB5; NB6; NB6; NB6; NB7 |
+| a poll line stuck low; IRQWHO wrong; BUSY stuck; MSF never set; MSF not cleared; MSS not restarted; the clock 28 ticks to 30 | stage 7: NB3; NB3; NB5; NB6; NB6; NB6; NB7 |
 | a channel's register bit; /TOPRAM never pulled | stage 8: D1; D5 |
 | READY never set; DP_MAGIC; DP_CLASS; IDENTIFY; SELFTEST; a card memory cell; the line dead | stage 9: P2; P1; P1; P3; P5; P4; P6 |
 | FELLBACK | stage 9: P2's `WARN`, as the plan says (the stage passes) |

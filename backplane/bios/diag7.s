@@ -1591,11 +1591,11 @@ dg_stage7:
         jsl     dg_hex
         DPUTS   ": A LINE LOW WITH EVERY CARD QUIET"
         jsl     dg_crlf
-        jmp     @nb4                   ; (no vectored IRQ with a line stuck low)
+        jmp     @nb5                   ; (no vectored IRQ with a line stuck low)
 :       lda     f:NB_IRQWHO
         bmi     :+
         FAILH   "IRQWHO $"
-        jmp     @nb4
+        jmp     @nb5
 :       jsl     dg_pass_t
         TEST    "NB3 CHANNEL 3'S TERMINAL COUNT: IRQH BIT 0, IRQWHO 8, ONE IRQ"
         SETP    dg_p, DG_SMALL
@@ -1660,45 +1660,7 @@ dg_stage7:
         sta     f:DMA_IEN
         lda     #DMA_CH3
         sta     f:DMA_STATUS
-@nb4:   ; NB4: emulation mode's controls, by a kernel in bank 0 (emulation mode's ABORT vector is bank 0's).
-        TEST    "NB4 EMULATION MODE: IOVIEW, SYSRO, ABORT"
-        rep     #$30
-        .a16
-        .i16
-        ldx     #.loword(__DGEMU_LOAD__)
-        ldy     #.loword(__DGEMU_RUN__)
-        lda     #__DGEMU_SIZE__ - 1
-        mvn     #^__DGEMU_LOAD__, #^__DGEMU_RUN__
-        sep     #$30
-        .a8
-        .i8
-        lda     #<emu_abort            ; emulation mode's ABORT vector at the kernel's handler
-        sta     f:$00FFF8
-        lda     #>emu_abort
-        sta     f:$00FFF9
-        jsl     emu_kernel
-        lda     f:ROM_FIXED + $FFF8    ; the BIOS's vector back
-        sta     f:$00FFF8
-        lda     f:ROM_FIXED + $FFF9
-        sta     f:$00FFF9
-        lda     f:ROM_FIXED + .loword(BIOS_DP)  ; and the system area's byte the test wrote
-        sta     f:BIOS_DP
-        lda     dg_t
-        cmp     #NB_ID_V5
-        beq     :+
-        FAILH   "IOVIEW: $00C6FF READ $"
-        brl     @nb5
-:       lda     dg_t + 2
-        cmp     dg_t + 1
-        beq     :+
-        FAILS   "SYSRO: THE WRITE TO $00F800 WASN'T DROPPED"
-        bra     @nb5
-:       lda     dg_abort
-        cmp     #1
-        beq     :+
-        FAILH   "ABORT: TAKEN TIMES $"
-        bra     @nb5
-:       jsl     dg_pass_t
+        ; NB4 is retired (EMUCTL removed, 2026-12-04): its number is left unused.
 @nb5:   jsr     nb_clock
         jsr     nb_rng
         jml     dg_stage_end
@@ -2157,58 +2119,6 @@ nb_rng: TEST    "NB8 THE RANDOM SOURCE: CHIP, LOCKED; 32 BYTES"
         rts
 :       jsl     dg_pass_t
         rts
-
-; --- NB4's kernel, run in bank 0 (emulation mode's ABORT vector, $00FFF8, points into it) ---------------------------
-        .segment "DGEMU"
-        .a8
-        .i8
-emu_kernel:
-        rep     #$20
-        .a16
-        tsc
-        sta     dg_s
-        sep     #$20
-        .a8
-        stz     dg_abort
-        sec
-        xce                            ; emulation mode
-        lda     #NB_EMU_IOVIEW
-        sta     f:NB_EMUCTL
-        lda     f:$00C6FF              ; the bridge's ID, where the OO-1 had it
-        sta     dg_t
-        lda     #NB_EMU_SYSRO
-        sta     f:NB_EMUCTL
-        lda     f:BIOS_DP
-        sta     dg_t + 1
-        eor     #$FF
-        sta     f:BIOS_DP              ; dropped
-        lda     f:BIOS_DP
-        sta     dg_t + 2
-        lda     #NB_EMU_SYSRO | NB_EMU_ABORT
-        sta     f:NB_EMUCTL
-        lda     dg_t + 1
-        eor     #$FF
-        sta     f:BIOS_DP              ; dropped, and ABORT: the handler clears EMUCTL, and the store runs again
-        lda     #0
-        sta     f:NB_EMUCTL
-        clc
-        xce                            ; native, A, X and Y 8 bits
-        rep     #$20
-        .a16
-        lda     dg_s
-        tcs
-        sep     #$20
-        .a8
-        rtl
-emu_abort:
-        pha
-        inc     dg_abort
-        lda     #0
-        sta     f:NB_EMUCTL
-        pla
-        rti
-        .import __DGEMU_LOAD__, __DGEMU_RUN__, __DGEMU_SIZE__
-        .segment "DIAG7"
 
 ; --- stage 8: DMA ----------------------------------------------------------------------------------------------------
 ; D1's registers, offset in a channel's block and the bits that read back.
@@ -3615,7 +3525,6 @@ dg_restore7:
         sei
         lda     #0
         sta     f:NB_MIRCTL
-        sta     f:NB_EMUCTL
         sta     f:NB_ROMCTL
         lda     #NB_TB_MSF | NB_TB_OVR
         sta     f:NB_TBCTL

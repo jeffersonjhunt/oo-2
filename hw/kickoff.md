@@ -89,6 +89,12 @@ SNES's video memory is reached through ports and DMA, which is the data port's m
     "rules for programs: the 65C816" were written for. (OODOS 2.x's own interface policy is oodos's decision, its
     phase E1.)
 
+    **Reversed by the owner, 2026-12-04:** the OO-2 doesn't run OO-1 software. In the owner's words: "there really
+    isnt any software for the oo-1 besides the ooamp. all the tooling gw-basic, etc... and ooamp can be ported to be
+    native on the oo-2 without all the baggage." The emulation-mode controls built for it (the north bridge's
+    EMUCTL) are removed from the spec, the ROM (BIOS 0.6) and the emulator. Apple IIe mode (4) stays: it is a
+    separate compatibility.
+
 ## Room left for later
 
 None of these is in the first OO-2 except MOD playback (16), which is. Each says what the design leaves room for now.

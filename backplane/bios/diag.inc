@@ -64,7 +64,7 @@ DG_MS_SEC_TOL   = 3                                ; NB6: a DS3231 second, 1,000
 .globalzp dg_opt, dg_flags, dg_cand, dg_pass, dg_stage, dg_res, dg_nfail, dg_sfail, dg_sskip, dg_spass
 .globalzp dg_fstage, dg_faddr, dg_fread, dg_fwrote, dg_fset, dg_col, dg_out, dg_cards, dg_parts, dg_memok
 .globalzp dg_hz, dg_t, dg_u, dg_p, dg_q, dg_kstart, dg_kend, dg_kr, dg_kw, dg_kpat, dg_bank, dg_n, dg_m
-.globalzp dg_mod, dg_blk, dg_head, dg_tail, dg_rec, dg_cls, dg_irqn, dg_abort, dg_s, dg_scr, dg_crc, dg_ms
+.globalzp dg_mod, dg_blk, dg_head, dg_tail, dg_rec, dg_cls, dg_irqn, dg_s, dg_scr, dg_crc, dg_ms
 .globalzp dg_sub, dg_v, dg_w, dg_ch, dg_xlen, dg_name
 
 ; Output modes (dg_out).

@@ -330,7 +330,6 @@ cold:   sei
         sta     f:NB_ROMPG2
         lda     #0
         sta     f:NB_ROMCTL
-        sta     f:NB_EMUCTL
         ;    DMA: every channel stopped and its terminal count cleared, then the master enable.
         lda     #DMA_ALL
         sta     f:DMA_ABORT
