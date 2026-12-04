@@ -347,7 +347,7 @@ What it left to the ROM is marked **PROPOSED** below, each with its reason. The 
 1. The banner, then the card table, printed.
 2. **`BOOT.BIN` found** (`boot_find`): the card checked as `B` checks it (its module, a card present, started up);
    then LIST of `/`, every sector of the listing read through DATAW and looked through for a file named `BOOT.BIN`
-   (either case, its long or its short name; a folder of that name doesn't count), whose length the listing gives;
+   (by the name the listing gives, its long name or its short one if it has none, in either case; a folder of that name doesn't count), whose length the listing gives;
    then its length checked; then MOUNT of `/BOOT.BIN` as unit 1, read-only.
 3. **The window** (PROPOSED): "boot: BOOT.BIN, $nnnnnn bytes: a key for the monitor". It lasts while the boot splash
    plays (8 s at most; the monitor's way of freeing the splash's handles, `splash_poll`, runs meanwhile, so the video
