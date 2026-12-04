@@ -1,12 +1,15 @@
 # The OO-2's ROM BIOS
 
 **Roadmap C6, stages R0 and R1 (the plan approved by the owner, 2026-12-03, "as recommended"), R2a (the owner,
-2026-12-03: "start R2") and R2b (the owner, 2026-12-03: "start R2b").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
+2026-12-03: "start R2"), R2b (the owner, 2026-12-03: "start R2b") and BIOS 0.4 (the owner, 2026-12-03: "start BIOS
+0.4").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
 layout, its PROVISIONAL jump table, its boot, its monitor, the boot splash and the flash update. The machine is
 [design.md](design.md)'s: this note says only what the BIOS does with it. R1 ended at the kickoff's "done"
 ([design.md, "The order of work"](design.md#the-order-of-work), item 6). R2a adds [the boot splash](#the-boot-splash)
 and [the flash update](#the-flash-update), as BIOS 0.2 and the kit `oo2/0.2`. R2b adds [the diagnostics](#the-diagnostics)
-in pages 6-7, as BIOS 0.3 and the kit `oo2/0.3`; [diag.md](diag.md#as-built-r2b-bios-03) is their record.
+in pages 6-7, as BIOS 0.3 and the kit `oo2/0.3`; [diag.md](diag.md#as-built-r2b-bios-03) is their record. BIOS 0.4
+adds the sound card: [the splash's sound](#the-splashs-sound) in pages 9-10, [the bell, BEEP and STOP](#the-sound-card),
+and the diagnostics' stage 10 ([diag.md](diag.md#as-built-bios-04-stage-10)), as the kit `oo2/0.4`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -41,10 +44,23 @@ R2b's (the owner's brief, 2026-12-03):
     ([diag.md](diag.md#the-breakpoints-address-open-point)).
 16. The kit is `oo2/0.3`; the banner says "OO-2 BIOS 0.3". `oo2/0.1` and `oo2/0.2` stay as they are.
 
+BIOS 0.4's (the owner's brief, 2026-12-03):
+
+17. The splash's sound as design.md's ["The splash's sound"](design.md#the-splashs-sound) says: the object made by the
+    OO-1's `mkbootsound.py`, ported into [`bootsound/`](../backplane/bios/bootsound/README.md) with its sources as
+    data, in flash pages 9-10, loaded by BOOT_LOAD and DMA, and BOOTSOUND at the vertical blank where the splash's
+    frame 0 begins. No card, or a card not READY, means a silent splash and the boot carries on. Break stops it.
+18. BEL rings the card's BELL; the jump table gets BEEP and STOP, PROVISIONAL, after `BIOS_DIAG`. With no card BEL
+    does nothing and BEEP returns carry set.
+19. The diagnostics' stage 10: the protocol's common checks, SELFTEST's four parts, a short stream's rate against the
+    timebase (its tolerance from `HZ`), the tones in stage 14, and `SKIP` when the card isn't fitted.
+20. The machine file gets its `dpsound` line. The kit is `oo2/0.4`; the banner says "OO-2 BIOS 0.4". `oo2/0.1` to
+    `oo2/0.3` stay as they are.
+
 ## The build
 
-`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`, `diag6.s` and
-`diag7.s` with `bios.cfg`:
+`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`, `bootsound.s`,
+`diag6.s` and `diag7.s` with `bios.cfg`:
 
 - **`bios.rom`**: the whole 2 MB flash, its 32 pages of 64 KB in order;
 - **`bios.rom.lbl`**: its labels from ld65 `-Ln`, at 24-bit addresses (`al FF0000 .BIOS_COLD`);
@@ -57,18 +73,26 @@ checks them: [diag.md](diag.md#the-flashs-sums)).
 `make check` builds them with any ca65 or ld65 warning an error. Then `romcheck.py` checks:
 
 - the size;
-- pages 4-5 and 9-31 erased, and pages 0-3 and 6-8 written;
+- pages 4-5 and 11-31 erased, and pages 0-3 and 6-10 written;
 - pages 6 and 7 start with the diagnostics' header ("OO2DIAG" and the digit), page 6's entry is a JML, and page 7's
   table holds each summed page's sum, summed again here;
 - the diagnostics' memory kernels linked to run at `$00FB00` and ending below the IRQ table;
 - page 8 the splash's image, `splash/splash.bin` byte for byte at its start (version 3), and erased after it;
+- pages 9-10 the splash's sound, the build's `bootsound.bin` byte for byte from page 9's start (its "OOBS" header,
+  version 1, its lengths and its CRC-32 right, between 64 and 128 KB), and erased after it;
 - the flash update's writer linked to run at `SECBUF` and no larger;
-- the jump table (nine entries) and the IRQ table are all JMLs;
+- the jump table (eleven entries, `BIOS_BEEP` at `$FF0024` and `BIOS_STOP` at `$FF0028`) and the IRQ table are all
+  JMLs;
 - the reset vector is the label `reset`;
 - the font is in page 3 at its label;
 - the halves interleave to the image.
 
 `BUILD=dir` puts it all in another folder.
+
+**The splash's sound** is made by the build: `bootsound/mkbootsound.py` (Python's standard library alone) writes
+`bootsound.bin` into the build folder from the committed `bootsound/wave.bin` and `bootsound/doctables.inc`, and
+`bootsound.s` includes it (ca65's `--bin-include-dir`). Their provenance is in
+[bootsound/README.md](../backplane/bios/bootsound/README.md): synthesised by the OO-1's own tools, never recorded.
 
 `splash/splash.bin`, the splash's image, is committed, so the BIOS builds with cc65 alone; `make -C
 backplane/bios/splash` remakes it from the logo, with Python's numpy and Pillow and the stamp's font, which isn't in
@@ -90,7 +114,8 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 | 6 | slot 1, `$FD0000` | the diagnostics' entry, stages 0-6 and their library ([diag.md](diag.md#the-pages)); the memory kernels, copied to `$00FB00` to run | 7,819 bytes, and the kernels' 597 |
 | 7 | slot 2, `$FE0000` | the diagnostics' stages 7-14, the device protocol's library; the flash's sums at `$FEFFC0` | 17,117 bytes, and the 48-byte table |
 | 8 | none: DMA reads it | the boot splash's image (`splash.s`), linked at its flash offset, `$080000` | 31,795 bytes |
-| 9-31 | | erased, free | |
+| 9-10 | none: DMA reads it | the splash's sound (`bootsound.s`), linked at its flash offset, `$090000`, on into page 10 | 82,426 bytes (BIOS 0.4) |
+| 11-31 | | erased, free | |
 
 Pages 2 and 3 are both linked in slot 1, so the drivers' slot is really switched. The monitor's `B` runs page 3 in
 slot 1 and puts page 2 back after.
@@ -130,9 +155,13 @@ four bytes (a JML) at `$FF0000`:
 | `$FF0018` | `BIOS_FARCALL` | the far call: `JSL`, then the target's 3-byte address and its flash page |
 | `$FF001C` | `BIOS_VERSION` | A the major version, X the minor |
 | `$FF0020` | `BIOS_DIAG` | the diagnostics, A the options (bit 0 the interactive tests, 1 the loop, 2 the full run), from either mode; never back, but with carry set when pages 6-7 hold none (R2b) |
+| `$FF0024` | `BIOS_BEEP` | a beep on the sound card: 800 Hz for A x 10 ms (A = 0: 250 ms), the card's default volume; it doesn't wait for the beep's end. Carry set: no card up, or the card refused it (BIOS 0.4) |
+| `$FF0028` | `BIOS_STOP` | stop every sound the card plays (DP_STOP): the beep, the bell, the splash's sound. Carry set: no card up, or refused (BIOS 0.4) |
 
 R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor. R2b adds
-`BIOS_DIAG`, the hand-off OODOS 2.x's `DIAG` will use.
+`BIOS_DIAG`, the hand-off OODOS 2.x's `DIAG` will use. BIOS 0.4 adds `BIOS_BEEP` and `BIOS_STOP`, as the OO-1's
+BIOS had them (its `$C818`: 800 Hz, A x 10 ms); like the rest they are PROVISIONAL. `BIOS_PUTC` of BEL (`$07`) rings
+the card's bell ([the sound card](#the-sound-card)).
 
 **How to call them:**
 
@@ -171,21 +200,26 @@ its page's slot.
 6. **The USB keyboard:** found by its ID (`$B2`); its pending interrupts cleared, its key interrupt on, and
    Pause/Break routed to NMI.
 7. **Interrupts on.**
-8. **The screen** (`video_init`, page 2):
+8. **The sound card** (`sound_init`, page 2): found by its ID (`$A3`, read twice), DP_MAGIC and its class (sound);
+   reset (DP_CTRL's RESET), the BIOS's ring heads and tails zeroed, and READY waited for, 1 s at most. Up, it is
+   marked so (`snd_on`) and the bell, BEEP, STOP and the splash's sound use it; not fitted, nothing is said; fitted
+   but not READY, "sound: the card's firmware isn't up" and the boot goes on without it.
+9. **The screen** (`video_init`, page 2):
    - The video card is found by its ID (`$93`), DP_MAGIC ("DP") and its class (video).
    - The BIOS waits for READY, resets the card, and frees its memory.
    - It allocates a palette (the 16 PC colours, written through the aperture) and the font. The font goes from
      flash page 3 to the card by DMA channel 1 (ASPACE FLASH, WIDE grants).
    - It allocates an 80×30 text surface, mapped through the aperture, and clears it.
    - It sets layer 0 to it and turns the display on.
-   - It starts [the boot splash](#the-boot-splash), which covers the screen for 5 s while the boot goes on.
+   - It starts [the boot splash](#the-boot-splash), which covers the screen for 5 s while the boot goes on, and
+     [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-9. **The banner,** "OO-2 BIOS 0.3", on COM1 and the screen (behind the splash, until it ends).
-10. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
+10. **The banner,** "OO-2 BIOS 0.4", on COM1 and the screen (behind the splash, until it ends).
+11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
-11. **The monitor** (page 1, in slot 0).
+12. **The monitor** (page 1, in slot 0).
 
 **The console:**
 
@@ -200,7 +234,8 @@ its page's slot.
 **The other interrupts:**
 
 - **BRK** prints "BRK at" and the address, then goes to the monitor.
-- **NMI** (Pause/Break on the keyboard) prints "Break at" and the address, then goes to the monitor.
+- **NMI** (Pause/Break on the keyboard) stops the sound card's sounds (DP_CTRL's RESET, which keeps its handles),
+  prints "Break at" and the address, then goes to the monitor. So Break stops the splash's sound.
 - **The IRQ table's other entries,** the spurious one (15) among them, return at once.
 - **COP and ABORT** return.
 - **Emulation mode's vectors**, other than reset's, return.
@@ -221,7 +256,7 @@ again.
 | `2000 R` | run at `2000` by JML: native, A/X/Y 8 bits, D = 0, the data bank `2000`'s |
 | `2000 C` | call `2000` by JSL; its RTL comes back to the monitor (native, its own D and data bank again) |
 | `B` | read the SD card's boot sector into `$00FC00` by DMA, and dump it |
-| `W 20000 2000 90000` | the [flash update](#the-flash-update): write `2000` bytes of RAM from `20000` into the flash at offset `90000` (page 9), asked first |
+| `W 20000 2000 B0000` | the [flash update](#the-flash-update): write `2000` bytes of RAM from `20000` into the flash at offset `B0000` (page 11), asked first |
 | `T`, `T F L A` | [the diagnostics](#the-diagnostics), asked first: quick; `F` full, `L` looping, `A` with the interactive tests, in any order |
 | `?` | the commands |
 
@@ -278,14 +313,62 @@ command runs meanwhile. The jump table's `getc` never touches the card, so a pro
 A program run by `R` or `C` while the splash plays may stop it (SPLASH written 0) or free everything; the monitor's
 next poll then frees a handle that may already be gone, which the card refuses harmlessly.
 
-**No skip key:** design.md names none; a program that wants the screen sooner writes SPLASH 0. **No sound:** the
-sound card's model doesn't exist yet (design.md's order of work, item 7); when it does, the ROM sends BOOTSOUND at
-the vertical blank the splash starts on ([the splash's sound](design.md#the-splashs-sound)).
+**No skip key:** design.md names none; a program that wants the screen sooner writes SPLASH 0 (the sound plays on;
+Break, or `BIOS_STOP`, stops it).
+
+## The splash's sound
+
+design.md's ["The splash's sound"](design.md#the-splashs-sound), the ROM's side (BIOS 0.4: `cards.s`'s `sound_load` and
+`sound_play`, `bootsound.s`).
+
+**The object** is `mkbootsound.py`'s version 1, 82,426 bytes: the OO-1's own boot sound (four bikes past, then the
+stamp's push and thunk, gone by about 2.4 s), made from the same data, byte for byte. `bootsound.s` puts it from the start of flash page 9 on into
+page 10; the rest of page 10 is erased. The card checks it (its header and CRC-32) at BOOT_LOAD's end.
+
+**How the ROM loads it,** in `splash_start` once the image is on the video card, while `sound_init` found the card
+up:
+
+1. BOOT_LOAD (`$63`): handle 1 (`H_BOOTSND`), the object's length (`BOOTSND_SIZE`, from the link). Its REPLY opens
+   the transfer.
+2. The object by DMA channel 2 from the flash (ASPACE FLASH, WIDE, on demand, DP_CTRL's DRQ on), in two runs: 64 KB
+   from `$090000`, then the rest (16,890 bytes) from `$0A0000`. No ROM slot, and no CPU time but the waits.
+3. XFERDONE, status 0 (the card has checked the object). The handle is then the boot sound's, and `snd_on`'s
+   `SND_BOOT` says so.
+
+**How it starts with frame 0.** The video card latches SPLASH at the start of a vertical blank (line 480), the blank
+in which the splash's frame 0 begins: dpvideo shows frame 0 from the next line 0. So after writing SPLASH 1,
+`sound_play` waits for VIDEO_STATUS's VBLANK to be clear and then to rise (1 s at most each), the first rising edge
+after the write, which is that blank, and sends BOOTSOUND (`$62`) with handle 1 at once. The card starts the sound
+within its own start-up (about 20 ms, under two frames); ooe-6502's test finds the sound's first moment in frame 0.
+
+**What fails quietly:** with no card, or the card not READY at `sound_init`, nothing is loaded and the splash is
+silent. A load that fails prints "sound: the boot sound didn't load, status NN" (`FF`: no answer) and the splash
+plays silent; a BOOTSOUND that fails prints "sound: the boot sound didn't start" and frees the handle. The boot goes
+on in every case.
+
+**How it stops:** by itself after about 2.4 s; by Break (the NMI resets the card's sounds); or by `BIOS_STOP`. Its handle
+is freed with the splash's (`splash_poll`, MEM_FREE of handle 1), so the card's store is the program's after.
+
+## The sound card
+
+BIOS 0.4: the core's commands to the sound card (`core.s`, page 0, so they work from any page and under any slot):
+`snd_send` puts a record on the card's command ring (`+$400`, 1 KB) as `dp_send` does the video card's, with the
+wrap marker where it must; `snd_wait` reads the event ring (`+$800`, 2 KB) for a kind (REPLY, XFERDONE), passing over
+others, 1 s at most; `snd_call` is the two. They run with D = `BIOS_DP` whatever the caller's, and keep the card's
+ring positions in the BIOS's direct page (`snd_head`, `snd_tail`).
+
+- **BEL** (`$07`) through `putc` goes to COM1 as before and, with the card up, sends BELL (the card's own bell sound);
+  with no card, nothing more. The diagnostics' console doesn't ring it (stage 2 puts the BIOS's direct page back as the
+  image has it, the card not up).
+- **`BIOS_BEEP`** builds a BEEP record (800 Hz, A x 10 ms, volume 0: the card's default) and waits for its REPLY,
+  not for the beep's end (its BEEP_DONE is left on the ring).
+- **`BIOS_STOP`** sends DP_STOP.
+- **Carry set** from both with no card up (`snd_on` clear), or when the card's REPLY isn't status 0 or doesn't come.
 
 ## The flash update
 
 `flash.s`, in page 1 with the monitor, reached by `W S L F`: write `L` bytes of RAM from `S` into the flash at offset
-`F` (21 bits, the page in bits 20-16: page 9 is `90000`). The source is RAM because BIOS 0.2 has no file reader
+`F` (21 bits, the page in bits 20-16: page 11 is `B0000`). The source is RAM because BIOS 0.2 has no file reader
 ([open points](#open-points)): something else puts the image there first (the monitor's deposits, a program, the bus
 spy).
 
@@ -306,14 +389,15 @@ smallest erase is a 4 KB sector of each chip: 8 KB of the flash.
 | Page 5, their character sets: the page's first 32 KB (four of 8 KB) | "page 5 is the IIe character sets: ..." |
 | Pages 6-7, the diagnostics: whole pages | "pages 6-7 are the diagnostics: whole pages" |
 | Page 8, the splash's image: from the page's start, beginning `OOES` | "page 8 is the splash's image: ..." |
-| Pages 9-31 | free: anything |
+| Pages 9-10, the splash's sound: from page 9's start, beginning `OOBS`; page 10 only with page 9 in the same write | "pages 9-10 are the splash's sound: from page 9's start, an OOBS object" |
+| Pages 11-31 | free: anything |
 
 A write may cross pages; each page's part meets its page's rule. **Page 0's top 2 KB** is the system area's image,
 which the boot copies into bank 0 and which jumps into the BIOS's code by its addresses, so it must always match the
 code beside it. Page 0 is only ever written whole, as part of the BIOS's four pages, so its top 2 KB is always the new
 BIOS's own: never the old one's left behind, and never erased alone.
 
-**Then it asks:** "flash: erase and write 090000-091FFF from RAM 020000? (Y/N)". Anything but Y: "flash: not
+**Then it asks:** "flash: erase and write 0B0000-0B1FFF from RAM 020000? (Y/N)". Anything but Y: "flash: not
 written". A write of the BIOS asks again, saying what a power cut would do; only a second Y goes on.
 
 **The writer** is copied into `SECBUF` (`$00FC00`, 446 of its 512 bytes) and run there by JSL, with interrupts off
@@ -343,8 +427,8 @@ stops (STP).
 
 **What is safe:**
 
-- **Pages 4-31** never stop the boot: it reads pages 0-3 alone, and page 8 only by DMA, where a bad image shows no
-  splash and nothing worse. A power cut while one of them is written leaves that page part written; the next `W`
+- **Pages 4-31** never stop the boot: it reads pages 0-3 alone, and pages 8-10 only by DMA, where a bad image shows
+  no splash and a bad sound is refused by the card (its CRC), and nothing worse. A power cut while one of them is written leaves that page part written; the next `W`
   writes it again.
 - **Pages 0-3** are the window of risk. From the first erase until the last byte is programmed (about a second for
   BIOS 0.2, most of whose four pages are erased bytes the writer skips), a power cut or a reset leaves the machine
@@ -390,4 +474,6 @@ the pages, the sums, the figures, the times, the tests). What the BIOS keeps for
 - **The flash update** writes pages 6-7 whole, so a diagnostics build can be tried by `W` without rewriting the BIOS
   (its sums then disagree with page 7's table only if the BIOS's pages change too).
 - **The jump table** is still PROVISIONAL.
-- **Pages:** 9-31 are free.
+- **Pages:** 11-31 are free.
+- **Stage 10** (BIOS 0.4) drives the sound card itself, by the protocol; stage 0 resets it with the other protocol
+  cards, so a splash's sound still playing stops.

@@ -7,9 +7,9 @@
 #
 #   emulator --machine oo2/0.1/oo-2.machine
 #
-# It is the spec's text with two lines left as comments until the emulator has what they need: the sound card
-# (`dpsound`, whose model on the device protocol is after the kit's "done", hw/design.md's order of work, item 7)
-# and the Disk II (Apple IIe mode's, item 7 too).
+# It is the spec's text with one line left as a comment until the emulator has what it needs: the Disk II (Apple IIe
+# mode's, hw/design.md's order of work, item 7). The sound card's (`dpsound`) is in since BIOS 0.4 (kit oo2/0.4),
+# which plays the splash's sound on it.
 
 cpu          w65c816s
 northbridge  oo2  rng_chip=locked              # ID $D5 at $F8D000; add `bootsel` to start from RAM
@@ -40,7 +40,7 @@ flash  000000-1FFFFF  space=rom  name=flash  bios.rom
 dma       8000-807F  space=io  name=dma  irq  rev=4            # ID $84; ASPACE, DSPACE, /TOPRAM
 dpvideo   9000-9FFF  space=io  name=video  irq  drq            # ID $93: the device protocol, 8 MB
 aperture  F00000-F7FFFF  name=aperture  video=video            # 512 KB, one wait state on a read
-# dpsound   A000-AFFF  space=io  name=sound  irq  drq          # ID $A3: the device protocol, 8 MB (its model: later)
+dpsound   A000-AFFF  space=io  name=sound  irq  drq            # ID $A3: the device protocol, 8 MB
 sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW and word grants
 serial    6000-607F  space=io  name=serial  irq  drq  wait=0   # ID $61: COM1 (the terminal), COM2, the LPT
 via6522   6040-604F  space=io  name=via  irq                   # the serial card's VIA, in its block

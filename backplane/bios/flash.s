@@ -19,7 +19,9 @@
 ;        - page 5, their character sets: its first 32 KB (4 x 8 KB);
 ;        - pages 6-7, the diagnostics: whole pages;
 ;        - page 8, the boot splash's image: from the page's start, a splash image (`OOES`);
-;        - pages 9-31 are free: anything;
+;        - pages 9-10, the splash's sound: from page 9's start, a boot sound object (`OOBS`), which may run on into
+;          page 10; page 10 only as the rest of such a write;
+;        - pages 11-31 are free: anything;
 ;   2. says what it will erase and write, and asks (Y). A write of the BIOS asks a second time;
 ;   3. copies the writer into SECBUF ($00FC00) and runs it there, with interrupts off and the USB keyboard's
 ;      Pause/Break NMI off (the NMI's handler is in the ROM): the flash can't be read while it is busy, so nothing that
@@ -37,8 +39,8 @@
 ; own commands at chip addresses $5555 and $2AAA, which a chip compares on A0-A14 alone): within any 64 KB page the
 ; even chip's command addresses are offsets $AAAA and $5554, the odd chip's one more.
 ;
-; Safety: a write of pages 4-31 never stops the boot, which reads pages 0-3 alone (and page 8 by DMA, whose loss
-; shows no splash and nothing worse: the card refuses a bad image). A power cut while pages 0-3 are written leaves
+; Safety: a write of pages 4-31 never stops the boot, which reads pages 0-3 alone (and pages 8-10 by DMA, whose loss
+; shows no splash, or a silent one, and nothing worse: the cards refuse a bad image or object). A power cut while pages 0-3 are written leaves
 ; the machine unable to start until the bus spy or a programmer writes them again (hw/bios.md, "The flash update").
 
         .include "bios.inc"
@@ -224,7 +226,11 @@ flash_update:
         beq     @diag
         cmp     #SPLASH_PAGE
         beq     @splash
-        jmp     @ok                    ; 9-31: free
+        cmp     #BOOTSND_PAGE
+        JEQ     @bsnd
+        cmp     #BOOTSND_PAGE + 1
+        JEQ     @bsnd10
+        jmp     @ok                    ; 11-31: free
 @iie:   A16                            ; whole images on their boundaries
         lda     fl_ps
         and     #IIE_SIZE - 1
@@ -298,6 +304,27 @@ flash_update:
         bra     @ok
 @badspl:
         jmp     bad_splash
+@bsnd:  A16                            ; page 9: from its start, an OOBS object
+        lda     fl_ps
+        A8
+        bne     @badbs
+        ldy     #3
+:       tyx
+        lda     [fl_sp],y
+        cmp     f:s_bsmagic,x
+        bne     @badbs
+        dey
+        bpl     :-
+        bra     @ok
+@bsnd10:
+        lda     fl_dst                 ; page 10: only the rest of a write from page 9's start
+        ora     fl_dst + 1
+        bne     @badbs
+        lda     fl_dst + 2
+        cmp     #BOOTSND_PAGE
+        bne     @badbs
+        bra     @ok
+@badbs: jmp     bad_bootsnd
 @ok:    lda     fl_pg
         cmp     fl_last
         beq     ask
@@ -447,8 +474,11 @@ bad_diag:   PUTS    s_diag
             rtl
 bad_splash: PUTS    s_splash
             rtl
+bad_bootsnd: PUTS   s_bootsnd
+            rtl
 
 s_magic:    .byte   "OOES"
+s_bsmagic:  .byte   "OOBS"
 s_len:      .byte   "flash: nothing to write, or past the flash's end (200000)", $0D, $0A, 0
 s_align:    .byte   "flash: the flash offset must start an 8 KB sector (a multiple of 2000)", $0D, $0A, 0
 s_src:      .byte   "flash: the source must be RAM below F00000, clear of 00F800-00FFFF", $0D, $0A, 0
@@ -457,6 +487,7 @@ s_iie:      .byte   "flash: page 4 is the IIe ROM images: whole 16 KB images, ea
 s_sets:     .byte   "flash: page 5 is the IIe character sets: its first 32 KB", $0D, $0A, 0
 s_diag:     .byte   "flash: pages 6-7 are the diagnostics: whole pages", $0D, $0A, 0
 s_splash:   .byte   "flash: page 8 is the splash's image: from its start, an OOES image", $0D, $0A, 0
+s_bootsnd:  .byte   "flash: pages 9-10 are the splash's sound: from page 9's start, an OOBS object", $0D, $0A, 0
 s_ask1:     .byte   "flash: erase and write ", 0
 s_ask2:     .byte   " from RAM ", 0
 s_yn:       .byte   "? (Y/N) ", 0
