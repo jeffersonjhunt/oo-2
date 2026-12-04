@@ -4,11 +4,14 @@
     python3 romcheck.py bios.rom bios.rom.lbl bios-even.rom bios-odd.rom font/vga8x16.bin splash/splash.bin
 
 - bios.rom is the whole flash, exactly 2 MB: 32 pages of 64 KB;
-- the pages the BIOS doesn't use (4-7 and 9-31) are erased, all $FF, and pages 0-3 and 8 each hold something;
+- the pages the BIOS doesn't use (4-5 and 9-31) are erased, all $FF, and pages 0-3 and 6-8 each hold something;
+- pages 6 and 7 are the diagnostics: each starts "OO2DIAG" and its digit, page 6's entry (DG_ENTRY, $10) is a JML,
+  and page 7's table at $FFC0 holds each summed page's sum (romsums.py's), $FFFFFFFF for the pages not summed;
+- the memory stages' kernels (DGKERN, copied to $00FB00) fit below the IRQ table ($00FB00-$00FF7F);
 - page 8 is the splash's image, splash/splash.bin byte for byte at its start (a version 3 image: OOES, 3), and
   erased after it, so what DMA moves past the image is $FF;
 - the flash update's writer (the FLRAM segment, copied to SECBUF to run) fits in SECBUF's 512 bytes;
-- page 0 starts with the jump table (a JML at each of its entries), its reset vector ($FFFC, read through the boot
+- page 0 starts with the jump table (a JML at each of its nine entries, BIOS_DIAG the ninth), its reset vector ($FFFC, read through the boot
   shadow) is the label `reset`, in page 0, and its IRQ vector table at $FF80 is 16 JMLs;
 - the font in page 3 is font/vga8x16.bin, byte for byte, at the label `font`;
 - the labels are 24-bit (`al FF0000 .BIOS_COLD`);
@@ -22,10 +25,14 @@ import sys
 
 PAGE = 0x10000
 PAGES = 32
-USED = (0, 1, 2, 3, 8)
+USED = (0, 1, 2, 3, 6, 7, 8)
 SPLASH_PAGE = 8
 SECBUF, SECBUF_SIZE = 0x00FC00, 512
-JUMPS = 8                     # the jump table's entries (core.s)
+DG_KERN, DG_KERN_SIZE = 0x00FB00, 0x480   # the diagnostics' kernels: $00FB00-$00FF7F
+JUMPS = 9                     # the jump table's entries (core.s)
+SUMS = 0xFFC0                 # page 7's table of the pages' sums (romsums.py)
+SUMMED = (0, 1, 2, 3, 6, 7, 8)
+SUM_PAGES = 12
 JML = 0x5C
 
 
@@ -59,7 +66,8 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path):
     if not lbl:
         fail(f"{lbl_path} has no labels")
     for name in ("BIOS_COLD", "reset", "font", "monitor", "video_init", "sd_boot", "splash_poll", "flash_update",
-                 "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__"):
+                 "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__", "BIOS_DIAG", "diag_start", "dg_sums",
+                 "__DGKERN_RUN__", "__DGKERN_SIZE__"):
         if name not in lbl:
             fail(f"no label {name}")
     if lbl["BIOS_COLD"] != 0xFF0000:
@@ -89,13 +97,35 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path):
     if lbl["__FLRAM_RUN__"] != SECBUF or lbl["fl_write"] != SECBUF or lbl["__FLRAM_SIZE__"] > SECBUF_SIZE:
         fail("the flash update's writer doesn't run at SECBUF, or is larger than it")
 
+    for n in (6, 7):
+        if pages[n][:8] != b"OO2DIAG" + str(n).encode():
+            fail(f"page {n} doesn't start with its signature, OO2DIAG{n}")
+    if pages[6][0x10] != JML or lbl["diag_start"] != 0xFD0000 | (pages[6][0x11] | pages[6][0x12] << 8):
+        fail("page 6's entry isn't a JML to diag_start")
+    if lbl["dg_sums"] != 0xFE0000 | SUMS:
+        fail(f"the sums' table is at {lbl['dg_sums']:06X}, not FE{SUMS:04X}")
+    for n in range(SUM_PAGES):
+        got = int.from_bytes(pages[7][SUMS + 4 * n:SUMS + 4 * n + 4], "little")
+        if n in SUMMED:
+            end = SUMS if n == 7 else PAGE
+            want = sum(pages[n][i] | pages[n][i + 1] << 8 for i in range(0, end, 2)) & 0xFFFFFFFF
+        else:
+            want = 0xFFFFFFFF
+        if got != want:
+            fail(f"page {n}'s sum in the table is {got:08X}, not {want:08X}")
+    if pages[7][SUMS + 4 * SUM_PAGES:] != b"\xFF" * (PAGE - SUMS - 4 * SUM_PAGES):
+        fail("page 7's table isn't erased after its 12 entries")
+    if lbl["__DGKERN_RUN__"] != DG_KERN or lbl["__DGKERN_SIZE__"] > DG_KERN_SIZE:
+        fail("the diagnostics' kernels don't run at $00FB00, or reach the IRQ table")
+
     even, odd = open(even_path, "rb").read(), open(odd_path, "rb").read()
     if even != rom[0::2] or odd != rom[1::2]:
         fail("the halves don't interleave to the image")
 
     for n in USED:
         print(f"romcheck: page {n}: {PAGE - pages[n].count(0xFF):6} bytes not $FF")
-    print(f"romcheck: {rom_path}: 2 MB, pages 4-7 and 9-31 erased, sha256 {hashlib.sha256(rom).hexdigest()}")
+    print(f"romcheck: {rom_path}: 2 MB, pages 4-5 and 9-31 erased, the sums right, "
+          f"sha256 {hashlib.sha256(rom).hexdigest()}")
 
 
 if __name__ == "__main__":

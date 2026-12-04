@@ -1,12 +1,12 @@
 # The OO-2's ROM BIOS
 
-**Roadmap C6, stages R0 and R1 (the plan approved by the owner, 2026-12-03, "as recommended"), and R2a (the owner,
-2026-12-03: "start R2").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
+**Roadmap C6, stages R0 and R1 (the plan approved by the owner, 2026-12-03, "as recommended"), R2a (the owner,
+2026-12-03: "start R2") and R2b (the owner, 2026-12-03: "start R2b").** This is the design note for the BIOS in [`backplane/bios/`](../backplane/bios/): its
 layout, its PROVISIONAL jump table, its boot, its monitor, the boot splash and the flash update. The machine is
 [design.md](design.md)'s: this note says only what the BIOS does with it. R1 ended at the kickoff's "done"
 ([design.md, "The order of work"](design.md#the-order-of-work), item 6). R2a adds [the boot splash](#the-boot-splash)
-and [the flash update](#the-flash-update), as BIOS 0.2 and the kit `oo2/0.2`. The diagnostics (pages 6-7) are R2b's,
-after the emulator's fault injection ([what R2b inherits](#what-r2b-inherits)).
+and [the flash update](#the-flash-update), as BIOS 0.2 and the kit `oo2/0.2`. R2b adds [the diagnostics](#the-diagnostics)
+in pages 6-7, as BIOS 0.3 and the kit `oo2/0.3`; [diag.md](diag.md#as-built-r2b-bios-03) is their record.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -31,23 +31,39 @@ R2a's (the owner's brief, 2026-12-03):
 11. The jump table gets entries only if R2a needs them: it needs none.
 12. The kit is `oo2/0.2`; the banner says "OO-2 BIOS 0.2". `oo2/0.1` stays as it is.
 
+R2b's (the owner's brief, 2026-12-03):
+
+13. The diagnostics as [diag.md](diag.md) plans them, stages 0-15 in pages 6 and 7, entered by switch 19 at a reset,
+    the monitor's `T`, and a hand-off for OODOS 2.x (`BIOS_DIAG`); their tests in ooe-6502 (`test_oo2_diag`), a stage
+    for each fault the emulator injects.
+14. Stage 1's sums in a table in page 7, made by the build over the pages' programmed contents.
+15. Each wait and limit from `HZ`; the breakpoint test's address chosen and kept by the owner
+    ([diag.md](diag.md#the-breakpoints-address-open-point)).
+16. The kit is `oo2/0.3`; the banner says "OO-2 BIOS 0.3". `oo2/0.1` and `oo2/0.2` stay as they are.
+
 ## The build
 
-`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s` and `splash.s` with
-`bios.cfg`:
+`make -C backplane/bios` builds, from `core.s`, `monitor.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`, `diag6.s` and
+`diag7.s` with `bios.cfg`:
 
 - **`bios.rom`**: the whole 2 MB flash, its 32 pages of 64 KB in order;
 - **`bios.rom.lbl`**: its labels from ld65 `-Ln`, at 24-bit addresses (`al FF0000 .BIOS_COLD`);
 - **`bios-even.rom` and `bios-odd.rom`**: the 16-bit flash's two 1 MB halves, the even and the odd bytes
   (`romsplit.py`, the OO-1's).
 
+Between the link and the image, `romsums.py` writes the flash's sums into page 7's table (the diagnostics' stage 1
+checks them: [diag.md](diag.md#the-flashs-sums)).
+
 `make check` builds them with any ca65 or ld65 warning an error. Then `romcheck.py` checks:
 
 - the size;
-- pages 4-7 and 9-31 erased, and pages 0-3 and 8 written;
+- pages 4-5 and 9-31 erased, and pages 0-3 and 6-8 written;
+- pages 6 and 7 start with the diagnostics' header ("OO2DIAG" and the digit), page 6's entry is a JML, and page 7's
+  table holds each summed page's sum, summed again here;
+- the diagnostics' memory kernels linked to run at `$00FB00` and ending below the IRQ table;
 - page 8 the splash's image, `splash/splash.bin` byte for byte at its start (version 3), and erased after it;
 - the flash update's writer linked to run at `SECBUF` and no larger;
-- the jump table and the IRQ table are all JMLs;
+- the jump table (nine entries) and the IRQ table are all JMLs;
 - the reset vector is the label `reset`;
 - the font is in page 3 at its label;
 - the halves interleave to the image.
@@ -70,7 +86,9 @@ sha256 sums naming the oo-2 commit it was built from. It refuses a tree with cha
 | 1 | slot 0, `$FC0000` | the monitor and the flash update (`flash_update`), then the update's writer, which runs from `SECBUF` | 2,929 bytes, and the writer's 446 |
 | 2 | slot 1, `$FD0000` | the video card's console (`video_init`), the splash's start and end (`splash_poll`), the card table | 1,729 bytes |
 | 3 | slot 1, `$FD0000` | the SD card (`sd_boot`); the font at `$FD1000` (page offset `$1000`), which DMA reads from the flash | 636 bytes and the 4 KB font |
-| 4-7 | | erased (`$FF`); design.md's plan: 4-5 the IIe images (the flash update writes them), 6-7 the diagnostics (R2b) | |
+| 4-5 | | erased (`$FF`); design.md's plan: the IIe images (the flash update writes them) | |
+| 6 | slot 1, `$FD0000` | the diagnostics' entry, stages 0-6 and their library ([diag.md](diag.md#the-pages)); the memory kernels, copied to `$00FB00` to run | 7,819 bytes, and the kernels' 597 |
+| 7 | slot 2, `$FE0000` | the diagnostics' stages 7-14, the device protocol's library; the flash's sums at `$FEFFC0` | 17,117 bytes, and the 48-byte table |
 | 8 | none: DMA reads it | the boot splash's image (`splash.s`), linked at its flash offset, `$080000` | 31,795 bytes |
 | 9-31 | | erased, free | |
 
@@ -92,6 +110,9 @@ addresses, and the boot copies the whole of it at once:
 | `$FFC0-$FFDF` | free |
 | `$FFE0-$FFFF` | the vectors: native COP, BRK, ABORT, NMI, IRQ; emulation mode's, RESET read through the shadow |
 
+While the diagnostics run, `$FB00-$FF7F` holds their memory kernels and `$FFC0` a JML to their NMI handler; their
+end starts the BIOS afresh, which copies the whole area again.
+
 ## The jump table
 
 **PROVISIONAL** (decision 3). These are the BIOS's entries for programs the monitor runs. They change freely until
@@ -108,8 +129,10 @@ four bytes (a JML) at `$FF0000`:
 | `$FF0014` | `BIOS_PUTHEX` | A as two hex digits |
 | `$FF0018` | `BIOS_FARCALL` | the far call: `JSL`, then the target's 3-byte address and its flash page |
 | `$FF001C` | `BIOS_VERSION` | A the major version, X the minor |
+| `$FF0020` | `BIOS_DIAG` | the diagnostics, A the options (bit 0 the interactive tests, 1 the loop, 2 the full run), from either mode; never back, but with carry set when pages 6-7 hold none (R2b) |
 
-R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor.
+R2a adds none: the splash and the flash update are the BIOS's own, reached from the boot and the monitor. R2b adds
+`BIOS_DIAG`, the hand-off OODOS 2.x's `DIAG` will use.
 
 **How to call them:**
 
@@ -131,7 +154,11 @@ its page's slot.
 ## The boot
 
 1. **Reset**, in emulation mode, through the boot shadow: bank 0's reads come from flash page 0, so the reset vector
-   is page 0's `$FFFC`. `reset` goes native and jumps long into `cold` in `ROM_FIXED`.
+   is page 0's `$FFFC`. `reset` goes native and jumps long into `reset_check` in `ROM_FIXED`, which needs no RAM:
+   - with the Console card there (its ID read twice), the diagnostics' breakpoint is turned off if BPADDR holds its
+     address, `$EF5A10`, and only then ([diag.md](diag.md#the-breakpoints-address-open-point));
+   - with switch 19 up, it asks on COM1 whether to run the diagnostics: CONT or `Y` within 5 s runs them, with
+     switches 16-18 as their options ([diag.md](diag.md#the-entry)); anything else goes on to `cold`.
 2. **The system area:** one `MVN` copies page 0's top 2 KB into `$00F800-$00FFFF`, with the shadow still on, since
    writes go to RAM. Then BOOTCTL is written 0 (the shadow off), S is set to `$FF7F` and D to `$F800`.
 3. **The bridge:**
@@ -154,7 +181,7 @@ its page's slot.
    - It starts [the boot splash](#the-boot-splash), which covers the screen for 5 s while the boot goes on.
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-9. **The banner,** "OO-2 BIOS 0.2", on COM1 and the screen (behind the splash, until it ends).
+9. **The banner,** "OO-2 BIOS 0.3", on COM1 and the screen (behind the splash, until it ends).
 10. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -195,6 +222,7 @@ again.
 | `2000 C` | call `2000` by JSL; its RTL comes back to the monitor (native, its own D and data bank again) |
 | `B` | read the SD card's boot sector into `$00FC00` by DMA, and dump it |
 | `W 20000 2000 90000` | the [flash update](#the-flash-update): write `2000` bytes of RAM from `20000` into the flash at offset `90000` (page 9), asked first |
+| `T`, `T F L A` | [the diagnostics](#the-diagnostics), asked first: quick; `F` full, `L` looping, `A` with the interactive tests, in any order |
 | `?` | the commands |
 
 **What `B` does** (`sd_boot`, page 3, through the far call):
@@ -345,16 +373,21 @@ recovery strap is a question for the CPU card's next revision) and 3 (the rule f
    is turned off), and its handler is in the ROM, so a breakpoint mid-write would wreck the write. Rare by hand;
    worth a rule in the Console card's software (no breakpoint while ROMCTL's FLWE is set) when it gets one.
 
-## What R2b inherits
+## The diagnostics
 
-- **The diagnostics** (pages 6-7, [diag.md](diag.md)):
-  - They get the far call, the console, the timeouts and the card probe.
-  - Their stages want the fault hooks of design.md's ["Fault injection"](design.md#fault-injection-for-the-diagnostics),
-    which the emulator is building.
-  - The flash update writes pages 6-7 whole, so a diagnostics build can be tried by `W` without rewriting the BIOS.
-  - Slot 2 is free but while the flash update runs, which leaves ROMPG2 at 3.
-- **The splash** may still be playing when the diagnostics start; a diagnostics mode that wants the screen at once
-  writes SPLASH 0 first, and the monitor's poll frees the handle later.
-- **The jump table** is still PROVISIONAL: R2b may add entries after `$FF001C` or change them, until OODOS 2.x
-  freezes them.
+<a id="what-r2b-inherits"></a>
+
+**R2b (BIOS 0.3).** Pages 6 and 7; [diag.md's "As built"](diag.md#as-built-r2b-bios-03) is their record (the entry,
+the pages, the sums, the figures, the times, the tests). What the BIOS keeps for them:
+
+- **The entry** is page 0's: `reset_check` (switch 19), the monitor's `T`, and `BIOS_DIAG`. Each checks pages 6 and 7's
+  headers first, then shows page 6 in slot 1 and page 7 in slot 2 and jumps to page 6's `$0010`.
+- **They use the core's console** (`putc`, `puts`, `puthex`, `scr_out`) with their own direct page, whose `$00-$3F`
+  are the core's variables there; nothing else of the BIOS. They own the machine: the drivers' variables, the key
+  ring, the line and the stack in bank 0 are theirs while they run.
+- **They end** by putting back what they changed, as /RESET leaves it, then `BIOS_COLD`.
+- **The splash** may still be playing when they start: stage 0 resets the video card.
+- **The flash update** writes pages 6-7 whole, so a diagnostics build can be tried by `W` without rewriting the BIOS
+  (its sums then disagree with page 7's table only if the BIOS's pages change too).
+- **The jump table** is still PROVISIONAL.
 - **Pages:** 9-31 are free.

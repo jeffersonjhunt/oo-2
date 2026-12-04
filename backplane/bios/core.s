@@ -22,6 +22,7 @@
         .include "bios.inc"
 
         .export BIOS_COLD, BIOS_MONITOR, BIOS_PUTC, BIOS_GETC, BIOS_KEYHIT, BIOS_PUTHEX, BIOS_FARCALL, BIOS_VERSION
+        .export BIOS_DIAG, scr_out, diag_enter
         .import video_init, card_table, monitor
 
 SER_MODULE      = (SER - IO_BASE) / IO_BLOCK     ; 6: the serial card's IRQ entry
@@ -74,6 +75,8 @@ BIOS_KEYHIT:    jml     j_keyhit       ; $FF0010: a key? carry set and A, or car
 BIOS_PUTHEX:    jml     j_puthex       ; $FF0014: A as two hex digits
 BIOS_FARCALL:   jml     far_call       ; $FF0018: the far call: JSL, then the target's address and its page
 BIOS_VERSION:   jml     j_version      ; $FF001C: A the BIOS's major version, X its minor
+BIOS_DIAG:      jml     diag_enter     ; $FF0020: the diagnostics, A the options (DG_ASK, DG_LOOP, DG_FULL); they never
+                                       ;   come back, but with carry set if pages 6-7 hold none
 
 ; A jump table entry's gate: the BIOS's direct page for the call, the caller's back after.
 .macro GATE routine
@@ -102,7 +105,163 @@ j_version:      lda     #BIOS_MINOR
 reset:  sei
         clc
         xce                            ; native, A and X still 8 bits
-        jml     cold                   ; into ROM_FIXED: the ROM runs from its own addresses from here
+        jml     reset_check            ; into ROM_FIXED: the ROM runs from its own addresses from here
+
+; DIAG_CHECK: slot 1 shows page 6 and slot 2 page 7; on to `none` unless each starts with its signature ("OO2DIAG6",
+; "OO2DIAG7"). No RAM: A and the flags only (X and Y kept: the comparison is by an unrolled run of long loads).
+.macro DIAG_CHECK none
+        lda     #PAGE_DIAG6
+        sta     f:NB_ROMPG1
+        lda     #PAGE_DIAG7
+        sta     f:NB_ROMPG2
+        .repeat 7, i
+        lda     f:ROM_SLOT1 + i
+        cmp     f:dg_sig + i
+        JNE     none
+        lda     f:ROM_SLOT2 + i
+        cmp     f:dg_sig + i
+        JNE     none
+        .endrepeat
+        lda     f:ROM_SLOT1 + 7
+        cmp     #'6'
+        JNE     none
+        lda     f:ROM_SLOT2 + 7
+        cmp     #'7'
+        JNE     none
+.endmacro
+
+; A hard reset's own first steps, before the boot, with no RAM (the shadow still on, so nothing is read from bank 0's
+; RAM and nothing is pushed): the breakpoint's rule, then the diagnostics' switch (hw/diag.md, "What carries").
+;
+; The breakpoint: /RESET leaves the Console card's BPADDR and BPCTRL as they were, so a breakpoint set before START
+; catches an address in the boot. The one the diagnostics' stage 14 arms, at DG_BP_ADDR, is turned off here, and only
+; that one: a reset in the middle of that test leaves nothing armed that a later run's memory stages would halt on.
+;
+; The switch: switch 19 up asks for the diagnostics. The lights show $A5 and COM1 asks; CONT on the panel or Y (on
+; COM1 or the USB keyboard) within 5 s goes into them, with switches 16-18 as the options; any other key, or nothing,
+; boots. A key pressed before the reset doesn't count: KEYS is read once first, which clears it.
+reset_check:
+        AXY8
+        lda     f:CONSOLE_ID
+        cmp     #CONSOLE_ID_V2
+        JNE     cold                   ; no Console card: no breakpoint, no switches
+        lda     f:CONSOLE_ID           ; read twice, agreeing (a floating bus doesn't)
+        cmp     #CONSOLE_ID_V2
+        JNE     cold
+        lda     f:CONSOLE_BPADDR
+        cmp     #<DG_BP_ADDR
+        bne     @switch
+        lda     f:CONSOLE_BPADDR + 1
+        cmp     #>DG_BP_ADDR
+        bne     @switch
+        lda     f:CONSOLE_BPADDR + 2
+        cmp     #^DG_BP_ADDR
+        bne     @switch
+        lda     #0
+        sta     f:CONSOLE_BPCTRL       ; the diagnostics' breakpoint off; its HIT cleared
+        lda     #$02
+        sta     f:CONSOLE_STATUS
+@switch:
+        lda     f:CONSOLE_SWR + 2
+        and     #DG_SWITCH19
+        JEQ     cold
+        SERSET
+        lda     #CONSOLE_CT_SHOW
+        sta     f:CONSOLE_CTRL
+        lda     #$A5                   ; the prompt waiting
+        sta     f:CONSOLE_DISPLAY
+        ldx     #0
+@ask:   lda     f:s_ask,x              ; the question on COM1, no stack: the string by X
+        beq     @asked
+        xba
+:       lda     f:COM1 + UART_LSR
+        and     #UART_LSR_THRE
+        beq     :-
+        xba
+        sta     f:COM1 + UART_THR
+        inx
+        bra     @ask
+@asked: lda     f:CONSOLE_KEYS         ; what was pressed before now, cleared
+        lda     f:USB_KEYCLR           ;   and the USB card's strobe
+        lda     #NB_TB_MSF | NB_TB_OVR
+        sta     f:NB_TBCTL             ; the tick's flag cleared: each new one is a millisecond
+        rep     #$10
+        .i16
+        ldx     #5000                  ; 5 s of ticks
+@wait:  lda     f:CONSOLE_KEYS
+        and     #$08                   ; CONT
+        bne     @go
+        lda     f:COM1 + UART_LSR
+        and     #UART_LSR_DR
+        beq     @usb
+        lda     f:COM1 + UART_RBR
+        bra     @key
+@usb:   lda     f:USB_ID
+        cmp     #USB_ID_V2
+        bne     @tick
+        lda     f:USB_KEY
+        bpl     @tick
+        sta     f:USB_KEYCLR
+@key:   and     #$5F                   ; a capital (and the strobe gone)
+        cmp     #'Y'
+        beq     @go
+        bra     @boot                  ; any other key boots
+@tick:  lda     f:NB_TBCTL
+        bpl     @wait
+        lda     #NB_TB_MSF
+        sta     f:NB_TBCTL
+        dex
+        bne     @wait
+@boot:  AXY8
+        lda     #0
+        sta     f:CONSOLE_CTRL         ; the lights show the bus again
+        jml     cold
+@go:    AXY8
+        lda     f:CONSOLE_SWR + 2
+        and     #DG_OPTS
+        tay
+        DIAG_CHECK @none
+        tya
+        jml     DG_ENTRY               ; never comes back
+@none:  ldx     #0
+@say:   lda     f:s_nodiag,x
+        JEQ     @boot
+        xba
+:       lda     f:COM1 + UART_LSR
+        and     #UART_LSR_THRE
+        beq     :-
+        xba
+        sta     f:COM1 + UART_THR
+        inx
+        bra     @say
+
+; BIOS_DIAG's: the diagnostics, A the options, from either mode, never back (but carry set and the slots as they
+; were if pages 6-7 hold no diagnostics). Interrupts off; slot 1 shows page 6 and slot 2 page 7, and page 6's entry
+; takes over with no RAM assumed (diag6.s's diag_start).
+diag_enter:
+        sei
+        clc
+        xce
+        AXY8
+        and     #DG_OPTS
+        tay
+        lda     f:NB_ROMPG1            ; kept in X's high half and B while the pages are checked
+        xba
+        lda     f:NB_ROMPG2
+        rep     #$10
+        .i16
+        tax
+        DIAG_CHECK @none
+        tya
+        jml     DG_ENTRY
+@none:  txa                            ; (X: ROMPG2 low, ROMPG1 high)
+        sta     f:NB_ROMPG2
+        xba
+        sta     f:NB_ROMPG1
+        AXY8
+        sec
+        rtl
+
 
 ; BIOS_COLD's too: a program's way back to a fresh start, from either mode.
 cold:   sei
@@ -476,6 +635,13 @@ scr_clear_row:
         pla
         rts
 
+; scr_out: A on the screen only (the diagnostics' form, which COM1 has had already). A, X and Y kept. RTL.
+scr_out:
+        pha
+        jsr     scr_putc
+        pla
+        rtl
+
 ; Clear the whole screen and home the cursor (cards.s, once the cells are held). A, X and Y kept.
 scr_clear:
         pha
@@ -608,6 +774,9 @@ banner:         .byte   BIOS_TITLE, $0D, $0A, 0
 s_brk:          .byte   $0D, $0A, "BRK at ", 0
 s_break:        .byte   $0D, $0A, "Break at ", 0
 s_own:          .byte   $0D, $0A, "BIOS: a far call into its own slot, to ", 0
+s_ask:          .byte   $0D, $0A, "OO-2: the diagnostics? CONT or Y within 5 s; any other key boots", $0D, $0A, 0
+s_nodiag:       .byte   "OO-2: no diagnostics in flash pages 6-7", $0D, $0A, 0
+dg_sig:         .byte   "OO2DIAG"              ; pages 6 and 7 start with it, then their digit
 
 ; --- the system area's image: $FFF800-$FFFFFF, copied to bank 0's $00F800 at the boot ------------------------------
 ; Linked at its bank 0 addresses (bios.cfg). The direct page and the buffers are zeros; then the code that runs

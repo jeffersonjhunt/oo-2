@@ -216,23 +216,178 @@ RESULT: 1 FAILED                                        LIGHTS C1
 CONT OR RETURN: BOOT        EXAM OR ESC: MONITOR
 ```
 
+## As built: R2b, BIOS 0.3 ##
+
+**R2b (built 2026-12-03, the owner's "start R2b"; BIOS 0.3, the kit `oo2/0.3`).** The plan above, in
+[`backplane/bios/`](../backplane/bios/): `diag6.s` (page 6), `diag7.s` (page 7), `diag.inc`, and the entry in
+`core.s` and `monitor.s`. What R2b decided is marked here; [bios.md](bios.md#the-diagnostics) has the BIOS's side.
+
+### The entry ###
+
+- **Switch 19 at a reset** (`reset_check`, page 0, before the boot, with no RAM): the Console card's ID is read
+  twice; with switch 19 up, COM1 is set up, the lights show `$A5`, and COM1 asks "OO-2: the diagnostics? CONT or Y
+  within 5 s; any other key boots". The 5 s are the timebase's ticks (MSF). CONT on the panel, or `Y` on COM1 or the
+  USB keyboard, goes on; any other key, or none, boots. Switches 16, 17 and 18 are read with it: ASK, LOOP, FULL.
+- **The monitor's `T [F] [L] [A]`:** the full run, the loop, the interactive tests; it asks `(Y/N)` first.
+- **`BIOS_DIAG`,** the jump table's ninth entry (`$FF0020`), is the hand-off for OODOS 2.x's `DIAG`: A the options
+  (bit 0 ASK, 1 LOOP, 2 FULL), from either mode. It never comes back, but with carry set and the slots as they were
+  when pages 6-7 hold no diagnostics.
+- **The check before the jump:** pages 6 and 7 each start with "OO2DIAG" and their digit. Without them the switch's
+  path says "OO-2: no diagnostics in flash pages 6-7" and boots, so an erased or foreign page 6 is never entered.
+- **The hand-off:** SEI, native mode, slot 1 shows page 6 and slot 2 page 7, then a JML to page 6's `$0010`
+  (`DG_ENTRY`, `$FD0010`) with the options in A. Nothing in the run switches slot 1 or 2; slot 0 is the stages'.
+
+### The pages ###
+
+| Page | Slot | What | Used |
+|---|---|---|---|
+| 6 | 1, `$FD0000` | the header and entry; stages 0-2 with no RAM (macros, the run's state in S and D), `dg_fatal`; stages 3-6; the output library (a test's line, its dots and result, the details, the stage lines, the screen's form); the summary and the end; the memory kernels, copied to bank 0's `$FB00` to run | 8,416 bytes (the kernels' 597 among them) |
+| 7 | 2, `$FE0000` | stages 7-14; the device protocol's library (open, reset, a command and its reply, a transfer by DMA, the event ring); a 88-byte kernel copied to `$00E900` for stage 7's emulation mode test; at `$FEFFC0`, the sums' table | 17,165 bytes |
+
+**RAM** from stage 3 on: the direct page and stack in the 512 bytes stage 2 chose (`$0000-$01FF` unless they
+failed), the diagnostics' variables at its `$40-$ED` (the core's console routines keep theirs below `$40`); bank 0's
+`$C000-$E8FF` for buffers and `$FB00-$FF7F` for the kernels (the BIOS's line, key ring, sector buffer and stack,
+idle while the run goes on); stage 8's `$100000-$12FFFF`. Nothing in RAM is kept, and a loop's next pass tests it
+all again.
+
+### The flash's sums ###
+
+**R2b:** a table of twelve 32-bit sums at `$FEFFC0` (page 7's last 64 bytes but 16), one for each of pages 0-11:
+each the sum of its page's little-endian 16-bit words, page 7's own over `$0000-$FFBF` (not the table). The build
+makes it: ld65 links the table as 48 bytes of `$FF`, then `romsums.py` (the Makefile, before the image is renamed)
+sums pages 0-3, 6-7 and 8 and writes theirs. Pages 4-5 (the IIe images) and 9-11 (free) are the user's, written by
+the flash update, so their entries stay `$FFFFFFFF`: stage 1 reads them through slot 0 but doesn't sum them
+(`INFO`). `romcheck.py` sums the pages again and holds the table to them.
+
+### The figures ###
+
+**R2b:** each from `HZ` (backplane.inc, 10,227,272) in the source, so a faster clock changes them all:
+
+| Name | Is | Used by |
+|---|---|---|
+| `DG_CYC_MS` | `(HZ + 500) / 1000`, 10,227 native cycles a millisecond | NB6's TBSUB range; turning the timebase's ms and TBSUB into cycles (the frame, D7, SD4); the speaker's half period |
+| `DG_HZ_TOL` | `HZ / 1000`, 0.1% | NB7: the clock measured against `HZ` |
+| `VIDEO_FRAME_CYC` | `HZ` x 800 x 525 / 25.175 MHz, 170,620 cycles; within 0.5% | V2's frame |
+| `VIDEO_BLANK_CYC` | `HZ` x 800 x 45 / 25.175 MHz, 14,624 cycles; within 2% | V2's blank, lines 480-524 |
+| `D7_CYC` | 65,536 cycles (32,768 words, two cycles each), about 6.4 ms; within 20% | D7 |
+
+NB6's 1,000 ms to a DS3231 second, within 3, counts the timebase against the clock chip, and SR2 holds each VIA
+timer to TBSUB's count (both native cycles) within 16 over some 1,300 cycles. Every wait is in the timebase's
+milliseconds (the core's 1 s for a device, 5 s for the question, 10 s for an interactive answer), so none depends
+on `HZ`.
+
+### The times ###
+
+**Measured on the emulator** (kit `oo2/0.3`, a card in the SD slot, sound and the OO-AP not fitted), in the
+machine's seconds:
+
+| Stage | Quick | Full |
+|---|---|---|
+| 0-2, with no RAM (the flash's sums the most of it) | 2.1 | 2.1 |
+| 3, 4 | 0.2 | 0.2 |
+| 5, address in address, 15 MB | 19.9 | 19.9 |
+| 6, the march | 12.1 (2 MB, one background) | 360.9 (15 MB, four) |
+| 7, the bridge and the clock | 1.6-2.4 (it waits for SEC's change) | the same |
+| 8, DMA | 3.6 | 3.6 |
+| 9, video | 0.9 | 0.9 |
+| 10, 11 (SKIP) | 0.2 | 0.2 |
+| 12, the SD card (SD4 reads 64 KB) | 0.4 | 0.4 |
+| 13 (C2's walking light is 1.6 s of it) | 2.2 | 2.2 |
+| 14 (SKIP), 15 | 0.1 | 0.1 |
+| **The run** | **44.1 s** | **392.1 s (6.5 minutes)** |
+
+The plan's estimates were 40 s and 4 minutes: the march costs about 54 cycles a byte (six passes, four of them a
+read and a write), not 30.
+
+### The breakpoint's address (open point) ###
+
+**Decided at R2b; kept by the owner on 2026-12-03, as recommended:** `DG_BP_ADDR` = `$EF5A10` (bios.inc), in the RAM card's last
+part, which the boot never touches (the BIOS uses bank 0, the flash and the I/O; the splash and the font go to the
+video card by DMA from the flash). I3 writes `$C3` there, arms a read breakpoint on it (BPCTRL's ENABLE and READ,
+no NMI), and reads it: the CPU halts until CONT, then STATUS's HIT, LADDR and LDATA are checked and BPCTRL cleared.
+
+**The reset's rule:** at every reset, page 0's `reset_check` reads BPADDR; when it holds `$EF5A10`, and only then,
+it writes BPCTRL 0 and clears STATUS's HIT, so a run reset in the middle of I3 doesn't leave the machine halting on
+its next read there. A breakpoint of the user's anywhere else outlasts the reset, as the Console card leaves it.
+
+**Recommendation:** keep both. The one cost is that a user's own breakpoint at exactly `$EF5A10` is turned off by a
+reset; the Console card's software, when it has some, can say so.
+
+### What the tests found ###
+
+ooe-6502's `test_oo2_diag` runs the kit on the testhooks build: a clean machine passes every stage, sound and the
+OO-AP `SKIP`; the monitor's `T`; the interactive tests (a USB key, the speaker answered `Y`, CONT at the
+breakpoint); and each fault of [design.md's table](design.md#fault-injection-for-the-diagnostics) that the test API
+applies, run quick by switch 19, the first stage to fail and its test checked:
+
+| Fault | Named by |
+|---|---|
+| a flash page's byte wrong; ROMPG0's bit stuck | stage 1: SUMS; ROMPG0 |
+| SHADOW stuck at 1; a bad cell in the system area | stage 2, fatal: the COM1 report and the lights |
+| a bad cell in `$0000-$01FF` | stage 2: the direct page and stack moved up, the line `FAIL` |
+| A20 stuck on the RAM card; a data line stuck on part 3 | stage 3: the bank latch; D0-D7 |
+| A12 stuck, A8 and A9 shorted (in stage 4's tags' block); part 3 floating | stage 4: the address lines; "RAM PART 3, `$600000-$7FFFFF`: NOT ANSWERING" |
+| a stuck bit at `$1A4123` | stage 6: "`$1A4123`: READ 08, WROTE 00, BIT 3" |
+| a poll line stuck low; IRQWHO wrong; SYSRO not dropping; ABORT not pulled; BUSY stuck; MSF never set; MSF not cleared; MSS not restarted; the clock 28 ticks to 30 | stage 7: NB3; NB3; NB4; NB4; NB5; NB6; NB6; NB6; NB7 |
+| a channel's register bit; /TOPRAM never pulled | stage 8: D1; D5 |
+| READY never set; DP_MAGIC; DP_CLASS; IDENTIFY; SELFTEST; a card memory cell; the line dead | stage 9: P2; P1; P1; P3; P5; P4; P6 |
+| FELLBACK | stage 9: P2's `WARN`, as the plan says (the stage passes) |
+| an SD read error; DATAW swapped | stage 12: SD4; SD3 |
+| COM2's loopback; the VIA's timer | stage 13: SR3; SR2 |
+
+**Findings** (each one in the suite where it can be):
+
+1. **A DISPLAY bit stuck can't be caught:** DISPLAY is write only (it reads `$FF`), so C2's walking light is `INFO`,
+   for a person to watch.
+2. **The bank latch's own bit stuck can't be caught:** it moves every CPU cycle's A16-A23, the ROM's (`$FC-$FF`)
+   and the I/O's (`$F8`) too, so no code runs, not even the question. A16-A23 wrong on the RAM card alone is caught
+   by stage 3's bank latch test, as are A20 stuck and A21 and A22 shorted across the RAM.
+3. **D8-D15 wrong on word cycles only** is caught by stage 8 (D3's WIDE copy, then P4 and SD3), not stage 3, where
+   design.md's table puts it: the CPU makes no word cycles.
+4. **Channel 3 stalled** fails stage 7 first: NB3 borrows channel 3's terminal count for the interrupt poll, as the
+   plan says. D2 fails too.
+5. **An ID byte read twice disagreeing** (a floating bus) makes the card `SKIP` as not there, as the rules say: the
+   ROM can't tell a floating card from an empty slot.
+6. **Stage 4's tags** are at `$003000` and it with each line flipped, so an address line wrong in only one part is
+   address in address's to find (stage 5), not stage 4's.
+
+### Decided at R2b, beyond the plan ###
+
+- **Stage 3 or 4 finding the addressing wrong ends the run's tests:** stages 5 and 6 `SKIP`, and so do 7-14 ("NOT
+  RUN"), as their buffers and DMA's RAM could alias the direct page, the stack or the system area.
+- **The end** waits for any key (COM1, the USB keyboard, CONT or EXAM), puts back what the run changed, and starts
+  the BIOS afresh (`BIOS_COLD`); its boot ends in the monitor, as BIOS 0.3 has no OS boot, so the plan's two ways
+  (CONT or RETURN to boot, EXAM or Esc to the monitor) are one until it has.
+- **The memory kernels** run from bank 0's RAM at `$FB00`, unrolled (16 words a turn for a write, 8 for a read).
+- **Stage 14 as built:** I1 a key on the USB keyboard, I2 the speaker at 1 kHz for 1 s (answered `Y` or `N`), I3 the
+  breakpoint. The rest of the plan's list is left (below).
+- **Stage 9's video tests:** V1 the aperture (4 KB of a surface given by MEM_HOST, written, read back, CHECKSUM),
+  V2 the frame and the blank against the timebase; SELFTEST (P5) asks for every part the card names.
+- **Stages 10 and 11** are the protocol's common tests and `SKIP` when the card's ID isn't read twice alike; their
+  class tests wait for the models.
+
 ## What is left ##
 
 The plan above is at the level of what each stage checks. Left for later, each with its owner:
 
 1. **Video's and sound's stages in detail** (stages 9 and 10: the order, the limits, the test card's and the tones'
-   content): the ROM work's, on batch 4's registers and commands.
-2. **The ROM's side:** the entry in the fixed page, the monitor's command for it, the hand-off from OODOS 2.x, the
-   pages' layout and the sums' table: the ROM work's (roadmap C6), with the jump table.
+   content): the ROM work's, on batch 4's registers and commands. **R2b** built video's V1 and V2 and the protocol's
+   P1-P7; left are the video card's test card, sound's class tests and tones (the sound card has no model yet), the
+   OO-AP's FADD, FMUL, FTOA and JOB (no model yet), and stage 14's mouse, gamepads, paddles' buttons and joysticks.
+2. **The ROM's side:** **built at R2b** ([above](#the-entry)): the entry in the fixed page, the monitor's `T`, the
+   hand-off (`BIOS_DIAG`, for OODOS 2.x), the pages' layout and the sums' table.
 3. **`DIAG` at `A>` and SYSINFO:** OODOS 2.x's, including whether SYSINFO keeps the OO-1's exception (a program that
    reads the hardware directly) and what it reads on the OO-2.
 4. **The breakpoint test's address,** and the reset's rule that turns off only that breakpoint (the OO-1's answer to
-   its LL1): to choose with the ROM work, an address the boot never touches.
-5. **The figures:** each wait and measurement derived from `HZ`, and the run's times measured on the emulator once
-   the ROM exists.
+   its LL1): **decided at R2b** ([above](#the-breakpoints-address-open-point)), `$EF5A10`, kept by the owner on
+   2026-12-03.
+5. **The figures:** **done at R2b** ([the figures](#the-figures), [the times](#the-times)).
 6. **Ethernet's stage,** with its card.
 7. **The emulator's fault injection** for testing the diagnostics (the OO-1 had its own): batch 6's, decided 2026-12-02 in
-   [design.md's Emulator](design.md#fault-injection-for-the-diagnostics).
+   [design.md's Emulator](design.md#fault-injection-for-the-diagnostics). **Used at R2b** ([what the tests
+   found](#what-the-tests-found)); its two faults no stage can catch (a DISPLAY bit, the bank latch's own bit) and
+   the stage pairings that differ are corrected in [design.md's table](design.md#fault-injection-for-the-diagnostics)
+   (the owner, 2026-12-03, as recommended).
 
 <a id="plan2-card-tests"></a>
 <a id="the-rom-bios-021-sound-card-revision-3"></a>

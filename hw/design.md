@@ -4556,14 +4556,21 @@ it ([the plan](diag.md#stages-and-order)):
 |---|---|---|
 | 1 | a flash page's byte wrong (its sum fails); a ROMPG bit stuck, so a slot shows the wrong page | overlay on the `rom` space; a bridge hook |
 | 2 | BOOTCTL's SHADOW stuck at 1; a bad cell in bank 0's stack or system area | bridge hook; overlay |
-| 3 | a bank-byte latch bit stuck (A16-A23); a data line stuck on one RAM part; D8-D15 wrong on a word cycle only | bridge hook; overlay; overlay on word cycles |
+| 3 | A16-A23 wrong on the RAM card alone (an overlay over its parts); a data line stuck on one RAM part | overlay; overlay |
 | 4-6 | an address line stuck or shorted (24 bits, any size of block, not the OO-1's 16 KB); a part not answering (one `ram` line floated); a stuck bit for the march | overlay (the OO-1's FaultyMemory and FloatingMemory widened) |
 | 7 | the interrupt poll: an ID's line stuck low, or IRQWHO wrong; EMUCTL's SYSRO not dropping, ABORT not pulled; the RTC's BUSY stuck; the timebase's faults (MSF never set, MSF not cleared by a 1, MSS not restarted), carried; the clock wrong (a machine file with another `clock cpu`) | bridge hooks; the machine file |
-| 8 | a channel's register bit stuck; ASPACE's RAM bit ignored (/TOPRAM never pulled); a transfer that never reaches its count | DMA hooks |
+| 8 | a channel's register bit stuck; ASPACE's RAM bit ignored (/TOPRAM never pulled); a transfer that never reaches its count (channel 3's is seen first by stage 7's NB3, which borrows its terminal count; NB3's message is to name DMA as suspect, a later BIOS's); D8-D15 wrong on a word cycle only (only DMA makes word cycles: the CPU never does) | DMA hooks; overlay on word cycles |
 | 9-11 | the protocol's: READY never set, FELLBACK set, DP_MAGIC or DP_CLASS wrong, IDENTIFY disagreeing, SELFTEST's parts failing (sound's `set_faults` moved to the base), a card memory cell bad (CHECKSUM fails), the card's line dead (sound's `set_irq_dead` moved to the base) | base hooks |
-| 12-13 | an SD read error, DATAW's bytes swapped; COM2's loopback broken, the VIA's timer wrong (the OO-1's SerialFault); a DISPLAY bit stuck; an ID byte read twice disagreeing (a floating bus, which needs the 65816's last fetched byte) | card hooks; overlays |
+| 12-13 | an SD read error, DATAW's bytes swapped; COM2's loopback broken, the VIA's timer wrong (the OO-1's SerialFault); an ID byte read twice disagreeing (a floating bus, which needs the 65816's last fetched byte: the card is SKIPped as not fitted, since the ROM can't tell a floating card from an empty slot) | card hooks; overlays |
 
 A card that isn't fitted (a stage's `SKIP`) needs no hook: its line is left out of the machine file.
+
+**As built at R2b (decided by the owner on 2026-12-03, as recommended):** three faults the batch 6 table listed are
+out of the ROM's reach, and the table above is corrected for them. **A DISPLAY bit stuck:** DISPLAY is write-only, so
+no stage can read it back; stage 14's interactive tests ask whether the lights show `$A5` instead. **A bank-byte latch
+bit stuck in the CPU card:** it moves every cycle's A16-A23, the ROM's and the I/O's too, so the machine is dead before
+the first question prints: the bus spy's to find, not the diagnostics'. **Stage 4's reach:** its tags flip each line at
+`$3000` only, so a line wrong inside one part is stage 5's to name; A16-A23 are stage 3's.
 
 ### The SNES lines and domains, reserved ###
 
