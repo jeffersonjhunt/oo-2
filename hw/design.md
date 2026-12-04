@@ -3397,7 +3397,7 @@ middle cycle, a real write.
 | The bus spy | traces the mode's cycles as any others ([the bus spy](#the-bus-spy)) |
 
 **What the mode leaves out,** as the OO-1 did: a IIe's other slot cards (a Super Serial Card or a mouse card would be
-later extras), the cassette, and floating-bus video data (unused reads give `$FF`). The display isn't locked to the
+later extras), the cassette, and floating-bus video data (unused reads give `$FF`). **No wait states in the mode** (decided by the owner, 2026-12-03, raised by the emulator's A1): the IIe's bus has none, so the `$C000` page's cycles take none either. **The character set:** the video card draws text from APPLE_CHARS, which the ROM's launcher always sends before it sets the mode; with none sent since power-on, text shows no dots (the same day). The display isn't locked to the
 CPU, so effects that switch modes at an exact cycle mid-frame don't show as on a IIe; ordinary software is unaffected.
 
 ### The IIe ROM images ###
