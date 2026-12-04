@@ -161,7 +161,7 @@ Stages 9-11, and Ethernet's later: one routine for every card that takes the dev
   `SOUND_T_CODEC`; a short stream's rate; and the interactive tones.
 
 **Proposed, for the ROM work:** the order of these tests and their limits; the OO-1's V1-V8 and S1-S10 are their
-starting point.
+starting point. Video's were built at R2b and sound's at BIOS 0.4 ([below](#as-built-bios-04-stage-10)).
 
 **The OO-AP** (stage 11) adds: a scalar FADD and FMUL on known MBF32 and MBF64 values, read back through OPBUF;
 division by zero setting ERRCODE's DZ; FTOA through TEXT; a JOB (VADD over 1,000 elements in two handles), its REPLY
@@ -257,7 +257,9 @@ each the sum of its page's little-endian 16-bit words, page 7's own over `$0000-
 makes it: ld65 links the table as 48 bytes of `$FF`, then `romsums.py` (the Makefile, before the image is renamed)
 sums pages 0-3, 6-7 and 8 and writes theirs. Pages 4-5 (the IIe images) and 9-11 (free) are the user's, written by
 the flash update, so their entries stay `$FFFFFFFF`: stage 1 reads them through slot 0 but doesn't sum them
-(`INFO`). `romcheck.py` sums the pages again and holds the table to them.
+(`INFO`). `romcheck.py` sums the pages again and holds the table to them. **BIOS 0.4:** pages 9-10 are the
+splash's sound, the build's, so they are summed too; page 11 alone stays the user's. SUMS says "PAGES 0-3 (THE
+BIOS), 6-7 (THESE), 8-10 (THE SPLASH, ITS SOUND)".
 
 ### The figures ###
 
@@ -364,7 +366,57 @@ applies, run quick by switch 19, the first stage to fail and its test checked:
 - **Stage 9's video tests:** V1 the aperture (4 KB of a surface given by MEM_HOST, written, read back, CHECKSUM),
   V2 the frame and the blank against the timebase; SELFTEST (P5) asks for every part the card names.
 - **Stages 10 and 11** are the protocol's common tests and `SKIP` when the card's ID isn't read twice alike; their
-  class tests wait for the models.
+  class tests wait for the models. (Stage 10's were built at BIOS 0.4: [below](#as-built-bios-04-stage-10).)
+
+## As built: BIOS 0.4, stage 10 ##
+
+**BIOS 0.4 (built 2026-12-03, the owner's "start BIOS 0.4"; the kit `oo2/0.4`, whose machine has the sound card).**
+Stage 10, the sound card's, in `diag7.s` (page 7), and its tones in stage 14.
+
+**Stage 10's tests,** in order, on module `$A`, ID byte `$A3`, class sound:
+
+| Test | What it checks |
+|---|---|
+| P1-P4, P6 | the protocol's common checks, as stage 9's ([the protocol cards](#the-protocol-cards)): the registers, READY, IDENTIFY, MEM_INFO and 4 KB written by DMA (channel 4, WIDE where the card says), its CRC-32 and read back, the event line |
+| P5 | SELFTEST of every part; a part failing is named (`SOUND_T_STORE` the 8 MB store, `SOUND_T_WAVE` the ES5503's wave RAM, `SOUND_T_SIDS` the SIDs, `SOUND_T_CODEC` the codec's loop); and the card must have tested all four (its tested mask holds them), or P5 fails with the mask |
+| S1 | a short stream's rate: 200 ms of 48 kHz 16-bit mono silence (9,600 frames, 19,200 bytes from stage 8's RAM) by STREAM_OPEN (a 64 KB ring), STREAM_DATA fed by DMA channel 4 (WIDE), XFERDONE, then STREAM_END, which starts it. The native cycles from STREAM_END's REPLY to STREAM_ENDED, by the timebase, against 200 ms at `HZ`; and STREAM_ENDED's frames all 9,600. Then STREAM_CLOSE |
+| P7 | FREEALL and CTRL's RESET |
+
+A command that fails, or an event that doesn't come within 1 s, fails the test it is in ("A COMMAND FAILED", "NO
+STREAM_ENDED", "STREAM_DATA'S TRANSFER DIDN'T END"); a REPLY is waited for past the stream's NEED events.
+
+**S1's figures** (diag7.s), from `HZ` like the rest:
+
+| Name | Is |
+|---|---|
+| `S_CYC` | `(HZ x 200 + 500) / 1000`, 2,045,454 native cycles: 200 ms |
+| `S_TOL` | `(HZ + 100) / 200`, 51,136 cycles: 5 ms, 2.5%, for the card's start and its event's latency (in_range's tolerance is 16 bits, which the build asserts) |
+
+On the emulator a clean card takes 2,044,960 cycles (0.02% short); a codec 25% fast plays it in about 160 ms and
+fails with "IT TOOK N CYCLES (THE CODEC'S CLOCK)". A real codec's crystal is within 100 ppm, so the 5 ms is the
+start-up's, not the clock's: a wrong clock of more than about 2.5% is what S1 catches.
+
+**Stage 14's I4** (asked for, and only when stage 10 found the card up): "LISTEN", then BEEP at 500 Hz, 1 kHz and
+2 kHz, 0.3 s each at the card's default volume, each waited for to its BEEP_DONE, then the card reset and the answer
+asked (`Y` or `N`). It comes after I2 (the speaker) and before I3 (the breakpoint).
+
+**Not fitted:** stage 10 is `SKIP` (the ID byte not read twice alike), and I4 isn't run.
+
+**Its time,** measured on the emulator (kit `oo2/0.4`, the card fitted): stage 10 takes 0.8 s (S1's 200 ms, the
+card's resets and SELFTEST the most of it), against R2b's 0.1 s for its `SKIP`; a quick run was 44.0 s (stage 7's wait
+for SEC's change varies it by most of a second, so R2b's 44.1 s and this are the same within it).
+
+**What the tests found** (ooe-6502's `test_oo2_diag_04`, on the kit `oo2/0.4`): a clean machine passes every stage
+but 11 (the OO-AP, `SKIP`); with the card's line taken out of the machine file, stage 10 is `SKIP`; asked, I4's
+tones are heard and the answers pass. Each fault is named by stage 10:
+
+| Fault | Named by |
+|---|---|
+| DP_MAGIC wrong (`fault_dp_register`) | stage 10: P1 |
+| SELFTEST failing the codec's loop (`fault_dp_selftest`, part 3) | stage 10: P5, "PART SOUND_T_CODEC (THE CODEC'S LOOP)" |
+| the codec's clock 25% fast (`fault_sound_codec(250000)`) | stage 10: S1, "(THE CODEC'S CLOCK)" |
+
+`test_oo2_diag` stays on `oo2/0.3` (no sound card), where stage 10 is `SKIP` as before.
 
 ## What is left ##
 
@@ -372,8 +424,11 @@ The plan above is at the level of what each stage checks. Left for later, each w
 
 1. **Video's and sound's stages in detail** (stages 9 and 10: the order, the limits, the test card's and the tones'
    content): the ROM work's, on batch 4's registers and commands. **R2b** built video's V1 and V2 and the protocol's
-   P1-P7; left are the video card's test card, sound's class tests and tones (the sound card has no model yet), the
-   OO-AP's FADD, FMUL, FTOA and JOB (no model yet), and stage 14's mouse, gamepads, paddles' buttons and joysticks.
+   P1-P7; **BIOS 0.4** built sound's (P5's four parts, S1, and stage 14's I4 tones:
+   [above](#as-built-bios-04-stage-10)). Left are the video card's test card, the OO-AP's FADD, FMUL, FTOA and JOB
+   (no model yet), and stage 14's mouse, gamepads, paddles' buttons and joysticks; and for sound, beyond the plan, the
+   OO-1's other S-tests (the SIDs' and the ES5503's outputs heard through the card's LEVELS, the store's speed) if
+   the owner wants them.
 2. **The ROM's side:** **built at R2b** ([above](#the-entry)): the entry in the fixed page, the monitor's `T`, the
    hand-off (`BIOS_DIAG`, for OODOS 2.x), the pages' layout and the sums' table.
 3. **`DIAG` at `A>` and SYSINFO:** OODOS 2.x's, including whether SYSINFO keeps the OO-1's exception (a program that

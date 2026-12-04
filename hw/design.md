@@ -2448,6 +2448,8 @@ the boot sound into it by DMA straight from page 9 (ASPACE's FLASH, as the image
 the splash's frame 0 begins on sends one record, BOOTSOUND with that handle; the card plays it on its own clock, the
 same samples and the same sequence as the OO-1's. Break stops it early, as it stops any sound. The handle's type, the
 object's layout and BOOTSOUND's argument are the emulator's sound work's to settle, recorded as open points: below.
+*Built in BIOS 0.4 (2026-12-03), with handle 1 and the object in pages 9-10; the blank the splash's frame 0 begins
+at is found as the first rising edge of VIDEO_STATUS's VBLANK after SPLASH is written: [bios.md](bios.md#the-splashs-sound).*
 
 **Open points raised by the emulator's sound work** (ooe-6502's `feat/bootsound-handle`, 2026-12-03; built there as
 recommended; **decided by the owner on 2026-12-03, as recommended**):
@@ -2905,7 +2907,8 @@ the card's** tone generator, and **the console's bell** a sound of its own in th
 even a beep. The USB card's speaker stays, for Apple IIe mode and the diagnostics. The card's flash holds the built-in
 sounds beside its two firmware images: the bell (BELL) and a small default sound bank. *(The boot sound left it for the
 system flash's page 9: the owner, 2026-12-03, [the splash's sound](#the-splashs-sound).)* The ROM's console rings the bell on BEL; the ROM's BEEP and STOP entries, in its
-new jump table, are the ROM work's, as BIOS 0.21's `$C818` entries were the OO-1's.
+new jump table, are the ROM work's, as BIOS 0.21's `$C818` entries were the OO-1's. *Built in BIOS 0.4 (2026-12-03):
+`BIOS_BEEP` at `$FF0024` and `BIOS_STOP` at `$FF0028`, PROVISIONAL as the whole table is ([bios.md](bios.md#the-sound-card)).*
 
 ### The SNES sound, reserved ###
 

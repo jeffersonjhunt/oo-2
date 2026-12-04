@@ -5,7 +5,8 @@ Os and the E of the icon scream in from the left, DIGITAL MANUFACTURING from
 the right, then VINTAGE FAST is rubber-stamped under it in red ink. The card
 draws it from an image in its own memory, which the BIOS loads from flash page
 8 by DMA at boot (`../cards.s`; hw/design.md, "Boot splash"; hw/bios.md). The
-sound is the sound card's, from its own flash, and isn't here.
+sound is in flash pages 9-10, made from its own data in
+[`../bootsound/`](../bootsound/README.md).
 
 Ported from the OO-1's `backplane/bios/splash/` (oo-1 v1.0.1) on 2026-12-03,
 for the ROM's stage R2a. The image is the OO-1's version 3, byte for byte:
@@ -20,9 +21,10 @@ for the ROM's stage R2a. The image is the OO-1's version 3, byte for byte:
 | `splash.bin` | The image, 31,795 bytes: the BIOS's build puts it at the start of flash page 8 (`../splash.s`) | made from the logo and the font above; committed as built. The logo's rights are reserved, so the image's are too ([LOGO-NOTICE.md](../../../LOGO-NOTICE.md)) |
 | `fonts/4990810_.TTF` | The stamp's face. **Not in git**: freeware, but not ours to pass on; fontsc.com has it, and `stamp.py` stops and says so if it's missing. `splash.bin` holds only its rendered imprint | Phillip Cavette's freeware licence |
 
-The sound's tools (the OO-1's `soundgen.py`, `docsamples.py`, `docgen.py`) and
-the FPGA's `$readmemh` copy were not ported: the sound is the sound card's
-firmware's, and the OO-2's card loads the image from the system flash.
+The sound's synthesis tools (the OO-1's `soundgen.py`, `docsamples.py`,
+`docgen.py`) and the FPGA's `$readmemh` copy were not ported: their output, the
+wave data and the sequence's tables, is committed in `../bootsound/` as data, and
+`mkbootsound.py` there makes the object the BIOS puts in pages 9-10.
 
 `splash.bin` is committed, so the BIOS builds with cc65 alone. After changing
 the logo, the stamp (its ink colour is `INK_RGB` in `splashgen.py`) or the
