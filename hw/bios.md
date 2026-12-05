@@ -218,7 +218,8 @@ the booted system's to reuse once it has read them.
 **Five entries are frozen at OODOS 2.0** (decision 26, OODOS 2.x's D7): `BIOS_COLD`, `BIOS_MONITOR`, `BIOS_VERSION`,
 `BIOS_DIAG` and `BIOS_APPLE`, the ones OODOS 2.x uses to leave or to report the ROM. From OODOS 2.0 each keeps its
 address, its registers and its meaning, and only grows, by the rule OODOS 2.x's interfaces keep ("interfaces only
-grow", a caller testing a version with `>=`). Until 2.0 they are free with the rest. **The rest are PROVISIONAL**
+grow", a caller testing a version with `>=`). OODOS 2.0 is released (tag `oodos-2.0`, the owner, 2026-12-05), so the
+five are frozen now. **The rest are PROVISIONAL**
 (decision 3): the BIOS's own entries for programs the monitor runs, changed freely, frozen or not as oo-2 chooses.
 Each entry is four bytes (a JML) at `$FF0000`:
 
@@ -503,7 +504,8 @@ takes over with no RAM assumed and sets up what it uses (its stage 0). `BIOS_VER
 
 ### The boot record
 
-**Version 1** (PROPOSED: D7 fixed its contents, a length word first, and a version; the bytes are the ROM's). At
+**Version 1, frozen at OODOS 2.0** (the owner, 2026-12-05, open point 6 as recommended: it only grows, by its length
+word, `RB_CARDS` and `RB_CARDSZ`; its place stays the ROM's own). At
 `BOOTREC` (`$00F000`, room for 1 KB, `$00F000-$00F3FF`), rebuilt at every boot, little-endian. OODOS takes it as
 advice, not state: it resets and starts each card itself. A reader walks the card table by `RB_CARDS`, `RB_NCARDS`
 and `RB_CARDSZ`, never by fixed offsets past `$20`, and tests `RB_VER` with `>=`: a later version only adds, at the
@@ -794,7 +796,8 @@ boot](#the-os-boot), and changes only the ROM and the kit if answered otherwise.
    data bank `BOOT.BIN`'s, interrupts on with the BIOS's handlers. **Recommendation:** as built; X stays 0 so a later
    ROM can give it a meaning (the record's version is in the record).
 6. **The record's place and its freeze.** At `$00F000`, the bank 0 pool's top, below the system area; a booted system
-   takes its address from A and Y. **Recommendation:** freeze the record's version 1 layout with the five entries at
+   takes its address from A and Y. **Decided (the owner, 2026-12-05):** as recommended, frozen with OODOS 2.0.
+   **Recommendation:** freeze the record's version 1 layout with the five entries at
    OODOS 2.0 (only growing, by its length word, `RB_CARDS` and `RB_CARDSZ`), and keep its place the ROM's own.
 7. **The window.** While the splash plays (up to 5 s from the splash's start), else 2 s; any key. A switch to skip it,
    or to skip the boot altogether (as switch 20 enters the IIe), is possible. **Recommendation:** as built; a switch
