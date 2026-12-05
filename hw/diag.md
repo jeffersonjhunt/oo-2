@@ -176,7 +176,7 @@ and the result read back by MEM_READ and compared.
 | SD3 | 12 | LBA 0 of unit 0 read by the CPU through DATA, by channel 0 in bytes, and by channel 0 WIDE: the three agree |
 | SD4 | 12 | the read speed, 64 KB by channel 0 WIDE, timed: `INFO`, KB a second |
 | DK1 | 12 | the Disk II: the ID byte `$C1`, and nothing else |
-| U1 | 13 | the USB card's ID `$B2`; DEVICES and PADS shown: `INFO` |
+| U1 | 13 | the USB card's ID `$B3` (BIOS 0.10; `$B2` before); DEVICES and PADS shown: `INFO` |
 | U2 | 13 | the paddles settle: PTRIG, then PADDLE0-PADDLE3 read twice, 20 ms apart |
 | SR1 | 13 | the serial card's ID `$61` |
 | SR2 | 13 | the VIA's timers 1 and 2, each across a known loop, against the timebase's TBSUB |
@@ -210,7 +210,7 @@ OO-2 ROM DIAGNOSTICS 0.1          BIOS 0.1          PASS 1         QUICK
 10  SOUND $A3 ............................................... PASS
 11  OO-AP $51 ............................................... SKIP
 12  SD $72 (READ ONLY), DISK II $C1 ........................ PASS
-13  USB $B2, SERIAL $61, PANEL $E2 ......................... PASS
+13  USB $B3, SERIAL $61, PANEL $E2 ......................... PASS
 14  INTERACTIVE: SWITCH 16 OR DIAG [ASK] ..................... SKIP
 RESULT: 1 FAILED                                        LIGHTS C1
 CONT OR RETURN: BOOT        EXAM OR ESC: MONITOR

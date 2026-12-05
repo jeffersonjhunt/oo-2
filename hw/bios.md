@@ -17,7 +17,9 @@ it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`. BIOS 0.7 adds [th
 [a boot record](#the-boot-record), the monitor's `S`, and five of the jump table's entries [frozen at OODOS
 2.0](#the-jump-table); the kit is `oo2/0.7`. BIOS 0.8 makes `BIOS_MONITOR` and `BIOS_APPLE` safe to call after a
 booted system has taken bank 0 ([leaving to the ROM](#leaving-to-the-rom)); the kit is `oo2/0.8`. BIOS 0.9 fixes the
-IRQ handlers, which didn't keep Y ([decision 32](#bios-09-y-kept)); the kit is `oo2/0.9`.
+IRQ handlers, which didn't keep Y ([decision 32](#bios-09-y-kept)); the kit is `oo2/0.9`. BIOS 0.10 drives the USB
+card's revision 3, `$B3`, whose Caps Lock is the card's own, read and set by KBCFG's bit 6
+([decision 34](#bios-010-usb-caps)); the kit is `oo2/0.10`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -123,6 +125,20 @@ whose test harnesses run programs under the ROM):
     by `RTI`, and the data bank isn't used. The ROM's other entries were checked for the same fault and keep what
     the interrupted code needs, or never go back to it ([the rules the code keeps](#the-rules-the-code-keeps)).
 33. The kit is `oo2/0.9`; the banner says "OO-2 BIOS 0.9". `oo2/0.1` to `oo2/0.8` stay as they are.
+
+<a id="bios-010-usb-caps"></a>BIOS 0.10's (the owner, 2026-12-05, "as recommended": the USB card's revision 3,
+[plans/usb-caps.md](plans/usb-caps.md) and design.md's [Caps Lock, revision 3](design.md#caps-lock-revision-3)):
+
+34. **The USB card is revision 3, `$B3`,** the only one the ROM drives, as each card has one revision in the ROM: the
+    boot's key wait, the boot's set-up of the keyboard (step 6), the flash update's Pause/Break, the card table's
+    name and the diagnostics' U1 (and stage 13's title) look for `$B3`. A revision 2 card (`$B2`) is a card the ROM
+    doesn't drive, as an unknown ID is: no keyboard at the boot, U1 fails on its ID.
+35. **KBCFG is written read-modify-write,** since its bit 6 is Caps Lock on revision 3 and a write sets it: the boot
+    ORs in Pause/Break's NMI, the flash update clears and sets that bit alone, and Apple IIe mode's quiet step
+    writes KBCFG with Caps Lock kept and the rest 0 (the layout US, Pause's NMI off, as before). Caps Lock is never
+    written by the ROM, and the card drives its light; the ROM never wrote LEDS and doesn't now.
+36. The kit is `oo2/0.10`, its machine file's `usb` line `rev=3`; the banner says "OO-2 BIOS 0.10". `oo2/0.1` to
+    `oo2/0.9` stay as they are, with `rev=2`.
 
 ## The build
 
@@ -289,8 +305,8 @@ its page's slot.
    program's `BIOS_COLD`, or `BIOS_MONITOR` and `BIOS_APPLE` after a take-over, may find them on. Steps 2-6 are one
    piece of code, which those entries share ([leaving to the ROM](#leaving-to-the-rom)).
 5. **COM1:** set up as the OO-1's was (`SERSET`), with its receive interrupt on.
-6. **The USB keyboard:** found by its ID (`$B2`); its pending interrupts cleared, its key interrupt on, and
-   Pause/Break routed to NMI.
+6. **The USB keyboard:** found by its ID (`$B3`, BIOS 0.10); its pending interrupts cleared, its key interrupt on, and
+   Pause/Break routed to NMI (KBCFG's bit 7 ORed in: its Caps Lock, bit 6, and its layout kept).
 7. **Interrupts on.** Then **switch 20** (BIOS 0.5, PROPOSED): with the Console card there (its ID read twice) and its
    switch 20 up, "OO-2: switch 20 is up: Apple IIe mode", and [the launcher](#apple-iie-mode) with the first image
    there is, before the cards are started. With no image it says so and the boot goes on.
@@ -309,7 +325,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.9", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.10", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -496,7 +512,8 @@ anywhere in bank 0 (the `JSL` pushes three bytes there; the entries then set the
 - **COM2, the LPT and the VIA:** their interrupt enables off (the LPT's own enable, its control register's bit 4, is
   never set by the BIOS and isn't written), and otherwise as left: baud rates, ports, the VIA's timers.
 - **The Console card:** its IEN off; its breakpoint (BPADDR, BPCTRL), lights and switches as left.
-- **The USB card:** beyond its IEN and KBCFG, as left (the mouse, the gamepads, the keyboard's other settings).
+- **The USB card:** beyond its IEN and KBCFG's bit 7, as left (Caps Lock, the mouse, the gamepads, the keyboard's
+  other settings).
 - **The real-time clock and the random source:** untouched.
 
 `BIOS_COLD` was already safe (it copies the system area afresh, then boots), and is the same code now; `BIOS_DIAG`

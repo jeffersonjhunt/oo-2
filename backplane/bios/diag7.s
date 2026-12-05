@@ -2950,9 +2950,9 @@ dg_stage13:
         SKIPS   "NOT THERE"
         jmp     sr1
 :       sta     pr_id                  ; (TEST's string takes A)
-        TEST    "U1 ID $B2"
+        TEST    "U1 ID $B3"
         lda     pr_id
-        cmp     #USB_ID_V2
+        cmp     #USB_ID_V3
         beq     :+
         FAILH   "THE ID BYTE: $"
         jmp     sr1

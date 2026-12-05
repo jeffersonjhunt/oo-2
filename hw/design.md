@@ -3524,9 +3524,9 @@ register cards, not on the device protocol; the USB card keeps the game port and
 | `$02` | MODS | read | the modifiers held now, in USB HID bit order (left Ctrl, Shift, Alt, GUI, then the right ones) |
 | `$03` | EVCOUNT | read | bytes waiting in the raw event FIFO (stops at 255) |
 | `$04` | EVENT | read | raw events, two bytes each: the USB HID usage, then flags (bit 7 a release). The modifiers come as keys too (`$E0-$E7`) |
-| `$05` | LEDS | write | bit 0 Num Lock, bit 1 Caps Lock, bit 2 Scroll Lock |
+| `$05` | LEDS | write | bit 0 Num Lock, bit 2 Scroll Lock; bit 1 reserved, write 0 (**revision 3:** Caps Lock's light is the card's, below; revision 2's bit 1 was Caps Lock's light) |
 | `$06` | REPEAT | read/write | KEY's repeat: bits 0-3 the rate, bits 4-5 the delay |
-| `$07` | KBCFG | read/write | bits 0-3 the layout (0 US); bit 7 Pause/Break pulls /NMI |
+| `$07` | KBCFG | read/write | bits 0-3 the layout (0 US); **bit 6 Caps Lock (revision 3):** read, its state; written, sets it, and its light with it; bits 4-5 reserved, write 0; bit 7 Pause/Break pulls /NMI. Software changes it read-modify-write, so a write meant for the layout or bit 7 leaves Caps Lock as it is |
 
 *The mouse.*
 
@@ -3566,7 +3566,7 @@ register cards, not on the device protocol; the USB card keeps the game port and
 | `$44-$45` | PAD2 | read | pad 2's |
 | `$46-$47` | PAD3 | read | pad 3's |
 | `$48` | PADS | read | bit n: pad n is connected. Pads take the lowest free number as they are plugged in, and keep it until they go |
-| `$7F` | ID | read | **`$B2`**: module B, revision 2, the OO-2's (the OO-1's was `$B1`) |
+| `$7F` | ID | read | **`$B3`**: module B, revision 3, the OO-2's (the card's own Caps Lock, [below](#caps-lock-revision-3); revision 2, `$B2`, added the gamepads; the OO-1's was `$B1`) |
 
 A pad that isn't one of these (an analogue stick, more buttons) is read by its d-pad or left stick as the four
 directions and its first twelve buttons in this order; a full HID report for it is a later addition.
@@ -3584,9 +3584,27 @@ directions and its first twelve buttons in this order; a full HID report for it 
 - An event sets its ISR bit whether IEN has it or not; the card's interrupt is ISR AND IEN. A key's press or release
   sets the key bit even when the FIFO has no room, and so does a repeat.
 - /RESET puts back what the CPU programs (LEDS, REPEAT, KBCFG, MCTRL, MAXX and MAXY, IEN, ISR) and empties the FIFO.
-  The keys held, Caps Lock, the mouse's position, the pads and the game port are the host's and carry on.
+  The keys held, Caps Lock, the mouse's position, the pads and the game port are the host's and carry on (so on
+  revision 3 KBCFG's bit 6, which is Caps Lock, reads as it was, and its light stays as it was).
 - Key changes reach the card at the keyboard's USB polling interval, one each 8 ms, so a burst of keys arrives as
   separate presses.
+
+<a id="caps-lock-revision-3"></a>**Caps Lock, revision 3** (**OO-2 (decided 2026-12-05,** the owner's "as recommended":
+[plans/usb-caps.md](plans/usb-caps.md)): on revisions 1 and 2 Caps Lock was the card's alone, on at power-up and
+toggled by its key, but never readable, and its light was LEDS's bit 1, which software wrote and which reset to 0, so
+the light and the state disagreed from power-up and no program could know or set Caps Lock. Revision 3:
+
+- **The card drives Caps Lock's light itself, from its own state,** as a PC keyboard's controller does: lit at
+  power-up, toggled with the key, set with KBCFG's bit 6. The light can never disagree with the state.
+- **KBCFG's bit 6 is Caps Lock** (`USB_KB_CAPS`): read, 1 when it is on; written, sets it on or off. Bits 4-5 stay
+  free beside the layout's bits 0-3, so the layout can grow to six bits; bit 6 sits by bit 7, the other keyboard
+  setting that isn't the layout. Because a write sets it, software changes KBCFG read-modify-write (the ROM does,
+  from BIOS 0.10), and a program that saves KBCFG and puts it back puts Caps Lock back with it.
+- **LEDS keeps Num Lock (bit 0) and Scroll Lock (bit 2)** as software's, as before; its bit 1 is ignored, and
+  reserved: write 0. The card never acts on Num Lock or Scroll Lock itself.
+- **/RESET** leaves Caps Lock, as before: it is the host's, and its light with it.
+- Everything else is revision 2's. Software that drives the card checks the ID byte for `$B3`; on revision 2 (`$B2`)
+  bit 6 reads 0 and is ignored, and LEDS's bit 1 is the light.
 
 **In Apple IIe mode** the bridge sends these IIe addresses to ID `0xB`, and the native block is out of sight:
 
@@ -4401,7 +4419,7 @@ sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW a
 serial    6000-607F  space=io  name=serial  irq  drq  wait=0   # ID $61: COM1 (the terminal), COM2, the LPT
 via6522   6040-604F  space=io  name=via  irq                   # the serial card's VIA, in its block
 joyports  name=joysticks  via=via                              # on PA0-4 and PB0-4
-usb       B000-B07F  space=io  name=usb  irq  rev=2            # ID $B2: four gamepads
+usb       B000-B07F  space=io  name=usb  irq  rev=3            # ID $B3: four gamepads; the card's own Caps Lock
 disk2     C000-C07F  space=io  name=disk2                      # slot 6 in Apple IIe mode
 console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
 # ooap    5000-5FFF  space=io  name=ooap  irq  drq             # ID $51, when its model is built
@@ -4423,7 +4441,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 | `dma ... rev=4` | revision 3, ID `$83` | **a changed model** (an option, so the OO-1 kit keeps revision 3) |
 | `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit |
 | `aperture ... video=` | 64 KB, forwarding to the card's four slots | **changed:** 512 KB flat, on `APBASE`'s run of card memory, a read one wait state |
-| `sd`, `usb`, `console` with `rev=2` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs |
+| `sd`, `console` with `rev=2`, `usb` with `rev=3` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs (and the OO-2's kits before `oo2/0.10` keep `usb ... rev=2`) |
 | `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
 | `disk2`, `via6522`, `joyports` | as written | nothing but the addresses |
 | `ooap` | none | **a new device type** ([the OO-AP's emulator spec](expansion/ooap-emulator-spec.md)), later |
@@ -4495,7 +4513,7 @@ behaviour kept by an option or a type of its own. Carry: as it is, at its new ad
 | **Sound** (`dpsound`) | change | revision 3 moved onto the base: `sound_card3`'s front end becomes the base with ID `$A3`; `sound_fw` keeps the parser, the store's allocator (by handle now), the voice manager, the players, the sequencers, the streams and their decoders, the tone generator and the digital path, and gains **MOD**'s player and mixer (MOD_PLAY, MOD_POSITION, MOD_ENDED); its numbers into the class's ranges, INFO and BOOTSOUND among them; the 6510, the SIDs and the ES5503 unchanged; `memsize=` goes (8 MB) | the base |
 | **The OO-AP** (`ooap`) | new | as [its emulator spec](expansion/ooap-emulator-spec.md) has it, on the base: the scalar registers, JOB, UCLOAD, vector memory as handles; its milestones are its own | the base; DMA |
 | **SD** (`sd`, `rev=2`) | change | ID `$72`; DATAW at `$14-$15`; a WIDE grant moves a word through DATA; IDENTIFY's flag bit 2. Carried: the commands, the buffers, FAT mounting, the timing | DMA |
-| **USB** (`usb`, `rev=2`) | change | ID `$B2`; four gamepads (PAD0-PAD3, PADS, IEN's bit 4), the host's pads given to them in our own bit order. Carried: the keyboard, the mouse, the game port and the speaker for Apple IIe mode | the decoder |
+| **USB** (`usb`, `rev=3`) | change | ID `$B3`; four gamepads (PAD0-PAD3, PADS, IEN's bit 4), the host's pads given to them in our own bit order; (revision 3, 2026-12-05) Caps Lock's light from the card's state, KBCFG's bit 6 reading and setting it, LEDS's bit 1 ignored. `rev=2` (`$B2`, the kits before `oo2/0.10`) kept. Carried: the keyboard, the mouse, the game port and the speaker for Apple IIe mode | the decoder |
 | **The Console card** (`console`, `rev=2`) | change | ID `$E2`; SWR, BPADDR, LADDR and PADDR at 24 bits; CTRL's TOPRAM; EXAM and DEP reaching I/O at `$F8xxxx`; **the external grant** before it drives ([taking the bus](#taking-the-bus-the-cpu-cards-grant)); AMODE hiding its registers in Apple IIe mode. EXAM and DEP stay timeless while halted, as now: the grant and the idle cycle go into the trace, not the time | the decoder's grant cycle |
 | **The serial card, its VIA, the joystick ports** | carry | at `$F86000`; the line's `wait=0` | |
 | **Apple IIe mode** | change | the bridge's map on a 65816 in emulation mode at the `apple` domain; the ROM's launcher copies the images from flash pages 4 and 5 by DMA; `$C019` counted by the bridge in the mode's cycles (`apple_io` counts it so already); the bank byte ignored; the controller and the protocol cards quiet | the bridge; DMA's FLASH; the core's item 1 |

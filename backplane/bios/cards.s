@@ -530,11 +530,13 @@ apple_launch:
 :       lda     f:COM1 + UART_LSR
         and     #LSR_TEMT
         beq     :-
+        lda     f:USB_KBCFG
+        and     #USB_KB_CAPS
+        sta     f:USB_KBCFG            ; Pause/Break's NMI off, the layout US; Caps Lock kept as the card has it
         lda     #0
         sta     f:COM1 + UART_IER
         sta     f:COM2 + UART_IER
         sta     f:USB_IEN
-        sta     f:USB_KBCFG            ; Pause/Break's NMI off
         sta     f:SD_IEN
         sta     f:CONSOLE_IEN
         sta     f:DMA_IEN
@@ -1083,7 +1085,7 @@ names:      .byte   SER_ID_V1
             .word   .loword(n_video)
             .byte   SOUND_ID_V3
             .word   .loword(n_sound)
-            .byte   USB_ID_V2
+            .byte   USB_ID_V3
             .word   .loword(n_usb)
             .byte   DISK2_ID_V1
             .word   .loword(n_disk2)
