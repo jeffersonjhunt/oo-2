@@ -286,7 +286,7 @@ reset_check:
         lda     f:COM1 + UART_RBR
         bra     @key
 @usb:   lda     f:USB_ID
-        cmp     #USB_ID_V2
+        cmp     #USB_ID_V3
         bne     @tick
         lda     f:USB_KEY
         bpl     @tick
@@ -487,13 +487,14 @@ sys_init:
         lda     #UART_IER_DATA
         sta     f:COM1 + UART_IER
         lda     f:USB_ID
-        cmp     #USB_ID_V2
+        cmp     #USB_ID_V3
         bne     :+
         lda     #USB_IRQ_ALL
         sta     f:USB_ISR              ; what was pending, cleared
         lda     #USB_IRQ_KEY
         sta     f:USB_IEN
-        lda     #USB_NMI_PAUSE
+        lda     f:USB_KBCFG            ; (BIOS 0.10: read-modify-write, so Caps Lock, bit 6, stays as the card has it)
+        ora     #USB_NMI_PAUSE
         sta     f:USB_KBCFG
 :       cli
         rts

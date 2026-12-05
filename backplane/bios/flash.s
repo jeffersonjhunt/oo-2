@@ -350,8 +350,9 @@ ask:    PUTS    s_ask1
         PUT24   fl_src
         PUTS    s_yn
         jsr     yes
-        bcc     not_written
-        bit     fl_bios
+        bcs     :+
+        jmp     not_written            ; (out of a branch's reach since BIOS 0.10's read-modify-write of KBCFG)
+:       bit     fl_bios
         bpl     write
         PUTS    s_ask_bios
         jsr     yes
@@ -361,10 +362,11 @@ ask:    PUTS    s_ask1
 ; The writer into SECBUF, and run with interrupts off and Pause/Break's NMI off.
 write:  sei
         lda     f:USB_ID
-        cmp     #USB_ID_V2
+        cmp     #USB_ID_V3
         bne     :+
-        lda     #0
-        sta     f:USB_KBCFG            ; Pause/Break: no NMI while the flash is busy
+        lda     f:USB_KBCFG
+        and     #<~USB_NMI_PAUSE
+        sta     f:USB_KBCFG            ; Pause/Break: no NMI while the flash is busy (Caps Lock and the layout kept)
 :       AXY16
         ldx     #.loword(__FLRAM_LOAD__)
         ldy     #.loword(__FLRAM_RUN__)
@@ -374,9 +376,10 @@ write:  sei
         jsl     fl_write               ; (a write of the BIOS doesn't come back)
         pha
         lda     f:USB_ID
-        cmp     #USB_ID_V2
+        cmp     #USB_ID_V3
         bne     :+
-        lda     #USB_NMI_PAUSE
+        lda     f:USB_KBCFG
+        ora     #USB_NMI_PAUSE
         sta     f:USB_KBCFG            ; as core.s's boot left it
 :       cli
         pla

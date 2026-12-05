@@ -1176,7 +1176,7 @@ n9:         .byte   "VIDEO $93", 0
 n10:        .byte   "SOUND $A3", 0
 n11:        .byte   "OO-AP $51", 0
 n12:        .byte   "SD $72 (READ ONLY), DISK II $C1", 0
-n13:        .byte   "USB $B2, SERIAL $61, PANEL $E2", 0
+n13:        .byte   "USB $B3, SERIAL $61, PANEL $E2", 0
 n14:        .byte   "INTERACTIVE: SWITCH 16 OR T A", 0
 n15:        .byte   "SUMMARY", 0
 results:    .word   .loword(r_none), .loword(w_pass), .loword(w_fail), .loword(w_skip)
