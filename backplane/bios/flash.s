@@ -362,11 +362,11 @@ ask:    PUTS    s_ask1
 ; The writer into SECBUF, and run with interrupts off and Pause/Break's NMI off.
 write:  sei
         lda     f:USB_ID
-        cmp     #USB_ID_V3
-        bne     :+
+        CARD_AT_LEAST USB_ID_V2        ; (BIOS 0.11: $B2 or a later revision)
+        bcs     :+
         lda     f:USB_KBCFG
         and     #<~USB_NMI_PAUSE
-        sta     f:USB_KBCFG            ; Pause/Break: no NMI while the flash is busy (Caps Lock and the layout kept)
+        sta     f:USB_KBCFG            ; Pause/Break: no NMI while the flash is busy (the layout kept)
 :       AXY16
         ldx     #.loword(__FLRAM_LOAD__)
         ldy     #.loword(__FLRAM_RUN__)
@@ -376,8 +376,8 @@ write:  sei
         jsl     fl_write               ; (a write of the BIOS doesn't come back)
         pha
         lda     f:USB_ID
-        cmp     #USB_ID_V3
-        bne     :+
+        CARD_AT_LEAST USB_ID_V2
+        bcs     :+
         lda     f:USB_KBCFG
         ora     #USB_NMI_PAUSE
         sta     f:USB_KBCFG            ; as core.s's boot left it

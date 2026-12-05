@@ -45,7 +45,7 @@ sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW a
 serial    6000-607F  space=io  name=serial  irq  drq  wait=0   # ID $61: COM1 (the terminal), COM2, the LPT
 via6522   6040-604F  space=io  name=via  irq                   # the serial card's VIA, in its block
 joyports  name=joysticks  via=via                              # on PA0-4 and PB0-4
-usb       B000-B07F  space=io  name=usb  irq  rev=3            # ID $B3: four gamepads; the card's own Caps Lock
+usb       B000-B07F  space=io  name=usb  irq  rev=2  fw=1.1    # ID $B2: four gamepads; firmware 1.1, the card's own Caps Lock
 disk2     C000-C07F  space=io  name=disk2                      # ID $C1: slot 6 in Apple IIe mode
 console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
 # ooap    5000-5FFF  space=io  name=ooap  irq  drq             # ID $51, when its model is built
