@@ -1317,11 +1317,14 @@ brk_n:  jml     brk_entry
 nmi_n:  jml     nmi_entry
 
 ; The vectored IRQs' handlers, entered from the table by a JML in native mode, with whatever widths the interrupted
-; code had: A, X and D kept, the BIOS's direct page for the handler.
+; code had: A, X, Y and D kept, all three registers at 16 bits (AXY8 clears X's and Y's high bytes, which code with
+; 16-bit index registers keeps: an MVN or MVP resumes from A, X and Y), the BIOS's direct page for the handler. P,
+; the widths among it, comes back by RTI; the data bank isn't used. (BIOS 0.9: Y was not kept before.)
 .macro IRQ_IN
         AXY16
         pha
         phx
+        phy
         phd
         lda     #BIOS_DP
         tcd
@@ -1330,6 +1333,7 @@ nmi_n:  jml     nmi_entry
 .macro IRQ_OUT
         AXY16
         pld
+        ply
         plx
         pla
         rti
