@@ -1,6 +1,12 @@
 # Plan: the USB card's Caps Lock (revision 3)
 
-**Status: decided (the owner, 2026-12-05, "as recommended"); built on `feat/usb-caps`.** The questions are below,
+**Status: SUPERSEDED (2026-12-05) by [plans/firmware-versions.md](firmware-versions.md).** The owner: "a firmware
+feature shouldn't spend an ID revision". The card stays `$B2`; Caps Lock is its firmware 1.1's feature (bit 0 of
+`USB_FWFEAT`), read and set through a new register, LOCKS at `$08`, not KBCFG's bit 6; the ROM is BIOS 0.11, kit
+`oo2/0.11`. Questions 1 and 3 hold as decided; 2, 4 and 5 are replaced ([below](#superseded)). The record is kept as
+it was written.
+
+**Status as written: decided (the owner, 2026-12-05, "as recommended"); built on `feat/usb-caps`.** The questions are below,
 each with its recommendation, then the owner's answer. The spec is [design.md's USB card](../design.md#the-usb-card)
 and [Caps Lock, revision 3](../design.md#caps-lock-revision-3); the ROM's part is [bios.md's decisions
 34-36](../bios.md#bios-010-usb-caps).
@@ -53,3 +59,21 @@ light from its own state; KBCFG's bit 6 reads and sets Caps Lock; LEDS keeps Num
 reserved; the card is revision 3, `$B3`; BIOS 0.10 and kit `oo2/0.10`; OODOS follows as an addition. Built on three
 branches, none merged: oo-2's `feat/usb-caps` (this record, the spec, BIOS 0.10), ooe-6502's `feat/usb-caps` (the
 card's model, the kit), oodos's `feat/caps-lock` (the input group's version 3). They merge in that order.
+
+<a id="superseded"></a>
+## Superseded (2026-12-05)
+
+The same day, before any release used it, the owner withdrew revision 3: Caps Lock is in the card's controller
+firmware, and nothing on the board changed, so it shouldn't have spent one of the ID's sixteen revisions; and the
+change left the released OODOS 2.0, which takes only `$B2`, without its keyboard on the new card.
+[plans/firmware-versions.md](firmware-versions.md) redoes it, decided as recommended (the owner, 2026-12-05):
+
+- **Question 1 holds:** the card drives Caps Lock's light from its own state.
+- **Question 2 is replaced:** Caps Lock is LOCKS's bit 0 (`$08`), present when the firmware's feature bit 0 says so;
+  KBCFG's bit 6 is reserved again. Older software writes KBCFG whole (BIOS 0.9, OODOS 2.0's input group), and on a
+  `$B2` card that write would have set Caps Lock: the "no such writers" reasoning held only while the card had an ID
+  older software didn't drive.
+- **Question 3 holds,** with the firmware: LEDS's bit 1 is ignored only on firmware with Caps Lock.
+- **Question 4 is replaced:** the card stays `$B2`; its firmware reports 1.1 and feature bit 0 at `+$07C-$07E`.
+- **Question 5 is replaced:** BIOS 0.11 and kit `oo2/0.11` (hw/bios.md, decisions 37-40); kit `oo2/0.10` is retired.
+- **Question 6 holds:** OODOS 2.1 finds Caps Lock by the feature bit, its input group's API unchanged.

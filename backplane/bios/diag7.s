@@ -2950,10 +2950,11 @@ dg_stage13:
         SKIPS   "NOT THERE"
         jmp     sr1
 :       sta     pr_id                  ; (TEST's string takes A)
-        TEST    "U1 ID $B3"
+        TEST    "U1 ID $B2-$BF"
         lda     pr_id
-        cmp     #USB_ID_V3
-        beq     :+
+        CARD_AT_LEAST USB_ID_V2        ; (BIOS 0.11: $B2 or a later revision)
+        bcc     :+
+        lda     pr_id
         FAILH   "THE ID BYTE: $"
         jmp     sr1
 :       jsl     dg_pass_t

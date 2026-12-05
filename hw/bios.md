@@ -19,7 +19,9 @@ it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`. BIOS 0.7 adds [th
 booted system has taken bank 0 ([leaving to the ROM](#leaving-to-the-rom)); the kit is `oo2/0.8`. BIOS 0.9 fixes the
 IRQ handlers, which didn't keep Y ([decision 32](#bios-09-y-kept)); the kit is `oo2/0.9`. BIOS 0.10 drives the USB
 card's revision 3, `$B3`, whose Caps Lock is the card's own, read and set by KBCFG's bit 6
-([decision 34](#bios-010-usb-caps)); the kit is `oo2/0.10`.
+([decision 34](#bios-010-usb-caps)); the kit is `oo2/0.10` (superseded the same day). BIOS 0.11 takes the USB card
+back at `$B2`, whose Caps Lock is now its firmware's feature (firmware 1.1, LOCKS), and takes every card at its
+revision or later ([decision 37](#bios-011-usb-fw)); the kit is `oo2/0.11`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -127,18 +129,46 @@ whose test harnesses run programs under the ROM):
 33. The kit is `oo2/0.9`; the banner says "OO-2 BIOS 0.9". `oo2/0.1` to `oo2/0.8` stay as they are.
 
 <a id="bios-010-usb-caps"></a>BIOS 0.10's (the owner, 2026-12-05, "as recommended": the USB card's revision 3,
-[plans/usb-caps.md](plans/usb-caps.md) and design.md's [Caps Lock, revision 3](design.md#caps-lock-revision-3)):
+[plans/usb-caps.md](plans/usb-caps.md) and design.md's [Caps Lock, revision 3](design.md#caps-lock-revision-3)).
+**Decisions 34-36 were superseded on 2026-12-05 by BIOS 0.11 ([decisions 37-40](#bios-011-usb-fw)):** the owner, "a
+firmware feature shouldn't spend an ID revision"; the card is `$B2` with firmware 1.1. Their text is kept as it was:
 
 34. **The USB card is revision 3, `$B3`,** the only one the ROM drives, as each card has one revision in the ROM: the
     boot's key wait, the boot's set-up of the keyboard (step 6), the flash update's Pause/Break, the card table's
     name and the diagnostics' U1 (and stage 13's title) look for `$B3`. A revision 2 card (`$B2`) is a card the ROM
-    doesn't drive, as an unknown ID is: no keyboard at the boot, U1 fails on its ID.
+    doesn't drive, as an unknown ID is: no keyboard at the boot, U1 fails on its ID. *(Superseded 2026-12-05 by BIOS
+    0.11, decision 37: the owner, "a firmware feature shouldn't spend an ID revision"; the card is `$B2` with
+    firmware 1.1.)*
 35. **KBCFG is written read-modify-write,** since its bit 6 is Caps Lock on revision 3 and a write sets it: the boot
     ORs in Pause/Break's NMI, the flash update clears and sets that bit alone, and Apple IIe mode's quiet step
     writes KBCFG with Caps Lock kept and the rest 0 (the layout US, Pause's NMI off, as before). Caps Lock is never
-    written by the ROM, and the card drives its light; the ROM never wrote LEDS and doesn't now.
+    written by the ROM, and the card drives its light; the ROM never wrote LEDS and doesn't now. *(Superseded
+    2026-12-05 by BIOS 0.11, decision 39: the owner, "a firmware feature shouldn't spend an ID revision"; the card is
+    `$B2` with firmware 1.1, Caps Lock in LOCKS.)*
 36. The kit is `oo2/0.10`, its machine file's `usb` line `rev=3`; the banner says "OO-2 BIOS 0.10". `oo2/0.1` to
-    `oo2/0.9` stay as they are, with `rev=2`.
+    `oo2/0.9` stay as they are, with `rev=2`. *(Superseded 2026-12-05 by BIOS 0.11, decision 40: the owner, "a
+    firmware feature shouldn't spend an ID revision"; the card is `$B2` with firmware 1.1. Kit `oo2/0.10` is retired
+    in ooe-6502 once nothing boots it.)*
+
+<a id="bios-011-usb-fw"></a>BIOS 0.11's (the owner, 2026-12-05, "as recommended, build the redo":
+[plans/firmware-versions.md](plans/firmware-versions.md), its question 6; design.md's [a card's firmware version and
+features](design.md#a-cards-firmware-version-and-features) and [the USB card's firmware](design.md#the-usb-cards-firmware)):
+
+37. **The USB card at `$B2` or any later revision (`$B2`-`$BF`),** in the five places 0.10 changed: the boot's key
+    wait, the keyboard's set-up (boot step 6), the flash update's Pause/Break, the card table's name and the
+    diagnostics' U1 (stage 13's title "USB $B2, SERIAL $61, PANEL $E2"). A later board revision only adds, so the ROM
+    drives it as revision 2. This replaces decision 34's "each card has one revision in the ROM". (bios.inc's
+    `CARD_AT_LEAST` makes the test.)
+38. **The card table names each card by its type and a revision at least the ROM's own** (cards.s's `names`): serial
+    `$61`-`$6F`, SD `$72`-`$7F`, video `$93`-`$9F`, sound `$A3`-`$AF`, USB `$B2`-`$BF`, Disk II `$C1`-`$CF`, the
+    Console card `$E2`-`$EF`, and likewise the DMA controller, the north bridge and the OO-AP. A card earlier than
+    the ROM's is "unknown", as before.
+39. **KBCFG stays read-modify-write** where 0.10 made it so (the boot ORs in bit 7; the flash update clears and sets
+    bit 7 alone), which keeps bits 4-6 for the card's growth. The Apple IIe launcher's quiet step writes KBCFG 0 again
+    (0.9's). **The ROM never touches LOCKS:** Caps Lock is as the card has it, on from power-up, through every reset.
+    The ROM never wrote LEDS and doesn't now.
+40. The kit is `oo2/0.11`, its machine file's `usb` line `rev=2 fw=1.1`; the banner says "OO-2 BIOS 0.11". `oo2/0.1`
+    to `oo2/0.9` stay as they are, with `rev=2` and no `fw=` (the unversioned card).
 
 ## The build
 
@@ -305,8 +335,9 @@ its page's slot.
    program's `BIOS_COLD`, or `BIOS_MONITOR` and `BIOS_APPLE` after a take-over, may find them on. Steps 2-6 are one
    piece of code, which those entries share ([leaving to the ROM](#leaving-to-the-rom)).
 5. **COM1:** set up as the OO-1's was (`SERSET`), with its receive interrupt on.
-6. **The USB keyboard:** found by its ID (`$B3`, BIOS 0.10); its pending interrupts cleared, its key interrupt on, and
-   Pause/Break routed to NMI (KBCFG's bit 7 ORed in: its Caps Lock, bit 6, and its layout kept).
+6. **The USB keyboard:** found by its ID (`$B2` or a later revision, BIOS 0.11); its pending interrupts cleared, its
+   key interrupt on, and Pause/Break routed to NMI (KBCFG's bit 7 ORed in, its layout kept). Caps Lock (LOCKS) isn't
+   touched.
 7. **Interrupts on.** Then **switch 20** (BIOS 0.5, PROPOSED): with the Console card there (its ID read twice) and its
    switch 20 up, "OO-2: switch 20 is up: Apple IIe mode", and [the launcher](#apple-iie-mode) with the first image
    there is, before the cards are started. With no image it says so and the boot goes on.
@@ -325,9 +356,9 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.10", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.11", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
-    gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
+    gets its module, its ID and its name (by its type and a revision at least the ROM's, decision 38). A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
 12. **[The OS boot](#the-os-boot)** (page 1, BIOS 0.7): `BOOT.BIN` from the SD card, loaded and called; it comes
     back here only if there is nothing to boot, a key asked for the monitor, or the read failed.

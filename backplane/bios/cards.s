@@ -530,13 +530,11 @@ apple_launch:
 :       lda     f:COM1 + UART_LSR
         and     #LSR_TEMT
         beq     :-
-        lda     f:USB_KBCFG
-        and     #USB_KB_CAPS
-        sta     f:USB_KBCFG            ; Pause/Break's NMI off, the layout US; Caps Lock kept as the card has it
         lda     #0
         sta     f:COM1 + UART_IER
         sta     f:COM2 + UART_IER
         sta     f:USB_IEN
+        sta     f:USB_KBCFG            ; Pause/Break's NMI off, the layout US (Caps Lock is LOCKS's, untouched)
         sta     f:SD_IEN
         sta     f:CONSOLE_IEN
         sta     f:DMA_IEN
@@ -1005,15 +1003,20 @@ name:   jsr     name_ptr
         jsl     puts
         rts
 
-; name_ptr: ptr at the name of the card whose ID is in c_id. X kept.
+; name_ptr: ptr at the name of the card whose ID is in c_id: the entry of its type whose revision is c_id's or earlier
+; (BIOS 0.11: a later board revision only adds, so it is named as the one the ROM knows). X kept.
 name_ptr:
         phx
         ldx     #0
 @find:  lda     f:names,x
         beq     @found                 ; the table's end: its "unknown"
-        cmp     c_id
-        beq     @found
-        inx
+        eor     c_id
+        and     #$F0
+        bne     @next                  ; another type
+        lda     c_id
+        cmp     f:names,x
+        bcs     @found                 ; this revision or later
+@next:  inx
         inx
         inx
         bra     @find
@@ -1085,7 +1088,7 @@ names:      .byte   SER_ID_V1
             .word   .loword(n_video)
             .byte   SOUND_ID_V3
             .word   .loword(n_sound)
-            .byte   USB_ID_V3
+            .byte   USB_ID_V2
             .word   .loword(n_usb)
             .byte   DISK2_ID_V1
             .word   .loword(n_disk2)
