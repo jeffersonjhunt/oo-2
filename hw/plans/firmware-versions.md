@@ -1,8 +1,9 @@
 # Plan: firmware versions and feature bits for the register cards, and the USB card's Caps Lock redone
 
-**Status: PROPOSED (2026-12-05), for the owner's word.** Nothing here is built. The questions are in
-[their own section](#questions-for-the-owner), each with a recommendation and marked PROPOSED; the owner's answers go
-[at the end](#the-owners-answers) before any unit starts.
+**Status: DECIDED (the owner, 2026-12-05: "as recommended, build the redo").** All fourteen questions are decided as
+recommended; [the owner's answers](#the-owners-answers) are at the end. The questions keep their text in
+[their own section](#questions-for-the-owner), each marked with its answer. Units U0-U4 are built on branches; U5 (the
+tag and the card's upload) is the owner's.
 
 It replaces the way [plans/usb-caps.md](usb-caps.md) carried Caps Lock (a new hardware revision, `$B3`) and keeps
 what that plan decided about Caps Lock itself: the card's own state, its light driven by the card, software able to
@@ -91,7 +92,7 @@ DMA has no firmware and keeps CONTROL at `$7E`. Its `$7C` reads `$FF`, so a read
 stops at `$7C` and never reads CONTROL as features. On the protocol cards these three bytes are part of the card's
 own registers, and a reader doesn't look there (it finds `DP_MAGIC` first).
 
-### The registers (PROPOSED, [Q1](#q1))
+### The registers (DECIDED, [Q1](#q1))
 
 In a register card's first 128 bytes, under the ID byte:
 
@@ -153,7 +154,7 @@ Proposed text:
 
 ## The USB card: `$B2`, firmware 1.1, Caps Lock a feature
 
-### The firmware's versions (PROPOSED, [Q4](#q4))
+### The firmware's versions (DECIDED, [Q4](#q4))
 
 | Firmware | `+$07C-$07E` | What it does |
 |---|---|---|
@@ -161,7 +162,7 @@ Proposed text:
 | **1.0** | `$01 $00 $00` | the same, with the version registers: the first firmware under this convention |
 | **1.1** | `$01 $01 $01` | **feature bit 0, `USB_FW_CAPS`:** Caps Lock in the open (below) |
 
-### Caps Lock under feature bit 0 (PROPOSED, [Q3](#q3): its own register, not KBCFG's bit 6)
+### Caps Lock under feature bit 0 (DECIDED, [Q3](#q3): its own register, not KBCFG's bit 6)
 
 What [usb-caps.md](usb-caps.md)'s questions 1-3 decided about Caps Lock stays as decided. What moves is where it is
 read and set:
@@ -226,7 +227,7 @@ kit, but an older ROM turns Caps Lock off at boot and on entering Apple IIe mode
 user's Caps Lock at its close. Those two are the design question the owner asked about. LOCKS answers both, and so
 would an enable bit beside bit 6 ([Q3](#q3)'s options).
 
-## The ROM: BIOS 0.11 (PROPOSED, [Q6](#q6))
+## The ROM: BIOS 0.11 (DECIDED, [Q6](#q6))
 
 BIOS 0.10 is merged and in kit `oo2/0.10`, so its number is taken. A corrected 0.10 would make two different ROMs
 called 0.10. The ROM goes forward as **BIOS 0.11**, kit `oo2/0.11`:
@@ -238,7 +239,7 @@ called 0.10. The ROM goes forward as **BIOS 0.11**, kit `oo2/0.11`:
   the ROM".
 - **The card table names each card by its type and a revision at least the ROM's own** (cards.s's `names`): serial
   `$61`-`$6F`, SD `$72`-`$7F`, video `$93`-`$9F`, sound `$A3`-`$AF`, USB `$B2`-`$BF`, Disk II `$C1`-`$CF`, the
-  Console card `$E2`-`$EF`. A card earlier than the ROM's is "unknown", as now. (PROPOSED, part of Q6; it can be
+  Console card `$E2`-`$EF`. A card earlier than the ROM's is "unknown", as now. (DECIDED, part of Q6; it can be
   left out without touching the rest.)
 - **KBCFG stays read-modify-write** where 0.10 made it so (the boot ORs in bit 7; the flash update clears and sets
   bit 7 alone). With Caps Lock in LOCKS that is harmless, and it keeps bits 4-6 for later growth. The Apple IIe
@@ -253,7 +254,7 @@ called 0.10. The ROM goes forward as **BIOS 0.11**, kit `oo2/0.11`:
 
 ## ooe-6502: the model, the kit, the tests
 
-### `UsbCard` (PROPOSED, [Q7](#q7), [Q8](#q8))
+### `UsbCard` (DECIDED, [Q7](#q7), [Q8](#q8))
 
 - **A firmware option on the `usb` line: `fw=1.0` or `fw=1.1`**, beside `rev=`. Without `fw=`, the card is what
   the kits `oo2/0.1`-`oo2/0.9` have: `+$07C-$07E` and `$08` read `$FF`. So no earlier kit's behaviour changes.
@@ -265,7 +266,7 @@ called 0.10. The ROM goes forward as **BIOS 0.11**, kit `oo2/0.11`:
   revisions" is the reason to keep it until then. `Session::has_pads()`'s `>= 2` stays either way.
 - The file header's history: revision 3 withdrawn, firmware 1.0 and 1.1 added; `@version` 0.4.0.
 
-### Kit `oo2/0.11`, not a replaced `oo2/0.10` (PROPOSED, part of [Q7](#q7))
+### Kit `oo2/0.11`, not a replaced `oo2/0.10` (DECIDED, part of [Q7](#q7))
 
 Kits are committed as built and frozen: each MANIFEST says so, and `check_kit.py` holds every file to its sum. So
 `oo2/0.10` isn't edited. The new kit is **`oo2/0.11`**: BIOS 0.11 from oo-2's U1 commit, made by oo-2's
@@ -298,7 +299,7 @@ is the point of this redo. Nothing in W1-W3 names `$B3` or kit `oo2/0.10`.
 
 ## oodos: 2.1 reshaped
 
-### The Caps Lock addition, by the feature bit (PROPOSED, [Q9](#q9))
+### The Caps Lock addition, by the feature bit (DECIDED, [Q9](#q9))
 
 - **kbd.s's `kb_usbid`** keeps taking `$B2`-`$BF` (revision 2 or later: unchanged from build 18).
 - **A new `kb_usbcaps`:** Z clear when the card's `USB_FWMAJ` isn't `$FF` and `USB_FWFEAT` has `USB_FW_CAPS`. It
@@ -312,7 +313,7 @@ is the point of this redo. Nothing in W1-W3 names `$B3` or kit `oo2/0.10`.
   does on `$B2`.
 - **oo2/backplane.inc and oo2/bios.inc** refreshed from oo-2's U1 commit (MANIFEST's source line).
 
-### The cards' revisions: "this revision or later" (PROPOSED, [Q10](#q10))
+### The cards' revisions: "this revision or later" (DECIDED, [Q10](#q10))
 
 Today's checks are exact but for the USB card's:
 
@@ -330,7 +331,7 @@ hardware 2.0 drives, so it is growth under the 2.0 freeze.
 
 <a id="the-boot-lines"></a>
 
-### The boot lines (PROPOSED, [Q11](#q11))
+### The boot lines (DECIDED, [Q11](#q11))
 
 One shared kernel routine, called by each driver at its start-up and printed with `k_puts` (COM1 and the screen),
 before the shell's prompt, once a boot, and only when something is newer than this OODOS knows:
@@ -349,11 +350,11 @@ before the shell's prompt, once a boot, and only when something is newer than th
   an OODOS names what it doesn't know only by its bits, and says it needs a later OODOS. (The ROM could name features
   it knows that the booted OODOS doesn't. That is deferred, [below](#deferred-and-dropped).)
 - Which bits an OODOS "knows" is a mask per card type in the kernel: the feature bits named in its backplane.inc
-  (`USB_FW_CAPS` for 2.1). For the protocol cards, PROPOSED in [Q11](#q11): the same check on `DP_FEATURES` (the
+  (`USB_FW_CAPS` for 2.1). For the protocol cards, decided in [Q11](#q11): the same check on `DP_FEATURES` (the
   protocol's bytes 0-1 and the class's bytes, against the bits backplane.inc names) and on `DP_VERSION` (`protocol
   version 2: this OODOS knows 1`).
 
-### The version and the release (PROPOSED, [Q12](#q12))
+### The version and the release (DECIDED, [Q12](#q12))
 
 - **Build 19, released as OODOS 2.1 build 19.** Build 18 is on main as "OODOS 2.1 build 18" but was never tagged or
   uploaded. Build numbers are never reused, so the reshaped 2.1 is build 19, with `OSVF_DEV` clear. It is the
@@ -384,7 +385,7 @@ before the shell's prompt, once a boot, and only when something is newer than th
   (firmware 1.1's bit 0 then looks unknown), as build 18's tests patched `kb_usbid`. One routine serves every card,
   so the USB card's cases cover it. No new test API is needed.
 - **test_oo2_shell, _boot, _call, _monitor:** the version lines (2.1 build 19, ROM BIOS 0.11).
-- **OODOS 2.0 on the new firmware, checked once (PROPOSED, [Q13](#q13)):** a worktree at `oodos-2.0`, its own
+- **OODOS 2.0 on the new firmware, checked once (DECIDED, [Q13](#q13)):** a worktree at `oodos-2.0`, its own
   test/oo2 suites built against ooe-6502's U2 build with `OO2_KIT=oo2/0.11`. Expected: they pass, apart from lines
   that name the ROM's version (2.0's tests predate kit.h). Each other failure is read and reported, not fixed
   (2.0 is frozen). The run's result goes in release-2.1.md. With W3's `tools/fetch_oo2_card.py` merged, the released
@@ -410,69 +411,69 @@ once (ooe-6502's rule for two or more branches).
 
 ## Questions for the owner
 
-Each is PROPOSED, with its recommendation.
+Each was PROPOSED with its recommendation; each is now decided as recommended (the owner, 2026-12-05).
 
-<a id="q1"></a>1. **The registers: `+$07C` FWMAJ, `+$07D` FWMIN, `+$07E` FWFEAT** (bits 0-6 the card type's
+<a id="q1"></a>1. *Decided as recommended (the owner, 2026-12-05).* **The registers: `+$07C` FWMAJ, `+$07D` FWMIN, `+$07E` FWFEAT** (bits 0-6 the card type's
    features, bit 7 reserved to extend into `+$07B`), read-only, on every register card with firmware. `$FF` at
    `+$07C` means no version registers. *Recommended:* it matches `DP_FWVER`'s order, sits beside the ID byte where a
    probe already reads, and needs no change to any card or firmware that came before, since they read `$FF` there
    already. 0 can't mean "none", because the SD card's firmware is 0.2.
-<a id="q2"></a>2. **Which cards: the USB card now; the SD card under the same convention, its registers deferred to
+<a id="q2"></a>2. *Decided as recommended (the owner, 2026-12-05).* **Which cards: the USB card now; the SD card under the same convention, its registers deferred to
    its next firmware (0.3);** serial, the Console card, the Disk II, DMA and the bridge have no firmware, so their
    ID byte is all they report. *Recommended:* the SD card already reports its version in IDENTIFY and has no feature
    to report, so adding its registers now would be a model change, a kit line and tests for nothing new. When its
    firmware first adds something, it takes the registers.
-<a id="q3"></a>3. **Caps Lock's register: LOCKS at `$08`** (bit 0 Caps Lock), present with feature bit 0, KBCFG's bit
+<a id="q3"></a>3. *Decided as recommended (the owner, 2026-12-05).* **Caps Lock's register: LOCKS at `$08`** (bit 0 Caps Lock), present with feature bit 0, KBCFG's bit
    6 reserved again. *Recommended* over (a) KBCFG's bit 6 as approved on 2026-12-05, where a whole-byte write from
    older software (BIOS 0.9, OODOS 2.0's input group) sets Caps Lock, and (b) bit 6 with an enable bit (bit 5 written
    1 for bit 6 to be taken), which protects older writers but still spends KBCFG's spare bits and makes the save and
    put-back two steps. LOCKS is out of reach of every older writer, and Caps Lock is still read, set, saved and put
    back by 2.1.
-<a id="q4"></a>4. **The USB firmware's numbering: 1.0 the first with the version registers and no features; 1.1 Caps
+<a id="q4"></a>4. *Decided as recommended (the owner, 2026-12-05).* **The USB firmware's numbering: 1.0 the first with the version registers and no features; 1.1 Caps
    Lock (feature bit 0, covering LOCKS and the card's own light).** *Recommended:* as the owner's example has it
    ("firmware 1.1: Caps Lock"). 1.0 gives the emulator a versioned card without the feature, for 2.1's `ICC_NONE`
    path. The unversioned card stays the kits' before `oo2/0.11`.
-<a id="q5"></a>5. **On firmware 1.1, LEDS's bit 1 is ignored and the card lights Caps Lock from its state, whoever
+<a id="q5"></a>5. *Decided as recommended (the owner, 2026-12-05).* **On firmware 1.1, LEDS's bit 1 is ignored and the card lights Caps Lock from its state, whoever
    wrote LEDS,** OODOS 2.0's programs included. *Recommended:* the light is then always right. Before, it was dark
    from power-up while Caps Lock was on, and a 2.0 program that set bit 1 could only make the light wrong. OODOS keeps
    reporting `ICB_LEDS` as set, as caps-lock.md's choice 4 decided. (The other way, LEDS's bit 1 driving the light
    until software first writes LOCKS, adds a hidden state to the card for no user's gain.)
-<a id="q6"></a>6. **BIOS 0.11, not a corrected 0.10;** the USB card at `$B2`-`$BF` in all five places; the card
+<a id="q6"></a>6. *Decided as recommended (the owner, 2026-12-05).* **BIOS 0.11, not a corrected 0.10;** the USB card at `$B2`-`$BF` in all five places; the card
    table naming each card by its type and a revision at least the ROM's; KBCFG read-modify-write kept, the Apple IIe
    launcher writing 0 again; LOCKS never written by the ROM. *Recommended:* 0.10 is merged and in a kit, so the
    number is taken. The rest follows the rule that software takes a card's revision or later. The card table's
    names are separable if the owner wants the ROM's change smaller.
-<a id="q7"></a>7. **Kit `oo2/0.11` beside `oo2/0.10`, then `oo2/0.10` retired (U4) once oodos no longer boots it:**
+<a id="q7"></a>7. *Decided as recommended (the owner, 2026-12-05).* **Kit `oo2/0.11` beside `oo2/0.10`, then `oo2/0.10` retired (U4) once oodos no longer boots it:**
    its folder, its two suites and the model's revision 3 removed in a new commit, and `$B3` free again for the USB
    board's next real revision. *Recommended:* kits are never edited, so 0.11 is new. But keeping 0.10 forever would
    either spend `$B3` (the thing this redo avoids) or leave a kit whose `rev=3` means something the board's real
    revision 3 won't. Kit 0.10 was never released: no OODOS release, no page and no card used it. Its files stay in
    ooe-6502's history at `a7cbaa0`. This is a removal, so it is named here for the owner first (ooe-6502's rules).
    The other way: keep 0.10 and its model, and the USB card's next board revision is `$B4`.
-<a id="q8"></a>8. **The model takes `fw=1.0|1.1` on the `usb` line; no `fw=` is the unversioned card; the test API
+<a id="q8"></a>8. *Decided as recommended (the owner, 2026-12-05).* **The model takes `fw=1.0|1.1` on the `usb` line; no `fw=` is the unversioned card; the test API
    unchanged.** *Recommended:* every earlier kit's machine file keeps meaning what it meant, and OODOS's tests reach
    the unknown-feature path by patching the kernel's mask, as build 18 patched `kb_usbid`, not by a new API.
-<a id="q9"></a>9. **OODOS 2.1 finds Caps Lock by `USB_FWFEAT`'s bit 0 and uses LOCKS; the input group stays
+<a id="q9"></a>9. *Decided as recommended (the owner, 2026-12-05).* **OODOS 2.1 finds Caps Lock by `USB_FWFEAT`'s bit 0 and uses LOCKS; the input group stays
    interface 3, its API unchanged.** *Recommended:* nothing a 2.1 program sees changes from build 18 except which
    cards offer Caps Lock. Interface 3 has never been released, so there is no reason to raise it again.
-<a id="q10"></a>10. **Every card OODOS 2.1 drives is taken at its known revision or later** (sound `$A3`-`$AF`, SD
+<a id="q10"></a>10. *Decided as recommended (the owner, 2026-12-05).* **Every card OODOS 2.1 drives is taken at its known revision or later** (sound `$A3`-`$AF`, SD
    `$72`-`$7F`, serial `$61`-`$6F`, USB `$B2`-`$BF`) and driven as the revision it knows. *Recommended:* the rule
    says a later board revision only adds, and an exact check is what took 2.0's keyboard away. release-2.1.md left
    this open ("not changed in 2.1, since it would change what 2.0 does on those cards"). It changes nothing on any
    card 2.0 drives.
-<a id="q11"></a>11. **The boot lines, worded as [above](#the-boot-lines):** `sound card revision 4:
+<a id="q11"></a>11. *Decided as recommended (the owner, 2026-12-05).* **The boot lines, worded as [above](#the-boot-lines):** `sound card revision 4:
    this OODOS drives revision 3`; `USB card firmware 1.2: features $02 need a later OODOS`. Printed once each at the
    driver's start-up, only for something newer than OODOS knows. The same check runs on the protocol cards'
    `DP_FEATURES` and `DP_VERSION`. *Recommended:* plain, short and in the owner's form. The firmware line names bits
    because an OODOS can't name a feature it doesn't know. The protocol cards' check uses the same routine, so it
    costs a few bytes and gives the owner's "says so plainly" to every card.
-<a id="q12"></a>12. **OODOS 2.1 is build 19, released as such (build 18 withdrawn, never tagged).** *Recommended*
+<a id="q12"></a>12. *Decided as recommended (the owner, 2026-12-05).* **OODOS 2.1 is build 19, released as such (build 18 withdrawn, never tagged).** *Recommended*
    over dev 19 plus release 20, since nothing would sit between them.
-<a id="q13"></a>13. **2.0 on the new firmware is checked once, not by a permanent test:** 2.0's own suites from its
+<a id="q13"></a>13. *Decided as recommended (the owner, 2026-12-05).* **2.0 on the new firmware is checked once, not by a permanent test:** 2.0's own suites from its
    tag on kit `oo2/0.11`, the result recorded. The permanent guard is test_usb's (whole KBCFG writes leave Caps Lock
    on firmware 1.1). *Recommended:* 2.0 is frozen and its source never changes. What could break 2.0 later is the
    card's model, and test_usb guards that at the register where it would break.
-<a id="q14"></a>14. **The superseded records keep their text with a note** (plans/usb-caps.md's status line and a
+<a id="q14"></a>14. *Decided as recommended (the owner, 2026-12-05).* **The superseded records keep their text with a note** (plans/usb-caps.md's status line and a
    "Superseded" section; hw/bios.md's 34-36; design.md's history note; oodos's caps-lock.md and release-2.1.md), each
    quoting the owner: "a firmware feature shouldn't spend an ID revision". *Recommended:* the history stays readable
    where it was written, as the house keeps decisions.
@@ -512,4 +513,31 @@ Each is PROPOSED, with its recommendation.
 
 ## The owner's answers
 
-*(Not yet given.)*
+The owner, 2026-12-05: "as recommended, build the redo". Each of the fourteen is **decided as recommended (the owner,
+2026-12-05)**:
+
+1. Q1: decided as recommended (the owner, 2026-12-05). `+$07C` FWMAJ, `+$07D` FWMIN, `+$07E` FWFEAT, `$FF` at
+   `+$07C` for none.
+2. Q2: decided as recommended (the owner, 2026-12-05). The USB card now; the SD card's registers with its next
+   firmware (deferred, not built).
+3. Q3: decided as recommended (the owner, 2026-12-05). **Caps Lock is in a new register, LOCKS at `$08`** (bit 0
+   `USB_LK_CAPS`), present with feature bit 0; **not KBCFG's bit 6**, which is reserved again. This changes the
+   choice approved earlier the same day (KBCFG's bit 6), because older software writes KBCFG whole.
+4. Q4: decided as recommended (the owner, 2026-12-05). Firmware 1.0 the first with the version registers; 1.1 Caps
+   Lock, feature bit 0.
+5. Q5: decided as recommended (the owner, 2026-12-05). On firmware 1.1 the card lights Caps Lock from its state;
+   LEDS's bit 1 is ignored for the light.
+6. Q6: decided as recommended (the owner, 2026-12-05). BIOS 0.11, the card table's names by type and minimum
+   revision included.
+7. Q7: decided as recommended (the owner, 2026-12-05). **Kit `oo2/0.11` beside `oo2/0.10`, then kit `oo2/0.10` and
+   the emulated USB revision 3 retired** (U4) once oodos no longer boots 0.10; `$B3` is free again for the board's
+   next real revision. The removal is the owner's word, given here.
+8. Q8: decided as recommended (the owner, 2026-12-05). `fw=1.0|1.1` on the `usb` line; the test API unchanged.
+9. Q9: decided as recommended (the owner, 2026-12-05). 2.1 finds Caps Lock by `USB_FWFEAT`'s bit 0 and uses LOCKS;
+   the input group stays interface 3.
+10. Q10: decided as recommended (the owner, 2026-12-05). Every card at its known revision or later.
+11. Q11: decided as recommended (the owner, 2026-12-05). The boot lines as worded, the protocol cards'
+    `DP_FEATURES` and `DP_VERSION` check included.
+12. Q12: decided as recommended (the owner, 2026-12-05). OODOS 2.1 is build 19, released as such.
+13. Q13: decided as recommended (the owner, 2026-12-05). 2.0 checked once on kit `oo2/0.11`, the result recorded.
+14. Q14: decided as recommended (the owner, 2026-12-05). The superseded records keep their text with a note.
