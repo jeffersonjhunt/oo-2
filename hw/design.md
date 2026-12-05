@@ -1242,6 +1242,15 @@ aperture and the flash by address and space, never through the boot shadow or Ap
   *The layout's history:* the OO-1's offsets were kept so that an OO-1 view of the I/O could serve OODOS 1.x's
   programs. That use was **removed 2026-12-04** (the owner); no card keeps its OO-1 registers here for compatibility
   now, and the cards' layouts stay as they are.
+- **A card's revision only adds** (the owner, 2026-12-05): the ID byte's low nibble is the card's revision, and a
+  later revision keeps every register, bit and value of the one before with its meaning, adding only in what was
+  reserved (a new register, a bit that read 0, a value that was refused) or behind a bit software sets. So software
+  that accepts "revision *N* or later" (the high nibble its card type, the low nibble *N* to `$F`) keeps working on a
+  later card, and uses an addition only where the revision that brought it is fitted (`>=`, never `=`). A change that
+  can't keep a meaning is a new card type, or goes to the owner first. (The USB card's revision 3, `$B3`, came just
+  before the rule: it adds Caps Lock in KBCFG's bit 6 ([Caps Lock, revision 3](#caps-lock-revision-3)), and LEDS's
+  bit 1, revision 2's Caps Lock light, is reserved there, the light the card's own; a write of it does no harm.
+  OODOS 2.1 drives `$B2` to `$BF`.)
 - **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
   [the device protocol](#the-protocols-registers) lays it out): its registers at `+$080-$0BF`, the command ring
   at `+$400-$7FF` and the event ring at `+$800-$FFF`, the rest reserved. A card that doesn't take the protocol
