@@ -16,7 +16,8 @@ it, and the diagnostics' NB4 is retired; the kit is `oo2/0.6`. BIOS 0.7 adds [th
 2026-12-04: "start the ROM boot step"), OODOS 2.x's decision D7: `BOOT.BIN` from the SD card's FAT volume, called with
 [a boot record](#the-boot-record), the monitor's `S`, and five of the jump table's entries [frozen at OODOS
 2.0](#the-jump-table); the kit is `oo2/0.7`. BIOS 0.8 makes `BIOS_MONITOR` and `BIOS_APPLE` safe to call after a
-booted system has taken bank 0 ([leaving to the ROM](#leaving-to-the-rom)); the kit is `oo2/0.8`.
+booted system has taken bank 0 ([leaving to the ROM](#leaving-to-the-rom)); the kit is `oo2/0.8`. BIOS 0.9 fixes the
+IRQ handlers, which didn't keep Y ([decision 32](#bios-09-y-kept)); the kit is `oo2/0.9`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -107,6 +108,21 @@ BIOS 0.8's (the owner, 2026-12-04, approving the open point OODOS's S2 raised: o
     no RAM of the BIOS's, so a refusal changes nothing the caller owns. The entries keep their addresses, registers
     and meaning ([leaving to the ROM](#leaving-to-the-rom)).
 31. The kit is `oo2/0.8`; the banner says "OO-2 BIOS 0.8". `oo2/0.1` to `oo2/0.7` stay as they are.
+
+<a id="bios-09-y-kept"></a>BIOS 0.9's (the owner, 2026-12-05, approving the fix of a bug found in the work on oocc,
+whose test harnesses run programs under the ROM):
+
+32. **The bug:** the vectored IRQ handlers' entry (`IRQ_IN`, `irq_serial` for COM1 and `irq_usb` for the USB card)
+    saved A and X at 16 bits and D, then went to 8-bit registers (`SEP #$30`), which clears the high bytes of X and
+    Y; Y was never saved, so the interrupted code got Y back with its high byte 0. An `MVN` or `MVP` can be
+    interrupted between bytes and resumes from A, X and Y, with Y the destination: a key or a COM1 byte arriving
+    mid-copy sent the rest of the copy to the wrong page, and any code holding a 16-bit Y was exposed. Only code
+    running while the ROM's handlers are installed (the monitor and what it runs, before `BOOT.BIN` takes over)
+    could meet it; OODOS 2.x installs its own handlers. **The fix:** the handlers keep A, X and Y at 16 bits, and
+    D (`pha`, `phx`, `phy`, `phd` in; `pld`, `ply`, `plx`, `pla` and `RTI` out); P, the widths among it, comes back
+    by `RTI`, and the data bank isn't used. The ROM's other entries were checked for the same fault and keep what
+    the interrupted code needs, or never go back to it ([the rules the code keeps](#the-rules-the-code-keeps)).
+33. The kit is `oo2/0.9`; the banner says "OO-2 BIOS 0.9". `oo2/0.1` to `oo2/0.8` stay as they are.
 
 ## The build
 
@@ -292,7 +308,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.8", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.9", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name. A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -539,6 +555,10 @@ isn't counted.
   change (`.smart off`).
 - D = `BIOS_DP`. The data bank is never relied on: memory and I/O are reached by long addresses or long pointers.
 - Interrupt handlers and anything a vector reaches are in bank 0 RAM after the boot.
+- An entry that returns to the code it interrupted keeps everything of that code's: the IRQ handlers save A, X and Y
+  at 16 bits and D before they change a width, and `RTI` gives back P (BIOS 0.9, decision 32); the native COP and
+  ABORT and every emulation-mode vector are a bare `RTI`. BRK and NMI in native mode never go back: they say where
+  the CPU was and start the monitor afresh.
 - Comments in plain words.
 - `tmp` is the core's scratch, and `putc` changes it, so a page's code keeps its own variables in the direct page.
 
