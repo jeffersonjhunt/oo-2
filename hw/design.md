@@ -3829,7 +3829,7 @@ software reads it a bit an address, and the paddles are timed by the 558; the VI
 ## The OO-AP ##
 
 **OO-2 (decided 2026-12-02, the kickoff's 17):** the math coprocessor is the OO-AP, the microcoded floating-point
-array processor designed on the OO-1 ([expansion/ooap-design.md](expansion/ooap-design.md)): scalar commands used like
+array processor designed on the OO-1 ([its design](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/design.md), in ooap): scalar commands used like
 an FPU, vector jobs for FFT and matrix work, GW-BASIC's MBF formats; no second FPU design. **OO-2 (decided
 2026-12-02, batch 3's 1, 15 and 21):** it takes the device protocol; its scalar registers stay registers, in its first
 128 bytes; its jobs go through the command ring; its vector memory becomes handles; its range in the top megabyte is
@@ -3837,6 +3837,15 @@ dropped; its DMA channel under OODOS is 4. **OO-2 (decided 2026-12-02, batch 2's
 are reserved for the bridged expansion bus, so the OO-AP is a card in a slot and uses none of them. **OO-2 (decided 2026-12-02,
 batch 5's dispositions):** the rest of this section, the port's detail; the design document's OO-2 parts and the emulator
 spec's host interface follow it.
+
+**The card is ooap's** (moved 2026-12-06, ooap's AP2 and oo-2's APO1). The OO-AP has its own repository,
+[ooap](https://git.tworivers:9443/jeffersonjhunt/ooap): its design ([`docs/design.md`](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/design.md)),
+its spec for every build ([`docs/spec.md`](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md)),
+and its host interface, contract (a) ([`contracts/host.md`](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md)):
+every register, bit, command, format, job operation, error and feature bit below the device protocol. This section
+keeps the machine's side: the module, its ID and class, its window, its interrupt and DMA, and the diagnostics
+stage. The batch 5 records below stand as decided; the detail they decided is the card's, and is kept in ooap
+([the plan, section 2](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/plan.md#2-what-ooap-owns-and-what-stays-elsewhere)).
 
 What doesn't change: the datapath, the microcode and its sequencer, the number formats, the scalar commands, the job
 operations and their arguments, and the game workloads. What changes is only how the host reaches the card.
@@ -3854,32 +3863,20 @@ operations and their arguments, and the game workloads. What changes is only how
 | Microcode | UCODE, UADDR, MAPIDX and MAPDATA, loaded from `A:` | the resident microcode is **the protocol's firmware** (two images in the card's flash); an overlay is loaded by **the UCLOAD command** |
 | Interrupt | ID 5, its STATUS's bit 4 | ID 5, IRQL bit 5 (`NB_IRQ_OOAP`): DP_ISR's events, and its own registers' through DP_ISR's OWN |
 
+**Its window:** module 5's 4 KB block at `$F85000-$F85FFF`, as every module's (["Module decode"](#module-decode)):
+the card's own registers at `+$00-$7F`, with the ID byte at `+$7F`, then the device protocol's registers from
+`+$080` ([the protocol's registers](#the-protocols-registers)). No memory range of its own: its vector memory is
+reached only by the protocol (DP_FEATURES's APERTURE clear).
+
 ### Its own registers ###
 
 **OO-2 (decided 2026-12-02, batch 5's dispositions):** the scalar unit keeps its OO-1 registers and offsets, at `OOAP` + `$00-$7F`; the
 job ring's, the port's and the control store's registers go (their offsets read `$FF`).
 
-| Offset | Name | Access | What |
-|---|---|---|---|
-| `$00` | | | reserved, reads `$FF` (the OO-1's `$41`, "A": the protocol's registers identify the card now) |
-| `$01` | VER | read | the hardware's revision (high nibble), the resident microcode's (low nibble) |
-| `$02` | STATUS | read | bit 7 BUSY, a scalar command runs; bit 6 DONE; bit 5 ERR; bit 4 IRQ, the scalar unit is interrupting; bit 3 JOBS, a job runs; bit 2 IDLE, no job waits; bit 1 HALTED; bit 0 UCODE, the resident microcode is up |
-| `$03` | CONTROL | read/write | bit 0 RESET, a strobe: the scalar unit and the sequencer; bit 1 RUN (0 halts); bit 2 STEP, a strobe, one microcycle; bit 3 IEN, the scalar unit's DONE and ERR interrupt (through DP_ISR's OWN); bit 4 ROUND (0 MBF, 1 nearest-even); bit 5 reserved (the OO-1's load mode); bit 6 IACK, a strobe, clears IRQ; bit 7 SINGLE, round every result to 24 bits |
-| `$04` | CMD | write | a scalar opcode; writing it starts the routine and sets BUSY in the same cycle |
-| `$05` | REGSEL | write | the destination register (high nibble) and the source (low nibble), R0-R7 |
-| `$06` | FMT | write | the format of OPBUF's transfers |
-| `$07` | ERRCODE | read | bit 0 OVF, 1 UNF, 2 DZ, 3 OPERR, 4 a bad opcode, 6 no microcode, 7 INEXACT (an MBF64 load lost bits); cleared by the next CMD or RESET |
-| `$08-$0F` | OPBUF | read/write | the 8-byte operand and result buffer |
-| `$1A-$1B` | UPC | read | the microaddress now, 13 bits (debug) |
-| `$1C-$1D` | UBRK | read/write | a microcode breakpoint, 13 bits, bit 15 enabling it; a hit halts the card |
-| `$40-$5F` | TEXT | read/write | 32 bytes: FTOA's ASCII result, NUL-terminated, and ATOF's input |
-| `$7F` | ID | read | **`$51`**: module 5, revision 1 |
-
-**A scalar command** is the OO-1's FPU-style flow, unchanged: OPBUF and REGSEL, then CMD, then STATUS's BUSY polled
-(or DONE's interrupt), then OPBUF read. About 22 bus accesses an operation, each with the I/O wait state: about
-110 cycles, 11 µs, for `R1 = A + B` (fewer with 16-bit stores into OPBUF), which is why the scalar unit stays registers and never queues behind a job.
-FTOA and ATOF, which the OO-1 pointed at vector memory by VADDR, use TEXT; a job's FTOA and ATOF (`$70`, `$71`) still
-take vector memory.
+The registers, their bits and the scalar commands are contract (a)'s:
+[`contracts/host.md`, "The card's own registers"](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md#the-cards-own-registers)
+and ["Scalar commands"](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md#scalar-commands);
+how the card behaves behind them is [the spec's section 4](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#4-the-cards-own-registers).
 
 ### Jobs: the JOB command ###
 
@@ -3887,70 +3884,38 @@ take vector memory.
 its slot indices made handles and offsets. The job operations keep their numbers (`$01-$82`), so the microcode's
 mapping is unchanged; HOSTIN and HOSTOUT (`$F0`, `$F1`) go.
 
-| Bytes | Field | What |
-|---|---|---|
-| +0 | OP | the job operation, as the OO-1's table (VADD `$10`, SAXPY `$15`, MATMUL `$50`, FFTPASS `$60`, RAYCAST `$80`…) |
-| +1 | FLAGS | bit 1 accumulate into the scalar register; bit 2 complex (re, im pairs); bit 4 packed 4-byte elements; the rest 0 (the OO-1's bit 0, an interrupt when done, is the REPLY now; bit 3, stop the queue, is gone: a host that wants to stop sends no more) |
-| +2-3 | COUNT | elements, 1-65,535 |
-| +4-5 | A | A's handle (0: none) |
-| +6-7 | AOFF | A's first element, a slot (8 bytes) into the handle |
-| +8-9 | B | B's handle |
-| +10-11 | BOFF | its first element |
-| +12-13 | D | the result's handle |
-| +14-15 | DOFF | its first element |
-| +16-18 | STRA, STRB, STRD | the signed strides, in slots (0 repeats one element) |
-| +19 | SCALAR | the scalar register used, R0-R7 |
-| +20 | PARAM | the operation's own: formats, a degree, an FFT pass, a matrix's size |
-| +21-23 | | reserved, 0 |
-
-- **LEN 24.** The card checks each operand's run (its first slot, COUNT, its stride) against its handle's size before
-  it starts: past the end is `E_RANGE`, and nothing is written.
-- **The REPLY** comes when the job has finished, in the ring's order, with the command's tag: status 0, or a class
-  error (below), its results +0-1 the elements done. With QUIET, only a failure replies. So DONE_TAG and FAIL_TAG go:
-  the tag is the protocol's.
-- **Order:** jobs run one after another in the ring's order, as the OO-1's queue ran them; FENCE needs nothing more.
-  A scalar command doesn't wait for jobs and jobs don't wait for it, as on the OO-1, since they share only R0-R7: a
-  job that uses a scalar register, and a scalar command that uses the same, are the host's to order.
-- **An error** ends that job and replies with its status, and the card goes on with the next command: the protocol
-  stops the ring only for a malformed one. The OO-1's stop-on-error (TAIL left on the failing job) was the job ring's,
-  and goes with it.
-
 **Its class's numbers** (decided 2026-12-02, batch 5's dispositions): commands `$20` JOB and `$30` UCLOAD; errors `$40` OVF, `$41` UNF, `$42` DZ,
 `$43` OPERR, `$44` BADJOB (an operation the card doesn't know, or bad arguments for it), `$45` NOUCODE (the operation's
 routine isn't in the control store); feature bits in DP_FEATURES's byte 2: bit 0 JOBS (JOB works), bit 1 OVERLAYS
 (UCLOAD works), bit 2 DOUBLE (reserved: full double precision, the design's open question).
 
+JOB's fields, its REPLY, the job operations and the class's errors are contract (a)'s
+([`contracts/host.md`, "The class's commands"](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md#the-classs-commands));
+the order jobs run in, and what an error does, are [the spec's section 7](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#7-jobs-and-overlays).
+
 ### Vector memory as handles ###
 
-- **256 KB of card memory,** DP_MEMSIZE 4, 32,768 slots of 8 bytes, as the OO-1's; the card's allocation unit is one
-  slot, so a handle's size is rounded up to 8 bytes. Nothing of it is the card's own any more (the job ring and the
-  text buffers left it), so MEM_INFO's free bytes are all of it.
-- **MEM_ALLOC** names a handle for an array, MEM_FREE frees it, FREEALL frees all; a handle holds up to 32,768 slots,
-  so AOFF, BOFF and DOFF fit in 16 bits.
-- **MEM_WRITE and MEM_READ** move a host buffer in and out through DP_DATA, by DMA on the channel OODOS gives the card
-  (4, CARD `$15` with WIDE: a word a cycle, about 20 MB/s) or by the CPU through DP_DATA. MEM_COPY and MEM_FILL work
-  inside vector memory, and CHECKSUM checks what came. The OO-1's HOSTIN and HOSTOUT were jobs that moved data; here
-  the moves are the protocol's, and the job ring and the transfers keep their order in the one command ring.
-- **No aperture** (DP_FEATURES's APERTURE clear): vector memory is reached only by the protocol. The OO-1's range at
-  `$E40000-$E7FFFF` is dropped: the OO-2's top megabyte has no room kept for it, and handles make it unneeded.
+**256 KB of card memory,** DP_MEMSIZE 4, named by the protocol's handles (MEM_ALLOC, MEM_FREE, FREEALL) and moved by
+MEM_WRITE and MEM_READ through DP_DATA ([data: transfers and DMA](#data-transfers-and-dma)): by DMA on the channel
+OODOS gives the card (4, CARD `$15` with WIDE: a word a cycle, about 20 MB/s) or by the CPU. **No aperture:** the
+OO-1's range at `$E40000-$E7FFFF` is dropped; the OO-2's top megabyte has no room kept for it, and handles make it
+unneeded. The card's allocation unit (a slot, 8 bytes) and what lives in vector memory are the card's:
+[the spec's section 7](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#7-jobs-and-overlays).
 
 ### Microcode ###
 
-- **The resident microcode** (the OO-1's bank 0, `AP.MC`'s first part) and the card's own logic are **the protocol's
-  firmware:** two images in the card's flash, the `OOFW` header with DP_DEVICE `$0051`, updated by FW_BEGIN and
-  FW_COMMIT, booted on trial with fallback ([firmware](#firmware)). So the card starts with its microcode, and nothing
-  loads it from a disk.
-- **An overlay** (a game's, `WOLF.MC`, `DOOM.MC`, or a later library's) is loaded by **UCLOAD** (`$30`): +0 the
-  overlay's bank in the control store (1-3; 0, the resident bank, is refused with `E_PARAM`), +1-3 reserved, +4-7 the
-  image's length. It opens a transfer to the card like MEM_WRITE; the image carries its control-store words and its
-  mapping RAM's entries, and the XFERDONE says whether it was taken (`E_DATA` if its check fails). The OO-1's UCODE,
-  UADDR, MAPIDX and MAPDATA registers go.
+**The resident microcode** and the card's own logic are **the protocol's firmware:** two images in the card's flash,
+the `OOFW` header with DP_DEVICE `$0051`, updated by FW_BEGIN and FW_COMMIT, booted on trial with fallback
+([firmware](#firmware)), so nothing loads it from a disk. **An overlay** is loaded by the class's UCLOAD command. The
+firmware image's form is ooap's contract (b), and the microcode engine and overlays are
+[the spec's sections 7-9](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#8-the-microcode-engine).
 
 ### What else ###
 
 - **Interrupts:** the card pulls /IRQ, ID 5, while DP_ISR AND DP_IEN isn't 0 (events, a transfer done) or its scalar
   unit interrupts with CONTROL's IEN (DP_ISR's OWN). Under the fixed priority, lowest ID first, it comes before
   every other card.
+- **DMA:** by module ID, as every card's ([DMA](#dma)); OODOS gives it channel 4, with WIDE.
 - **Wait states:** its registers, DP_DATA and the rings answer within the I/O wait state; the card pulls /WAIT only
   where its front end must (a ring's memory shared with the card's processor).
 - **Apple IIe mode:** idle and out of sight, as every protocol card ([reset and Apple IIe mode](#reset-and-apple-iie-mode)).
@@ -3958,18 +3923,17 @@ routine isn't in the control store); feature bits in DP_FEATURES's byte 2: bit 0
   its own chassis by the expansion bus on the OO-1. On the OO-2 its control board is the slot card, and the arithmetic
   and memory boards ride its private ribbon, with their own supply: nothing of it uses the backplane's BR0-BR2
   ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 21).
+- **The ROM:** the card list names it by `OOAP_ID_V1`, and the diagnostics test it in stage 11
+  ([diag.md](diag.md)); the stage's class tests are ooap's plan's APO3.
 
-**backplane.inc** names the card `OOAP` and its registers `OOAP_VER`, `OOAP_STATUS`, `OOAP_CONTROL`, `OOAP_CMD`,
-`OOAP_REGSEL`, `OOAP_FMT`, `OOAP_ERRCODE`, `OOAP_OPBUF`, `OOAP_UPC`, `OOAP_UBRK`, `OOAP_TEXT` (`OOAP_TEXT_SIZE`
-bytes) and `OOAP_ID`, with `OOAP_ID_V1`; its protocol values `OOAP_DEVICE`, `OOAP_MEMSIZE` and `OOAP_SLOT` (a slot's
-bytes); STATUS's bits `OOAP_ST_BUSY`, `OOAP_ST_DONE`, `OOAP_ST_ERR`, `OOAP_ST_IRQ`, `OOAP_ST_JOBS`, `OOAP_ST_IDLE`,
-`OOAP_ST_HALTED`, `OOAP_ST_UCODE`; CONTROL's `OOAP_CT_RESET`, `OOAP_CT_RUN`, `OOAP_CT_STEP`, `OOAP_CT_IEN`,
-`OOAP_CT_ROUND`, `OOAP_CT_IACK`, `OOAP_CT_SINGLE`; the class's commands `OOAP_JOB` and `OOAP_UCLOAD`; JOB's
-arguments `OOAP_J_OP`, `OOAP_J_FLAGS`, `OOAP_J_COUNT`, `OOAP_J_A`, `OOAP_J_AOFF`, `OOAP_J_B`, `OOAP_J_BOFF`,
-`OOAP_J_D`, `OOAP_J_DOFF`, `OOAP_J_STRA`, `OOAP_J_STRB`, `OOAP_J_STRD`, `OOAP_J_SCALAR`, `OOAP_J_PARAM`, its length
-`OOAP_J_LEN`, and FLAGS's `OOAP_JF_ACC`, `OOAP_JF_COMPLEX`, `OOAP_JF_PACKED`; the class's errors `OOAP_E_OVF`,
-`OOAP_E_UNF`, `OOAP_E_DZ`, `OOAP_E_OPERR`, `OOAP_E_BADJOB`, `OOAP_E_NOUCODE`; its feature bits `OOAP_F_JOBS`,
-`OOAP_F_OVERLAYS`, `OOAP_F_DOUBLE`; and the interrupt poll's `NB_IRQ_OOAP`.
+**backplane.inc** names the module: `OOAP` (its block), `OOAP_ID` and `OOAP_ID_V1`, `OOAP_DEVICE`, and the
+interrupt poll's `NB_IRQ_OOAP`. Every other `OOAP_` name (the registers, their bits, the scalar commands and formats,
+JOB's and UCLOAD's fields, the job operations, the class's errors, feature bits and SELFTEST bits) is contract (a)'s.
+For now they are hand-written in backplane.inc, with the same values as ooap's `ooap.inc` at `ooap-0.1` (compared
+name by name, 2026-12-06). **At APO3** (the owner, 2026-12-06), when stage 11 first uses the card's registers,
+backplane.inc includes ooap's generated `ooap.inc` instead, vendored in `backplane/bios/ooap/` with its MANIFEST at
+the release `backplane/bios/ooap.pin` names, held by ooap's `tools/check_pin.py`
+([the plan, section 4](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/plan.md#4-version-tracking-and-pins)).
 
 ## Ethernet ##
 
@@ -4748,8 +4712,9 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    3, batch 4's 13); the emulator models no misses until then.
 6. **Designs reserved, each its own:** the SNES mode (its way back, batch 2's 20; its domains above); the dual-CPU
    card ([two CPUs](#two-cpus-reserved)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
-   trace (batch 5's 15); the OO-AP's own open decisions ([its emulator spec's
-   section 13](expansion/ooap-emulator-spec.md#13-decisions-to-bring-to-the-owner-not-make-alone)).
+   trace (batch 5's 15); the OO-AP's own open decisions (ooap's: [its spec's
+   section 13](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#13-decisions) and
+   [its plan's questions](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/plan.md#9-questions-for-the-owner)).
 7. **A SATA SSD, if the SD card's durability proves an issue** (the owner, 2026-12-03: future work, not scheduled).
    It would be a storage card of its own, a register card with DMA as [the SD card](#the-sd-card) is, beside or in
    place of it. OOFS needs no change for it: its durability promise assumes only torn writes and reordering since the
