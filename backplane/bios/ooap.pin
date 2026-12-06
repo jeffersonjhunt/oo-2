@@ -1,0 +1,9 @@
+5b35114b8ebc2480b0e7e1999eeb9c6477f78edb
+release   ooap-0.1
+host      0.1
+firmware  -
+vectors   -
+gwbasic   -
+# the ooap release this repository uses (ooap's docs/plan.md, section 4): ooap.inc, vendored in ooap/ by ooap's
+# tools/make_vendor.py --parts headers, and included by backplane.inc. Check it with ooap's tools/check_pin.py,
+# from a checkout of ooap at the pin: check_pin.py backplane/bios/ooap.pin OOAP_TREE backplane/bios/ooap

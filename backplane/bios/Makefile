@@ -15,7 +15,7 @@
 # -g: debug info, so -Ln lists every label, not just the exports
 AFLAGS  = -g
 SRCS    = core.s monitor.s boot.s flash.s cards.s sd.s splash.s bootsound.s diag6.s diag7.s
-INCS    = bios.inc backplane.inc diag.inc
+INCS    = bios.inc backplane.inc diag.inc ooap/ooap.inc
 BUILD  ?= .
 B       = $(BUILD)
 OBJS    = $(addprefix $(B)/,$(SRCS:.s=.o))

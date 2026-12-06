@@ -20,6 +20,9 @@
 ;     Disk II (C), the Console card (E), and the OO-AP (module 5, at the end, on the device protocol). Every name in
 ;     them is in hw/design.md's text. IIE_CHARS_BLOCK, SD_ZP and the OO-1's USB_ID_V1, SD_ID_V1 and CONSOLE_ID_V1 are
 ;     deleted. No part of this file is still the OO-1's.
+;   - APO1 (2026-12-06, ooap's plan, the owner's word): the OO-AP's names other than the module's (OOAP, OOAP_ID,
+;     OOAP_ID_V1, OOAP_DEVICE, NB_IRQ_OOAP) come from ooap's ooap.inc, vendored in ooap/ at the release ooap.pin
+;     names and included in the OO-AP's part. They are in ooap's contracts/host.md, not hw/design.md's text.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -834,73 +837,16 @@ CONSOLE_BP_TOPRAM = $20                ; BPCTRL: match only cycles with /TOPRAM 
 CONSOLE_LS_TOPRAM = $20                ; LSTAT: the latched cycle had /TOPRAM low
 NB_IRQ_CONSOLE  = $40                  ; IRQH bit 6, ID E: the Console card
 
-; OO-2 (batch 5, decided 2026-12-02): the OO-AP (module 5, hw/design.md, "The OO-AP"; hw/expansion/ooap-design.md), the math
-; coprocessor, its block at IO_BASE + $5000. It takes the device protocol (DP_CLASS_MATH): its jobs go through the
-; command ring as JOB commands, its 256 KB of vector memory is named by handles, and data moves by MEM_WRITE and
-; MEM_READ through DP_DATA (DMA channel 4 under OODOS, WIDE). Its scalar unit keeps its registers in the block's first
-; 128 bytes, at the OO-1's offsets.
+; OO-2 (batch 5, decided 2026-12-02): the OO-AP (module 5, hw/design.md, "The OO-AP"), the math coprocessor, its
+; block at IO_BASE + $5000. It takes the device protocol (DP_CLASS_MATH): its jobs go through the command ring as JOB
+; commands, its 256 KB of vector memory is named by handles, and data moves by MEM_WRITE and MEM_READ through DP_DATA
+; (DMA channel 4 under OODOS, WIDE). The card itself is ooap's (https://git.tworivers:9443/jeffersonjhunt/ooap), and
+; only the module's names are the machine's, here. Every other OOAP_ name (its registers, bits, JOB's fields, errors
+; and features) is ooap's host contract, contract (a): ooap/ooap.inc, vendored from the release ooap.pin names by
+; ooap's tools/make_vendor.py, and held to the pin by its tools/check_pin.py.
 OOAP            = IO_BASE + $5000      ; $F85000
-OOAP_VER        = OOAP + $01           ; the hardware's revision (high nibble), the resident microcode's (low)
-OOAP_STATUS     = OOAP + $02           ; BUSY DONE ERR IRQ JOBS IDLE HALTED UCODE
-OOAP_CONTROL    = OOAP + $03           ; RESET RUN STEP IEN ROUND . IACK SINGLE (bit 0 first)
-OOAP_CMD        = OOAP + $04           ; a scalar opcode; writing it starts the routine
-OOAP_REGSEL     = OOAP + $05           ; the destination (high nibble) and the source (low), R0-R7
-OOAP_FMT        = OOAP + $06           ; OPBUF's format
-OOAP_ERRCODE    = OOAP + $07           ; OVF UNF DZ OPERR, a bad opcode, no microcode, INEXACT (bit 0 first; 5 unused)
-OOAP_OPBUF      = OOAP + $08           ; 8 bytes: the operand and the result
-OOAP_UPC        = OOAP + $1A           ; 2 bytes: the microaddress now (debug)
-OOAP_UBRK       = OOAP + $1C           ; 2 bytes: a microcode breakpoint, bit 15 enabling it
-OOAP_TEXT       = OOAP + $40           ; 32 bytes: FTOA's ASCII result, ATOF's input
-OOAP_TEXT_SIZE  = 32
 OOAP_ID         = OOAP + $7F
 OOAP_ID_V1      = $51                  ; module 5, revision 1
 OOAP_DEVICE     = $0051                ; its DP_DEVICE (DP_VENDOR_OO's): the ID byte, as video's $0093 and sound's $00A3
-OOAP_MEMSIZE    = 4                    ; its DP_MEMSIZE: 256 KB of vector memory, in 64 KB units
-OOAP_SLOT       = 8                    ; a vector memory slot, an element: the handles' unit
-
-OOAP_ST_BUSY    = $80                  ; STATUS: a scalar command runs
-OOAP_ST_DONE    = $40
-OOAP_ST_ERR     = $20
-OOAP_ST_IRQ     = $10                  ;   the scalar unit is interrupting (DP_ISR's OWN)
-OOAP_ST_JOBS    = $08                  ;   a job runs
-OOAP_ST_IDLE    = $04                  ;   no job waits
-OOAP_ST_HALTED  = $02
-OOAP_ST_UCODE   = $01                  ;   the resident microcode is up
-OOAP_CT_RESET   = $01                  ; CONTROL: the scalar unit and the sequencer (a strobe)
-OOAP_CT_RUN     = $02                  ;   0 halts
-OOAP_CT_STEP    = $04                  ;   one microcycle (a strobe)
-OOAP_CT_IEN     = $08                  ;   DONE and ERR interrupt
-OOAP_CT_ROUND   = $10                  ;   0 MBF, 1 nearest-even
-OOAP_CT_IACK    = $40                  ;   clears IRQ (a strobe)
-OOAP_CT_SINGLE  = $80                  ;   round every result to 24 bits
-
-OOAP_JOB        = $20                  ; the class's commands: a vector job (OOAP_J_*)...
-OOAP_UCLOAD     = $30                  ;   ...a microcode overlay: +0 its bank (1-3), +4-7 its length; a transfer opens
-OOAP_J_OP       = 0                    ; JOB's arguments: the job operation (the OO-1's numbers)
-OOAP_J_FLAGS    = 1                    ;   OOAP_JF_*
-OOAP_J_COUNT    = 2                    ;   2 bytes: elements
-OOAP_J_A        = 4                    ;   2 bytes: A's handle
-OOAP_J_AOFF     = 6                    ;   2 bytes: its first element, in slots
-OOAP_J_B        = 8
-OOAP_J_BOFF     = 10
-OOAP_J_D        = 12                   ;   the result's handle
-OOAP_J_DOFF     = 14
-OOAP_J_STRA     = 16                   ;   the signed strides, in slots
-OOAP_J_STRB     = 17
-OOAP_J_STRD     = 18
-OOAP_J_SCALAR   = 19                   ;   R0-R7
-OOAP_J_PARAM    = 20
-OOAP_J_LEN      = 24                   ;   JOB's LEN
-OOAP_JF_ACC     = $02                  ; FLAGS: accumulate into the scalar register
-OOAP_JF_COMPLEX = $04                  ;   re, im pairs
-OOAP_JF_PACKED  = $10                  ;   packed 4-byte elements
-OOAP_E_OVF      = $40                  ; the class's errors
-OOAP_E_UNF      = $41
-OOAP_E_DZ       = $42
-OOAP_E_OPERR    = $43
-OOAP_E_BADJOB   = $44                  ;   an operation the card doesn't know, or bad arguments for it
-OOAP_E_NOUCODE  = $45                  ;   the operation's routine isn't in the control store
-OOAP_F_JOBS     = $01                  ; DP_FEATURES's byte 2: JOB works
-OOAP_F_OVERLAYS = $02                  ;   UCLOAD works
-OOAP_F_DOUBLE   = $04                  ;   reserved: full double precision
 NB_IRQ_OOAP     = $20                  ; IRQL bit 5, ID 5: the OO-AP
+        .include "ooap/ooap.inc"       ; the rest of the OOAP_ names, at the pin
