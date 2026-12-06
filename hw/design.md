@@ -3545,6 +3545,16 @@ other, by ID, and mailboxes and locks to signal between them. All of it is the C
 `$40-$4F` for those registers, and the backplane carries nothing for them; a card's interrupt still reaches the CPU
 card on /IRQ and the poll, which the bridge routes. Nothing else is designed.
 
+**OODOS's asks, a note for when the card is designed** (OODOS's scheduler plan, signed off 2026-12-06: its question
+15). OODOS 2.x's preemptive scheduler is designed so a second CPU needs no rework, and lists what it would ask of a
+dual-CPU card: a CPU ID register; interrupt routing by module ID; an inter-processor interrupt that wakes a CPU in
+`WAI`; a tick for each CPU; the second CPU held until CPU 0 starts it, and a way to park it; MLB held through a
+16-bit read-modify-write; what a north bridge cache would need (its coherence model in a register, a shared or private
+attribute per page, flush and invalidate, coherent MLB and DMA, a barrier if needed); the `$40-$4F` locks as optional;
+and a second CPU domain in ooe-6502's 65C816 core. The asks, with their reasons, are in
+[oodos's `hw/future/sched.md`, section 13](https://git.tworivers:9443/jeffersonjhunt/oodos/src/branch/main/hw/future/sched.md#the-asks-of-the-future-dual-cpu-card).
+They are asks, not a design: oo-2 decides.
+
 
 ## Input and Ports ##
 
