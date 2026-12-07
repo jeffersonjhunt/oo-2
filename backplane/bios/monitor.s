@@ -287,7 +287,9 @@ store_next:
 @done:  rts
 
 ; dump: m_xam to m_end, 16 bytes a row: the address, the bytes, then them as text. m_xam ends past m_end, so '.'
-; goes on from there. A key stops it.
+; goes on from there; after a dump to FFFFFF it has wrapped to 000000, and '.' goes on from 000000. A key stops it.
+; m_step alone says where the dump ends, the wrap past FFFFFF among it: m_xam's wrap to 000000 isn't past m_end, so
+; asking m_after again after the row would start the dump afresh from 000000 (BIOS 0.12).
 dump:   jsr     m_after                ; nothing if the end is before the start
         bcs     @done
 @row:   jsr     address
@@ -298,11 +300,13 @@ dump:   jsr     m_after                ; nothing if the end is before the start
         jsl     space
         jsl     puthex
         inc     m_n
-        jsr     m_step                 ; m_xam on; carry set past m_end
-        bcs     @text
+        jsr     m_step                 ; m_xam on; carry set past m_end or wrapped
+        bcs     @last
         lda     m_n
         cmp     #16
         bne     @byte
+        clc                            ; a full row, and more to come
+@last:  php                            ; carry: the dump's end, kept through the text
 @text:  lda     m_n                    ; a short last row: its text under the others'
 @pad:   cmp     #16
         beq     :+
@@ -325,8 +329,8 @@ dump:   jsr     m_after                ; nothing if the end is before the start
         cpx     m_n
         bne     @char
         jsl     crlf
-        jsr     m_after
-        bcs     @done
+        plp
+        bcs     @done                  ; the end, by m_step
         jsl     keyhit                 ; a key stops it (and is used up)
         bcc     @row
 @done:  rts
