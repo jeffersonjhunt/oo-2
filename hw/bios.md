@@ -21,7 +21,8 @@ IRQ handlers, which didn't keep Y ([decision 32](#bios-09-y-kept)); the kit is `
 card's revision 3, `$B3`, whose Caps Lock is the card's own, read and set by KBCFG's bit 6
 ([decision 34](#bios-010-usb-caps)); the kit is `oo2/0.10` (superseded the same day). BIOS 0.11 takes the USB card
 back at `$B2`, whose Caps Lock is now its firmware's feature (firmware 1.1, LOCKS), and takes every card at its
-revision or later ([decision 37](#bios-011-usb-fw)); the kit is `oo2/0.11`.
+revision or later ([decision 37](#bios-011-usb-fw)); the kit is `oo2/0.11`. BIOS 0.12 fixes the monitor's dump,
+which started again from `000000` after a dump to `FFFFFF` ([decision 41](#bios-012-dump-wrap)); the kit is `oo2/0.12`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -169,6 +170,19 @@ features](design.md#a-cards-firmware-version-and-features) and [the USB card's f
     The ROM never wrote LEDS and doesn't now.
 40. The kit is `oo2/0.11`, its machine file's `usb` line `rev=2 fw=1.1`; the banner says "OO-2 BIOS 0.11". `oo2/0.1`
     to `oo2/0.9` stay as they are, with `rev=2` and no `fw=` (the unversioned card).
+
+<a id="bios-012-dump-wrap"></a>BIOS 0.12's (the owner, 2026-12-07, reporting the bug: "FFFFF0.FFFFFF start printing
+data from 000000"):
+
+41. **The bug:** the monitor's dump (`monitor.s`'s `dump`) ended a row when `m_step` said the dump was over, its
+    address past the end or wrapped past `FFFFFF`, but then asked `m_after` again before the next row. After a
+    dump's last byte at `FFFFFF` the address has wrapped to `000000`, which isn't past an end of `FFFFFF`, so the
+    dump started again from `000000` and ran on until a key stopped it: `FFFFF0.FFFFFF`, `FFFFFF.FFFFFF`, any dump
+    to `FFFFFF`. **The fix:** `m_step`'s carry alone ends the dump (kept through the row's text by `PHP` and `PLP`);
+    the second `m_after` is gone. A key still stops a dump between rows, and a short last row's text still lines up
+    under the others'. After a dump to `FFFFFF` the address is `000000`, so `.` goes on from `000000`. A deposit
+    past `FFFFFF` (`FFFFFF: 01 02`) goes on at `000000`, as the address wraps: it was never a loop, and is kept.
+42. The kit is `oo2/0.12`; the banner says "OO-2 BIOS 0.12". `oo2/0.1` to `oo2/0.11` stay as they are.
 
 ## The build
 
@@ -356,7 +370,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.11", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.12", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name (by its type and a revision at least the ROM's, decision 38). A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -393,7 +407,7 @@ again.
 |---|---|
 | `FF0000` | examine one byte: `FF0000: 5C` |
 | `1000.10FF` | dump `1000-10FF`, 16 bytes a row and their text; a key stops it |
-| `.11FF` | dump on from where the last stopped |
+| `.11FF` | dump on from where the last stopped (after a dump to `FFFFFF`, from `000000`) |
 | `2000: A9 00 6B` | deposit bytes from `2000` |
 | `: 6B` | deposit on from where the last deposit ended |
 | `2000 R` | run at `2000` by JML: native, A/X/Y 8 bits, D = 0, the data bank `2000`'s |
