@@ -15,7 +15,7 @@ loads into it at boot by DMA from flash pages 9-10 (`../cards.s`, `../bootsound.
 `tools/sndflash/`, from its sound card work of 2026-11-24, and ooe-6502's copy of them): the OO-1's tools that made
 them (`docsamples.py`, `docgen.py`, `soundgen.py`) weren't ported, as the BIOS needs only their output. They are
 the repository's, under its licence ([LICENSE](../../../LICENSE)), as the code is; nothing here is the logo's
-([LOGO-NOTICE.md](../../../LOGO-NOTICE.md) covers the picture alone).
+([TRADEMARKS.md](../../../TRADEMARKS.md) covers the picture alone).
 
 The BIOS's build runs `mkbootsound.py` into its build folder (`bootsound.bin`), and `bootsound.s` puts the object at
 the start of flash page 9, running into page 10; the rest of page 10 is erased. `romcheck.py` holds the two pages to
