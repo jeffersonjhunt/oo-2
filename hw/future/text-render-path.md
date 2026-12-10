@@ -30,7 +30,7 @@ says which of these three it falls on.
 
 | | Resource | How much | How fast | What shares it |
 | --- | --- | --- | --- | --- |
-| 1 | **Card memory: the SDRAM**, off the FPGA | **large:** 32 MB fitted on the example build, 8 MB of it software's and 24 MB the card's own ([video-card-hw.md, "The part"](../video-card-hw.md#the-part-example-build)) | **about 335 fetches of 16 bytes a line** (31.78 µs); a read about 60 ns on an idle bank, 150-200 ns behind a burst or a refresh ([video-card-hw.md, "The aperture: the read cache and the write FIFO"](../video-card-hw.md#the-aperture-the-read-cache-and-the-write-fifo)) | scan-out, refresh (about 3 a line), the CPU's cache misses and write FIFO, DP_DATA's DMA (up to about 41 a line), and the draw engine |
+| 1 | **Card memory: the SDRAM**, off the FPGA | **large:** 8 MB in the design ([design.md, "Card memory and surfaces"](../design.md#card-memory-and-surfaces)), the card's own needs included; the example build's 32 MB chip is not counted on | **about 335 fetches of 16 bytes a line** (31.78 µs); a read about 60 ns on an idle bank, 150-200 ns behind a burst or a refresh ([video-card-hw.md, "The aperture: the read cache and the write FIFO"](../video-card-hw.md#the-aperture-the-read-cache-and-the-write-fifo)) | scan-out, refresh (about 3 a line), the CPU's cache misses and write FIFO, DP_DATA's DMA (up to about 41 a line), and the draw engine |
 | 2 | **Block RAM**, on the FPGA | **scarce:** 126 KB on the LFE5U-25F, 243 KB on the planned LFE5U-45F, of which about 48-80 KB is already budgeted ([video-card-hw.md, "The requirements"](../video-card-hw.md#the-requirements)) | about one 100.7 MHz clock, several ports at once, no contention with the SDRAM | the rings, the read cache, the shadows, the line buffers, the soft core's program |
 | 3 | **Draw-engine time** | what scan-out leaves of resource 1: **about 40-280 fetches a line**, by the layers shown | a full-screen FILL of 300 KB about 2 ms, a COPY about 4 | FILL, COPY, BLIT, DRAWLINE, DRAWTEXT, and in (b) the composer |
 
@@ -42,7 +42,7 @@ draw-engine time is whatever bandwidth scan-out leaves. In short, by option:
 | a | block RAM, 4 KB (one shadow); SDRAM bandwidth, 10 fetches a line | SDRAM bandwidth for glyphs | **block RAM:** one shadow, so one font for both text layers |
 | a1 | block RAM, 4 KB a text layer (8 KB); SDRAM bandwidth, 10 a line a layer | as (a) | **block RAM, at 4 KB a font:** fine for a font a layer, not for many fonts |
 | a2 | SDRAM bandwidth, 90 fetches a line a layer, at idle too | block RAM (no shadow) | **SDRAM bandwidth:** 180 a line for two layers leaves the draw engine little beside a direct 640 layer |
-| b | SDRAM capacity, 150 or 300 KB a layer (from the card's own 24 MB); SDRAM bandwidth, 20 or 40 a line at idle; draw-engine time on every change | block RAM: about 3 KB, whatever the number of fonts | **draw-engine time** on large changes (a whole screen about 1.4 or 2.5 ms), and the correctness of the dirty tracking; neither memory is a limit |
+| b | SDRAM capacity, 150 or 300 KB a layer (out of the design's 8 MB); SDRAM bandwidth, 20 or 40 a line at idle; draw-engine time on every change | block RAM: about 3 KB, whatever the number of fonts | **draw-engine time** on large changes (a whole screen about 1.4 or 2.5 ms), and the correctness of the dirty tracking; neither memory is a limit |
 | c1 | (a1)'s block RAM, and (b)'s SDRAM capacity and engine time for a many-font layer | block RAM per extra font | two paths to build and verify |
 | c2 | block RAM, about 3 KB a layer of row buffers; SDRAM bandwidth, about 6-7 a line | block RAM per font (no shadows), SDRAM bandwidth against (a) | **block RAM** only mildly (fixed, not per font); none at the scale of text |
 
@@ -155,8 +155,9 @@ text 80). Only (b) and (c1) add SDRAM, a picture a text layer; no option adds bl
 | 4 bpp | 150 KB | 75 KB | 300 KB | 600 KB |
 | 8 bpp | 300 KB | 150 KB | 600 KB | 1.2 MB |
 
-On the example build the pictures come from the card's own 24 MB, so software's 8 MB and MEM_INFO don't change. A
-card with only 8 MB would take them out of what MEM_INFO reports.
+The pictures come out of the design's 8 MB of card memory, as everything the card keeps does (design.md, "Card
+memory and surfaces"): MEM_INFO reports that much less free. The example build's chip is 32 MB, but the design
+doesn't count on more than 8 MB, so neither does this study. (c2), the option chosen, adds no card memory.
 
 **Tearing.** A change of a few cells needs no second picture: today a cell written while the scan-out is drawing its
 row can show the old glyph's top and the new one's bottom for one frame, and (b) behaves the same. A second picture
@@ -350,7 +351,7 @@ is the right base, since the scan-out's cost stays fixed whatever the composer d
 5. **The OODOS font table:** build it as a font a layer and DRAWTEXT's fonts, with no card change, when a program
    first wants a second font? *Recommendation:* yes; it is OODOS's to plan, and it fits every option.
 6. **If (b): a second picture a text layer,** so a MAP or TILE latch shows the new text whole, at the latch or a
-   frame later, never part-drawn? *Recommendation:* yes; it costs SDRAM capacity only, from the card's own 24 MB, and the card starts the
+   frame later, never part-drawn? *Recommendation:* yes; it costs SDRAM capacity only, out of the design's 8 MB, and the card starts the
    recompose when the register is written.
 7. **If (b): does composing go before the draw commands queued?** *Recommendation:* yes, between the engine's
    bursts, so a typed character never waits behind a program's COPY; its cost to the commands is a few µs a cell.
