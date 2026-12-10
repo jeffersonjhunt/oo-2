@@ -65,7 +65,8 @@ These are the demands that size the parts, from design.md's Video and the bus.
 ### The choice
 
 **Decided (the owner, 2026-11-20): SDRAM,** which replaced a two-SRAM plan of the same day. The kickoff's 8 MB (13d)
-fits it: one 32 MB part gives 8 MB to software and 24 MB to the card.
+fits it: one 32 MB part holds the design's 8 MB, the card's own needs included ([design.md, "Card memory and
+surfaces"](design.md#card-memory-and-surfaces)), with room to spare that nothing relies on.
 
 | Kind | Example | For | Against | Verdict |
 | --- | --- | --- | --- | --- |
@@ -85,8 +86,10 @@ fits it: one 32 MB part gives 8 MB to software and 24 MB to the card.
 - **What software sees: 8 MB** (DP_MEMSIZE 128), named by handles. The card keeps a table from handle to place; a
   handle is one run of card memory (a surface's rows end to end at its pitch), which keeps the scan-out's and the
   draw engine's address arithmetic to one base and one pitch.
-- **The other 24 MB** is the card's own: the Apple II modes' copy of banks `$00`-`$01` and their character set
-  (about 140 KB), and room for later features (a SNES mode's memory, a larger screen).
+- **The card's own needs come out of the 8 MB** (design.md's rule): the Apple II modes' copy of banks `$00`-`$01`
+  and their character set (about 140 KB), and whatever scan-out and the draw engine keep; MEM_INFO reports what is
+  left. **The chip's other 24 MB is spare:** no part of the design counts on it (decided, the owner, 2026-12-10). A
+  later feature that wants more card memory (a SNES mode's, a larger screen) is a change to the spec first.
 - **No fixed layout:** the OO-1's frozen layout (OODOS's `$000000-$03FFFF`, Apple II mode's `$1C0000-$1FFFFF`) goes;
   the card places handles as it likes, and may move one between frames (design.md).
 
@@ -325,7 +328,7 @@ outputs from one 24-bit pixel bus:
 | ADV7123 | 330 MHz | never the limit |
 | ECP5-25F | about 150 MHz in a pixel pipeline; no SERDES | 1080p with a 2-pixel pipeline |
 | SDRAM, 16 bits | about 170 MB/s | **the first limit:** 8-bit layers to 1280×1024, 16-bit to 720p |
-| SDRAM, size | 32 MB, 8 MB of it software's | double-buffered 1080p at 16 bits, if a later card shows more |
+| SDRAM, size | 32 MB fitted, the design's 8 MB used | double-buffered 1080p at 16 bits, if a later card's spec takes more |
 | The bus | about 10.2 MB/s by DMA, 20.5 with words | the CPU can't fill a large screen: higher resolutions need the card to draw for itself |
 
 - **More bandwidth, later:** a chip-down card with two SDRAMs on 32 bits (about 300 MB/s or more).
