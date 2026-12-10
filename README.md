@@ -38,7 +38,10 @@ Working here? Read [AGENTS.md](AGENTS.md) first.
 ## Licence
 
 MIT ([LICENSE](LICENSE)). The One Off Endeavors logo and the splash image made from it are not: all rights
-reserved ([LOGO-NOTICE.md](LOGO-NOTICE.md)).
+reserved ([TRADEMARKS.md](TRADEMARKS.md)).
 
 [THIRD-PARTY.md](THIRD-PARTY.md) lists the third-party material here: what, from where, under which licence, in which
 folder.
+
+The One Off names and logos (OO-2 and the rest) are trademarks of One Off Endeavors, LLC, not under the
+licence: [TRADEMARKS.md](TRADEMARKS.md).
