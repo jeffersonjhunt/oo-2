@@ -39,3 +39,6 @@ Working here? Read [AGENTS.md](AGENTS.md) first.
 
 MIT ([LICENSE](LICENSE)). The One Off Endeavors logo and the splash image made from it are not: all rights
 reserved ([LOGO-NOTICE.md](LOGO-NOTICE.md)).
+
+[THIRD-PARTY.md](THIRD-PARTY.md) lists the third-party material here: what, from where, under which licence, in which
+folder.
