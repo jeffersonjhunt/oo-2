@@ -2,8 +2,8 @@
 
 Dec 10, 2026 · a design study for the owner
 
-**Status: a study, with questions for the owner.** Nothing here is built, and nothing here changes what a program
-sees. It compares ways the card could turn a text layer's cells and font into pixels, with numbers, and ends with
+**Status: decided (the owner, 2026-12-10): (c2), the row glyph cache** ([the answers](#owners-answers)). Nothing here
+is built yet, and nothing here changes what a program sees. It compares ways the card could turn a text layer's cells and font into pixels, with numbers, and ends with
 numbered questions, each with a recommendation. The owner's answers go at the end before anything is built
 ([AGENTS.md](../../AGENTS.md)'s rule for a step bigger than a fix).
 
@@ -362,4 +362,22 @@ is the right base, since the scan-out's cost stays fixed whatever the composer d
    text's own, and duplicating a fetcher buys nothing.
 
 ## Owner's answers
+
+Given 2026-12-10.
+
+1. **(c2), the row glyph cache,** in place of the 4 KB font shadow: not (a1) first. Its block RAM is about 6 KB in all
+   (two row buffers a text layer, both layers text), the same however many fonts there are, against today's 4 KB for
+   one; no SDRAM is added, every font staying in card memory as now; and it reads fewer SDRAM fetches a line than
+   today's cells (about 6 against 10). The owner's words: an example of exactly the kind of design wanted, better in
+   almost every practical way. (b) stays on record for richer text later, as the recommendation says.
+2. Not asked: (b) is not built.
+3. As recommended: not now. (c2) leaves room for per-cell fonts (about 1 KB more block RAM for a table of font
+   bases); the layout above is the starting point when a program needs it.
+4. As recommended: yes, text 40 keeps its doubling.
+5. As recommended: yes. The OODOS font table is OODOS's to plan, and fits (c2).
+6-9. Not asked: they are (b)'s.
+
+What follows: the card's hardware description (hw/video-card-hw.md: the font shadow replaced by (c2)'s row buffers,
+with its bandwidth and block RAM figures) is updated when the card's RTL is planned; the emulator needs no change, as
+it already renders each text layer from its own MAP and TILE.
 
