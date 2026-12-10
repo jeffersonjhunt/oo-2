@@ -3552,7 +3552,7 @@ dual-CPU card: a CPU ID register; interrupt routing by module ID; an inter-proce
 16-bit read-modify-write; what a north bridge cache would need (its coherence model in a register, a shared or private
 attribute per page, flush and invalidate, coherent MLB and DMA, a barrier if needed); the `$40-$4F` locks as optional;
 and a second CPU domain in ooe-6502's 65C816 core. The asks, with their reasons, are in
-[oodos's `hw/future/sched.md`, section 13](https://git.tworivers:9443/jeffersonjhunt/oodos/src/branch/main/hw/future/sched.md#the-asks-of-the-future-dual-cpu-card).
+[oodos's `hw/future/sched.md`, section 13](https://github.com/jeffersonjhunt/oodos/blob/main/hw/future/sched.md#the-asks-of-the-future-dual-cpu-card).
 They are asks, not a design: oo-2 decides.
 
 
@@ -3839,7 +3839,7 @@ software reads it a bit an address, and the paddles are timed by the 558; the VI
 ## The OO-AP ##
 
 **OO-2 (decided 2026-12-02, the kickoff's 17):** the math coprocessor is the OO-AP, the microcoded floating-point
-array processor designed on the OO-1 ([its design](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/design.md), in ooap): scalar commands used like
+array processor designed on the OO-1 ([its design](https://github.com/jeffersonjhunt/ooap/blob/main/docs/design.md), in ooap): scalar commands used like
 an FPU, vector jobs for FFT and matrix work, GW-BASIC's MBF formats; no second FPU design. **OO-2 (decided
 2026-12-02, batch 3's 1, 15 and 21):** it takes the device protocol; its scalar registers stay registers, in its first
 128 bytes; its jobs go through the command ring; its vector memory becomes handles; its range in the top megabyte is
@@ -3849,13 +3849,13 @@ batch 5's dispositions):** the rest of this section, the port's detail; the desi
 spec's host interface follow it.
 
 **The card is ooap's** (moved 2026-12-06, ooap's AP2 and oo-2's APO1). The OO-AP has its own repository,
-[ooap](https://git.tworivers:9443/jeffersonjhunt/ooap): its design ([`docs/design.md`](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/design.md)),
-its spec for every build ([`docs/spec.md`](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md)),
-and its host interface, contract (a) ([`contracts/host.md`](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md)):
+[ooap](https://github.com/jeffersonjhunt/ooap): its design ([`docs/design.md`](https://github.com/jeffersonjhunt/ooap/blob/main/docs/design.md)),
+its spec for every build ([`docs/spec.md`](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md)),
+and its host interface, contract (a) ([`contracts/host.md`](https://github.com/jeffersonjhunt/ooap/blob/main/contracts/host.md)):
 every register, bit, command, format, job operation, error and feature bit below the device protocol. This section
 keeps the machine's side: the module, its ID and class, its window, its interrupt and DMA, and the diagnostics
 stage. The batch 5 records below stand as decided; the detail they decided is the card's, and is kept in ooap
-([the plan, section 2](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/plan.md#2-what-ooap-owns-and-what-stays-elsewhere)).
+([the plan, section 2](https://github.com/jeffersonjhunt/ooap/blob/main/docs/plan.md#2-what-ooap-owns-and-what-stays-elsewhere)).
 
 What doesn't change: the datapath, the microcode and its sequencer, the number formats, the scalar commands, the job
 operations and their arguments, and the game workloads. What changes is only how the host reaches the card.
@@ -3884,9 +3884,9 @@ reached only by the protocol (DP_FEATURES's APERTURE clear).
 job ring's, the port's and the control store's registers go (their offsets read `$FF`).
 
 The registers, their bits and the scalar commands are contract (a)'s:
-[`contracts/host.md`, "The card's own registers"](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md#the-cards-own-registers)
-and ["Scalar commands"](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md#scalar-commands);
-how the card behaves behind them is [the spec's section 4](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#4-the-cards-own-registers).
+[`contracts/host.md`, "The card's own registers"](https://github.com/jeffersonjhunt/ooap/blob/main/contracts/host.md#the-cards-own-registers)
+and ["Scalar commands"](https://github.com/jeffersonjhunt/ooap/blob/main/contracts/host.md#scalar-commands);
+how the card behaves behind them is [the spec's section 4](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#4-the-cards-own-registers).
 
 ### Jobs: the JOB command ###
 
@@ -3900,8 +3900,8 @@ routine isn't in the control store); feature bits in DP_FEATURES's byte 2: bit 0
 (UCLOAD works), bit 2 DOUBLE (reserved: full double precision, the design's open question).
 
 JOB's fields, its REPLY, the job operations and the class's errors are contract (a)'s
-([`contracts/host.md`, "The class's commands"](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/contracts/host.md#the-classs-commands));
-the order jobs run in, and what an error does, are [the spec's section 7](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#7-jobs-and-overlays).
+([`contracts/host.md`, "The class's commands"](https://github.com/jeffersonjhunt/ooap/blob/main/contracts/host.md#the-classs-commands));
+the order jobs run in, and what an error does, are [the spec's section 7](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#7-jobs-and-overlays).
 
 ### Vector memory as handles ###
 
@@ -3910,7 +3910,7 @@ MEM_WRITE and MEM_READ through DP_DATA ([data: transfers and DMA](#data-transfer
 OODOS gives the card (4, CARD `$15` with WIDE: a word a cycle, about 20 MB/s) or by the CPU. **No aperture:** the
 OO-1's range at `$E40000-$E7FFFF` is dropped; the OO-2's top megabyte has no room kept for it, and handles make it
 unneeded. The card's allocation unit (a slot, 8 bytes) and what lives in vector memory are the card's:
-[the spec's section 7](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#7-jobs-and-overlays).
+[the spec's section 7](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#7-jobs-and-overlays).
 
 ### Microcode ###
 
@@ -3918,7 +3918,7 @@ unneeded. The card's allocation unit (a slot, 8 bytes) and what lives in vector 
 the `OOFW` header with DP_DEVICE `$0051`, updated by FW_BEGIN and FW_COMMIT, booted on trial with fallback
 ([firmware](#firmware)), so nothing loads it from a disk. **An overlay** is loaded by the class's UCLOAD command. The
 firmware image's form is ooap's contract (b), and the microcode engine and overlays are
-[the spec's sections 7-9](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#8-the-microcode-engine).
+[the spec's sections 7-9](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#8-the-microcode-engine).
 
 ### What else ###
 
@@ -3943,7 +3943,7 @@ For now they are hand-written in backplane.inc, with the same values as ooap's `
 name by name, 2026-12-06). **At APO3** (the owner, 2026-12-06), when stage 11 first uses the card's registers,
 backplane.inc includes ooap's generated `ooap.inc` instead, vendored in `backplane/bios/ooap/` with its MANIFEST at
 the release `backplane/bios/ooap.pin` names, held by ooap's `tools/check_pin.py`
-([the plan, section 4](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/plan.md#4-version-tracking-and-pins)).
+([the plan, section 4](https://github.com/jeffersonjhunt/ooap/blob/main/docs/plan.md#4-version-tracking-and-pins)).
 
 ## Ethernet ##
 
@@ -4723,8 +4723,8 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
 6. **Designs reserved, each its own:** the SNES mode (its way back, batch 2's 20; its domains above); the dual-CPU
    card ([two CPUs](#two-cpus-reserved)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
    trace (batch 5's 15); the OO-AP's own open decisions (ooap's: [its spec's
-   section 13](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/spec.md#13-decisions) and
-   [its plan's questions](https://git.tworivers:9443/jeffersonjhunt/ooap/src/branch/main/docs/plan.md#9-questions-for-the-owner)).
+   section 13](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#13-decisions) and
+   [its plan's questions](https://github.com/jeffersonjhunt/ooap/blob/main/docs/plan.md#9-questions-for-the-owner)).
 7. **A SATA SSD, if the SD card's durability proves an issue** (the owner, 2026-12-03: future work, not scheduled).
    It would be a storage card of its own, a register card with DMA as [the SD card](#the-sd-card) is, beside or in
    place of it. OOFS needs no change for it: its durability promise assumes only torn writes and reordering since the

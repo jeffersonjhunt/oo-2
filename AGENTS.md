@@ -1,8 +1,8 @@
 # Working on the OO-2
 
 Short on purpose. These are the owner's working rules, which hold in every one of the project's repositories. The
-longer notes behind them (the owner loop, testing, review, release, git) are in
-`/home/codemonkey/workspace/sdlc-learnings/` on the owner's machine.
+longer notes behind them (the owner loop, testing, review, release, git) are the owner's own, kept outside
+the repositories.
 
 ## The rules
 
@@ -20,7 +20,7 @@ longer notes behind them (the owner loop, testing, review, release, git) are in
   in the next commit's message, not rewritten. Commit work in progress rather than stash it.
 - **Commit messages in files** (`git commit -F msg.txt`), written in a scratch folder outside the repository,
   ending with the attribution line. `git add` names its paths.
-- **Push to Gitea only** (`origin`, `git.tworivers`). GitHub is a mirror, synced by the owner's job.
+- **Push to Gitea only** (`origin`). GitHub is a mirror, synced by the owner's job.
 - **Plans before big steps.** A step bigger than a fix starts as a plan file with numbered questions, each with a
   recommendation; the owner's answers are recorded at its end before anything is built.
 
