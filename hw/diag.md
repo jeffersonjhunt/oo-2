@@ -3,7 +3,7 @@
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point.
 >
 > **Rewritten by the OO-2's spec, batch 5 (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** this file is now the OO-2's plan for its diagnostics, per stage and per card, at the
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02)):** this file is now the OO-2's plan for its diagnostics, per stage and per card, at the
 > level of what each stage checks, not of code. The OO-1's record (its plans 1 and 2, the questions and answers, D1-D3
 > as built, DIAG.COM, SYSINFO's first build, the notes for BIOS 0.20-0.24) is deleted here: oo-1 v1.0.1 keeps it
 > ([its diag.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/diag.md)). The registers batch 2 removed

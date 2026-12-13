@@ -1,7 +1,12 @@
-; Ported from oo-1 v1.0.1 on 2026-12-02 as the OO-2's starting point. Where it differs from hw/kickoff.md, the
-; kickoff stands.
+; Ported from oo-1 v1.0.1 on 2026-12-02 as the OO-2's starting point. Where it differs from the owner's kickoff of
+; 2026-12-02, the kickoff stands.
 ;
-; Which parts are the OO-2's. The register map is rewritten with hw/design.md, batch by batch (hw/plans/spec.md):
+; The rule: a change that defines registers changes this file and hw/design.md in the same branch, and every name in
+; one is in the other's text, except the OOAP_ names past the module's own (OOAP, OOAP_ID, OOAP_ID_V1, OOAP_DEVICE):
+; they are ooap's contract (a), its contracts/host.md, not hw/design.md's (hw/design.md, "The OO-AP").
+;
+; Which parts are the OO-2's. The register map was rewritten with hw/design.md, batch by batch (the spec's six
+; batches, 2026-12-02):
 ;   - OO-2 (batch 1, 2026-12-02): the memory map and the clock, the first part below. Every name in it is in
 ;     hw/design.md's text. The windows (WIN0-WIN3, VEC, WIN0H-WIN3H, VECH, MAP), the window shadow (SHCTL-SHEXIT),
 ;     the window bits and the OO-1's aperture addresses are deleted.
@@ -18,12 +23,13 @@
 ;     rewritten in place, each headed so, at their OO-2 blocks (IO_BASE + ID x $1000, the OO-1's 128 bytes first): the
 ;     Apple IIe images (in flash pages), the serial card and its VIA (module 6), the USB card (B), the SD card (7), the
 ;     Disk II (C), the Console card (E), and the OO-AP (module 5, at the end, on the device protocol). Every name in
-;     them is in hw/design.md's text. IIE_CHARS_BLOCK, SD_ZP and the OO-1's USB_ID_V1, SD_ID_V1 and CONSOLE_ID_V1 are
-;     deleted. No part of this file is still the OO-1's.
+;     them is in hw/design.md's text, but the OO-AP's register and command names, which are ooap's contract (a).
+;     IIE_CHARS_BLOCK, SD_ZP and the OO-1's USB_ID_V1, SD_ID_V1 and CONSOLE_ID_V1 are deleted. No part of this file
+;     is still the OO-1's.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
-; one in native mode. Decided by the owner, 2026-12-02 (hw/plans/spec.md, batch 1's dispositions).
+; one in native mode. Decided by the owner, 2026-12-02 (batch 1's dispositions).
 RAM_SIZE        = $1000000             ; 16 MB of RAM, the standard; the CPU sees $000000-$EFFFFF of it
 TOPMB           = $F00000              ; the top megabyte: ROM, I/O and the aperture; the RAM under it is DMA's only
 TOPMB_SIZE      = $100000

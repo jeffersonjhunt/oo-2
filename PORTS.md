@@ -1,6 +1,6 @@
 # What could carry over from the OO-1
 
-**Candidates, of which the kickoff's choice was ported on 2026-12-02 (each marked "Ported 2026-12-02").** The kickoff has decided (2026-12-02, [hw/kickoff.md](hw/kickoff.md)); where it differs from a note below (Apple II mode and the Disk II are kept, for one), the kickoff stands. The owner chooses what the OO-2 takes in an OO-2 kickoff. A chosen file
+**Candidates, of which the kickoff's choice was ported on 2026-12-02 (each marked "Ported 2026-12-02").** The kickoff has decided (2026-12-02, [its record](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)); where it differs from a note below (Apple II mode and the Disk II are kept, for one), the kickoff stands. The owner chooses what the OO-2 takes in an OO-2 kickoff. A chosen file
 is ported with its history (`git filter-repo` from its repository) and is the OO-2's from then on: a port, never a
 dependency. Paths are as of each repository's `v1.0`.
 
@@ -75,7 +75,7 @@ Each line has one of three notes:
 - **Console,** `hw/console.md` and `hw/design.md`, "Front Panel" and "Console registers": **as-is**. **Ported 2026-12-02.**
 - **The OO-AP,** `hw/expansion/ooap-design.md` and `ooap-emulator-spec.md`: **as-is**, its roadmap ends with the
   OO-2 port. **Ported 2026-12-02.**
-- **The GPU,** `hw/future/gpu-lvgl.md`: **redesign**, parked for this machine. **Ported 2026-12-02.**
+- **The GPU,** `hw/future/gpu-lvgl.md`: **redesign**, parked for this machine. **Ported 2026-12-02;** since 2026-12-13 a backlog issue on the OOCS board.
 - **The bus spy (ESP32)** in `hw/design.md` and `hw/modules.md`: **as-is**. **Ported 2026-12-02.**
 
 ## From oo-1: the ROM, the register map and the machine file
@@ -112,7 +112,7 @@ Listed so the kickoff decides what the OO-2 needs of them.
 - `hw/oodos.md`, "Goals", "Disk format", "Drives", the BDOS, the CCP, the RSXs: **as-is**, the CP/M 3 interface
   and cpmtools interoperability.
 - `hw/oodos.md`, "Rules for programs: the 65C816", and `oodos/tools/rules.py`: **as-is**, why 1.x programs run on a
-  65C816. *(Moot since 2026-12-04, the owner: the OO-2 runs no OO-1 software; [the kickoff's 12](hw/kickoff.md#how-the-work-goes).)*
+  65C816. *(Moot since 2026-12-04, the owner: the OO-2 runs no OO-1 software; [the kickoff's 12](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md#how-the-work-goes).)*
 - `hw/oodos.md`, "Memory", the BIOS and banking: **redesign**, for 16 MB and 24-bit addresses (6-bit block numbers
   and the 1 MB checks are what don't fit).
 - `hw/oodos.md`, the transfer framework (OODOS 0.22) and the serial receive buffer: **as-is**.

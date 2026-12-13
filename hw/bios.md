@@ -89,7 +89,7 @@ BIOS 0.6's (the owner, 2026-12-04, reversing the kickoff's 12: the OO-2 runs no 
 25. The kit is `oo2/0.6`; the banner says "OO-2 BIOS 0.6". `oo2/0.1` to `oo2/0.5` stay as they are.
 
 BIOS 0.7's (the owner, 2026-12-04, "start the ROM boot step", OODOS 2.x's decision D7 as recommended, in oodos's
-`hw/future/oodos2.md`; it ends decision 4's "no OS boot in R1"):
+[`hw/future/oodos2.md`](https://github.com/jeffersonjhunt/oodos/blob/4ac36893d4b4126351bb2aa6983ad13de7eb2b10/hw/future/oodos2.md); it ends decision 4's "no OS boot in R1"):
 
 26. **The freeze:** the five entries OODOS 2.x uses, `BIOS_COLD`, `BIOS_MONITOR`, `BIOS_VERSION`, `BIOS_DIAG` and
     `BIOS_APPLE`, are frozen at OODOS 2.0; the rest stay the ROM's, PROVISIONAL ([the jump table](#the-jump-table)).
@@ -103,7 +103,7 @@ BIOS 0.7's (the owner, 2026-12-04, "start the ROM boot step", OODOS 2.x's decisi
     where `BOOT.BIN` goes and how large it may be, the call's registers, the record's place and its bytes, and the
     monitor's command. The kit is `oo2/0.7`; the banner says "OO-2 BIOS 0.7". `oo2/0.1` to `oo2/0.6` stay as they are.
 
-BIOS 0.8's (the owner, 2026-12-04, approving the open point OODOS's S2 raised: oodos's `hw/future/s2-boot.md`,
+BIOS 0.8's (the owner, 2026-12-04, approving the open point OODOS's S2 raised: oodos's [`hw/future/s2-boot.md`](https://github.com/jeffersonjhunt/oodos/blob/2ca339765b8b4c90b0650880a84f21a685e61eef/hw/future/s2-boot.md#leaving-to-the-rom-an-open-point-for-oo-2),
 "Leaving to the ROM"):
 
 30. **`BIOS_MONITOR` and `BIOS_APPLE` after a take-over:** both copy the system area's image into bank 0 again, set
@@ -130,7 +130,7 @@ whose test harnesses run programs under the ROM):
 33. The kit is `oo2/0.9`; the banner says "OO-2 BIOS 0.9". `oo2/0.1` to `oo2/0.8` stay as they are.
 
 <a id="bios-010-usb-caps"></a>BIOS 0.10's (the owner, 2026-12-05, "as recommended": the USB card's revision 3,
-[plans/usb-caps.md](plans/usb-caps.md) and design.md's [Caps Lock, revision 3](design.md#caps-lock-revision-3)).
+[plans/usb-caps.md](https://github.com/jeffersonjhunt/oo-2/blob/6b3c43824683c97638d0314ef97d77b1adec3611/hw/plans/usb-caps.md) and design.md's [Caps Lock, revision 3](design.md#caps-lock-revision-3)).
 **Decisions 34-36 were superseded on 2026-12-05 by BIOS 0.11 ([decisions 37-40](#bios-011-usb-fw)):** the owner, "a
 firmware feature shouldn't spend an ID revision"; the card is `$B2` with firmware 1.1. Their text is kept as it was:
 
@@ -152,7 +152,7 @@ firmware feature shouldn't spend an ID revision"; the card is `$B2` with firmwar
     in ooe-6502 once nothing boots it.)*
 
 <a id="bios-011-usb-fw"></a>BIOS 0.11's (the owner, 2026-12-05, "as recommended, build the redo":
-[plans/firmware-versions.md](plans/firmware-versions.md), its question 6; design.md's [a card's firmware version and
+[plans/firmware-versions.md](https://github.com/jeffersonjhunt/oo-2/blob/1cc53a5dc7d252a232af5ccad74060defad900c2/hw/plans/firmware-versions.md), its question 6; design.md's [a card's firmware version and
 features](design.md#a-cards-firmware-version-and-features) and [the USB card's firmware](design.md#the-usb-cards-firmware)):
 
 37. **The USB card at `$B2` or any later revision (`$B2`-`$BF`),** in the five places 0.10 changed: the boot's key
