@@ -43,3 +43,9 @@ the repositories.
 The OO-2 starts empty. What it takes from the OO-1 is chosen in the owner's kickoff from [PORTS.md](PORTS.md), and
 ported with its history; a ported file is the OO-2's from then on. Nothing here links to, or builds from, the
 sibling repositories ([README.md](README.md)).
+
+- **The register map and the spec change together.** A change that defines registers changes
+  [`backplane/bios/backplane.inc`](backplane/bios/backplane.inc) and [hw/design.md](hw/design.md) in the same branch,
+  and every name in one is in the other's text. The exception is the `OOAP_` names past the module's own (`OOAP`,
+  `OOAP_ID`, `OOAP_ID_V1`, `OOAP_DEVICE`): they are ooap's contract (a), its `contracts/host.md`, not design.md's
+  ([design.md, "The OO-AP"](hw/design.md#the-oo-ap)).

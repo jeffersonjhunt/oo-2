@@ -1,7 +1,7 @@
 # Video Card — hardware design files
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02,** with this whole folder, as the OO-2's starting point. It describes
-> the OO-1's video card until the OO-2's spec rewrites it; where it differs from [the kickoff](../kickoff.md), the kickoff stands.
+> the OO-1's video card until the OO-2's spec rewrites it; where it differs from [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md), the kickoff stands.
 
 Nov 20, 2026 · @Jefferson
 

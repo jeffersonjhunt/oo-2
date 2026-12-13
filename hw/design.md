@@ -1,18 +1,18 @@
 # System Design #
 
 > **History:** ported from oo-1 v1.0.1 on 2026-12-02 (the OO-1's draft of 2026-10-21) and rewritten in place as the
-> OO-2's design spec by six batches, all decided by the owner on 2026-12-02 ([the plan](plans/spec.md)); oo-1
-> v1.0.1 keeps the OO-1's text. Where this differs from [the kickoff](kickoff.md), the kickoff stands.
+> OO-2's design spec by six batches, all decided by the owner on 2026-12-02 ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md)); oo-1
+> v1.0.1 keeps the OO-1's text. Where this differs from [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md), the kickoff stands.
 >
-> **The OO-2's spec, batch 1, "the frame" (2026-12-02, [the plan](plans/spec.md)):** Goals, Overview, CPU and
+> **The OO-2's spec, batch 1, "the frame" (2026-12-02, [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md)):** Goals, Overview, CPU and
 > clocks and the memory map are rewritten for the OO-2. A rewritten section starts with **OO-2 (decided
-> 2026-12-02)** where [the kickoff](kickoff.md) or the owner's dispositions on batch 1
-> ([the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)) decided it. A **proposed** mark is left only where a
-> detail is still a later batch's, and names the batch. Every other section is still the OO-1's text until its
-> batch rewrites it.
+> 2026-12-02)** where [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md) or the owner's dispositions on batch 1
+> ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-1s-dispositions-2026-12-02)) decided it. A **proposed** mark is left only where a
+> detail is still a later batch's, and names the batch. The other sections were the OO-1's text until batches 2-6,
+> below, rewrote them.
 >
 > **Batch 2, "the machine's core" (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-2s-dispositions-2026-12-02)):** the north bridge (its
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-2s-dispositions-2026-12-02)):** the north bridge (its
 > registers, mode switching, the boot shadow's register, the ROM's pages, the common hole's fate, the timebase), the
 > real-time clock and the random source, module decode, Boot, DMA, Interrupts and Backplane Signals are rewritten
 > for the OO-2, and the OO-1's records they replace (the 62-pin bus, DMA revisions 1 and 2, the common hole's remap,
@@ -22,14 +22,14 @@
 > [backplane.inc](../backplane/bios/backplane.inc), whose head says which of its parts are the OO-2's.
 >
 > **Batch 3, "the device protocol" (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-3s-dispositions-2026-12-02)):** a new section,
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-3s-dispositions-2026-12-02)):** a new section,
 > [The device protocol](#the-device-protocol), after DMA: one protocol for the smart cards, laid out in
 > `+$080-$FFF` of a card's block, with its `DP_` names in backplane.inc. Its choices were its twenty-two open points,
 > all decided as recommended; a **proposed** mark is left only where batch 4, 5 or 6 still owns a detail, and names
 > it.
 >
 > **Batch 4, "the big cards" (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-4s-dispositions-2026-12-02)):** [Video](#video) and [Sound](#sound) are rewritten for
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-4s-dispositions-2026-12-02)):** [Video](#video) and [Sound](#sound) are rewritten for
 > the OO-2: the video card on the device protocol (8 MB, surfaces as handles, the 512 KB aperture's contract, its registers
 > naming handles, its draw and rectangle commands, the Apple II modes, a SNES mode reserved, the splash loaded from the
 > system flash) and the sound card, revision 3, on the protocol (typed loads as handles, MOD playback by the firmware's
@@ -40,12 +40,13 @@
 > table and Boot's step 5 change with it (the splash's samples).
 
 Each section separates what is **decided** from what is **proposed** (a detail a named owner still holds: the ROM
-work, OODOS 2.x, the hardware, or a reserved design); open questions are collected at the end.
+work, OODOS 2.x, the hardware, or a reserved design); open questions are collected at the end. The spec names what a
+part does, not which part, except the W65C816S, Si5351, DS3231, ES5503, ATECC608B, TL16C552A and W65C22S.
 Card pin-outs and the module ID list are in [modules.md](modules.md), the front panel in [console.md](console.md).
 The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
 > **Batch 5, "the other cards and modes" (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** Storage (the SD card and the Disk II), Apple IIe mode (the bridge's map and switches,
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02)):** Storage (the SD card and the Disk II), Apple IIe mode (the bridge's map and switches,
 > [Apple II mode](#apple-ii-mode), and the mode as a whole), Input and Ports (the USB card, and the serial card with
 > its parallel port and VIA), the OO-AP, Ethernet's placeholder, the Front Panel, the bus spy and the diagnostics are
 > rewritten for the OO-2, with [modules.md](modules.md)'s card list, the OO-AP's two documents and
@@ -55,7 +56,7 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > each card's part at its OO-2 block.
 >
 > **Batch 6, "into the emulator" (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-6s-dispositions-2026-12-02)):**
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-6s-dispositions-2026-12-02)):**
 > [Emulator](#emulator) is rewritten for the OO-2 (`oo-2.machine` and its kit, the 65C816 core's remaining work, the
 > device models, the order of work to the kickoff's "done", the test API, fault injection for the diagnostics, the
 > SNES domains reserved), and [Open Questions](#open-questions) is closed: the OO-1's are answered, carried or
@@ -65,7 +66,7 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
 ## Goals ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)).**
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)).**
 
 - **A W65C816S in native mode at 10.23 MHz** (10,227,272 Hz), with **16 MB of RAM**. 16 MB is the standard: the
   machine is built and tested with it. Less can be supported, but nothing is designed around less.
@@ -86,12 +87,12 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
   share one device protocol.
 - **Storage and I/O that support DMA,** as on the OO-1: every card can be driven by the CPU through its registers,
   and can also move data by DMA.
-- **No OO-1 software.** **Removed 2026-12-04** (the owner, reversing [the kickoff's 12](kickoff.md#how-the-work-goes)):
+- **No OO-1 software.** **Removed 2026-12-04** (the owner, reversing [the kickoff's 12](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md#how-the-work-goes)):
   OODOS 2.x doesn't run OODOS 1.x's programs; what the OO-1 has (GW-BASIC, the tools, OO-Amp) is ported to run
   natively. Apple IIe mode stays.
 - **Emulator first:** the OO-2 boots its own ROM in ooe-6502 before any board is made.
 
-**Room left for later** ([the kickoff, 15-19](kickoff.md#room-left-for-later)). None of it is designed here; each
+**Room left for later** ([the kickoff, 15-19](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md#room-left-for-later)). None of it is designed here; each
 item says in the kickoff what the design leaves room for now. They are SNES cartridges or ROM images; Amiga MOD
 playback; the OO-AP as the math coprocessor; Ethernet with IPv4, on a card with its own network stack; a GUI with
 OpenSTEP's look and feel; and two 65816s, on one dual-CPU card that replaces the CPU card, for which the north
@@ -131,7 +132,7 @@ changes is the CPU and what follows from it:
 | Apple IIe | emulation mode | 1.02 MHz, with the long cycle | the IIe's, in banks `$00`-`$05` and `$0E` ([below](#apple-iie-modes-memory)) | decided (kept) |
 | SNES | native mode | the SNES's own | a cartridge's map ([below](#the-snes-modes-map-reserved)) | reserved |
 
-The rest of the spec comes in batches ([the plan](plans/spec.md)): the bus, the interrupts, the north bridge and
+The rest of the spec came in batches ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md)): the bus, the interrupts, the north bridge and
 DMA (batch 2); the device protocol (3); the video and sound cards (4); the other cards, Apple IIe mode, the OO-AP
 and the diagnostics (5); and the emulator (6).
 
@@ -311,7 +312,7 @@ north bridge's ID `0xD`.
 **OO-2 (decided 2026-12-02, the kickoff's 3 and 14):** 16 MB of RAM in one flat 24-bit map, the top megabyte set
 aside for ROM, I/O and the aperture, the RAM under it reached by DMA only, and the vectors in bank 0 from ROM
 shadowed into RAM at boot. **OO-2 (decided 2026-12-02, the owner's dispositions on batch 1,
-[the plan](plans/spec.md#batch-1s-dispositions-2026-12-02)):** the top megabyte's layout, the banked ROM, bank 0's
+[the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-1s-dispositions-2026-12-02)):** the top megabyte's layout, the banked ROM, bank 0's
 system area, the boot shadow's form, and where Apple IIe mode sits. The registers and
 lines these need are batch 2's, and each place links to them.
 
@@ -557,7 +558,7 @@ What the windows also gave, and where it goes:
 
 ### The north bridge ###
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 6 and 8, and batch 1's dispositions 3, 5, 7 and 9):** the
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)'s 6 and 8, and batch 1's dispositions 3, 5, 7 and 9):** the
 north bridge is redesigned for the 65C816. It keeps the timebase, the random number chip and the DS3231 real-time
 clock; it gives vectored interrupts (revision 4's stage that waited for a 65816); the window shadow goes with the
 windows. It holds the boot shadow, the three ROM slots' page registers and Apple IIe mode's map, as batch 1 placed
@@ -1253,7 +1254,7 @@ aperture and the flash by address and space, never through the boot shadow or Ap
   *(The USB card's Caps Lock was first made revision 3, `$B3`, on 2026-12-05, and withdrawn the same day before any
   release: a firmware feature shouldn't spend one of a card's sixteen revisions, and the change left OODOS 2.0
   without a keyboard on the new card. It is the USB firmware's 1.1 feature; the card is `$B2`
-  ([plans/firmware-versions.md](plans/firmware-versions.md)).)*
+  ([plans/firmware-versions.md](https://github.com/jeffersonjhunt/oo-2/blob/1cc53a5dc7d252a232af5ccad74060defad900c2/hw/plans/firmware-versions.md)).)*
 - **A register card with firmware reports its version and features** under the ID byte, at `+$07C-$07E`
   ([below](#a-cards-firmware-version-and-features)); a card with no firmware reads `$FF` there.
 - **`+$080-$FFF`: the device protocol's** (**OO-2 (decided 2026-12-02, batch 3's dispositions)**:
@@ -1277,7 +1278,7 @@ On the OO-2 I/O has physical addresses: a master that drives `$F8xxxx` with /MEM
 the same I/O cycle the bridge would.
 
 <a id="a-cards-firmware-version-and-features"></a>**A card's firmware version and features** (**OO-2 (decided
-2026-12-05,** the owner's "as recommended": [plans/firmware-versions.md](plans/firmware-versions.md))). "Firmware"
+2026-12-05,** the owner's "as recommended": [plans/firmware-versions.md](https://github.com/jeffersonjhunt/oo-2/blob/1cc53a5dc7d252a232af5ccad74060defad900c2/hw/plans/firmware-versions.md))). "Firmware"
 is the card's program that can change without changing the board: the card's logic, whatever implements it, when
 that logic is a program in the card's own flash. The protocol cards report theirs in `DP_FWVER` and `DP_FEATURES`.
 A register card with firmware reports it in the three bytes under its ID byte:
@@ -1384,7 +1385,7 @@ trace with the emulator's. The machine works without it.
 
 **OO-2 (decided 2026-12-02):** the OO-1's DMA controller, revision 3's eight channels, carried to the OO-2 (the
 kickoff's 5 and 7: DMA by module ID, as the bus is), with **24-bit addresses over 16 MB**
-([the plan](plans/spec.md)); **a bit in a channel's registers sends its top-megabyte addresses to the RAM under it**
+([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md)); **a bit in a channel's registers sends its top-megabyte addresses to the RAM under it**
 (batch 1's 9); **DMA reads any flash page directly** (batch 1's 3). **OO-2 (decided 2026-12-02, batch 2's dispositions):** the register
 map below, the space bytes that carry those two, and the ID.
 
@@ -1490,7 +1491,7 @@ external master holds the grant, the controller starts no take.
 
 ## The device protocol ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 13a):** one device protocol for the smart cards: the video and
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)'s 13a):** one device protocol for the smart cards: the video and
 sound cards, and later the Ethernet card and the OO-AP. It has identification, a memory size register, a command area,
 an event queue, DMA into and out of card memory, and two firmware images in the card's flash, so OODOS 2.x has one
 driver shape for every smart card. **OO-2 (decided 2026-12-02, the kickoff's 13b-13d):** the video card keeps a 512 KB
@@ -1985,7 +1986,7 @@ and `sound_fw`, the firmware) is most of it already, split along that line. Batc
 
 ## Video ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 7, 13a, 13b, 13d and 15):** the video card carries over with
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)'s 7, 13a, 13b, 13d and 15):** the video card carries over with
 revision 2's register model; it takes [the device protocol](#the-device-protocol) for its draw commands (fill, blit,
 text, copy, read-back), its memory and its firmware; it has **8 MB** of card memory, with no smaller version; it keeps a
 flat **512 KB aperture**, `VIDEO_APERTURE`, which is a contract on surfaces, not on the card's layout; its Apple II
@@ -2547,7 +2548,7 @@ BIOS 0.21 for the sound card's flash; on the OO-2 they are back in the system fl
 
 ## Sound ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 7, 13a, 13c, 13d, 15 and 16):** the sound card is the OO-1's
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)'s 7, 13a, 13c, 13d, 15 and 16):** the sound card is the OO-1's
 revision 3, on [the device protocol](#the-device-protocol); it stays commands and DMA only, with no aperture; it has
 **8 MB** of card memory, with no smaller version; its first OO-2 firmware plays **Amiga MOD files** (four channels of
 8-bit samples, by a command like playing a `.sid`); and a SNES sound core is reserved in its command set. **OO-2 (decided 2026-12-02, batch 3's 14, 16 and 21):** its typed loads become handles in card memory, its command and
@@ -3425,8 +3426,9 @@ middle cycle, a real write.
   uses the Rockwell instructions, or executes an opcode the 65C02 left undefined (a 65C02 runs it as a NOP; the
   65C816 runs one of its own instructions, `XCE` among them, which would leave emulation mode).
 - **Decided (batch 5's dispositions):** document the differences, and change nothing in the bridge
-  ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 10).
-  The IIgs ran IIe software on a 65C816 with the same differences.
+  ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02), point 10).
+  The IIgs ran IIe software on a 65C816 with the same differences. **Nothing guards against `XCE` in Apple IIe
+  mode,** as on the IIgs: IIe software that runs it leaves emulation mode, and the bridge doesn't stop it.
 
 ### What the cards do in it ###
 
@@ -3552,7 +3554,7 @@ dual-CPU card: a CPU ID register; interrupt routing by module ID; an inter-proce
 16-bit read-modify-write; what a north bridge cache would need (its coherence model in a register, a shared or private
 attribute per page, flush and invalidate, coherent MLB and DMA, a barrier if needed); the `$40-$4F` locks as optional;
 and a second CPU domain in ooe-6502's 65C816 core. The asks, with their reasons, are in
-[oodos's `hw/future/sched.md`, section 13](https://github.com/jeffersonjhunt/oodos/blob/main/hw/future/sched.md#the-asks-of-the-future-dual-cpu-card).
+[oodos's `hw/future/sched.md`, section 13](https://github.com/jeffersonjhunt/oodos/blob/560d3d3d202c2ab5a06bb7abb1a4f65462e27b43/hw/future/sched.md#the-asks-of-the-future-dual-cpu-card).
 They are asks, not a design: oo-2 decides.
 
 
@@ -3671,8 +3673,8 @@ directions and its first twelve buttons in this order; a full HID report for it 
   separate presses.
 
 <a id="the-usb-cards-firmware"></a><a id="caps-lock-revision-3"></a>**The USB card's firmware, and Caps Lock** (**OO-2
-(decided 2026-12-05,** the owner's "as recommended": [plans/firmware-versions.md](plans/firmware-versions.md), which
-redoes [plans/usb-caps.md](plans/usb-caps.md)). Caps Lock is the card's alone, on at power-up and toggled by its key.
+(decided 2026-12-05,** the owner's "as recommended": [plans/firmware-versions.md](https://github.com/jeffersonjhunt/oo-2/blob/1cc53a5dc7d252a232af5ccad74060defad900c2/hw/plans/firmware-versions.md), which
+redoes [plans/usb-caps.md](https://github.com/jeffersonjhunt/oo-2/blob/6b3c43824683c97638d0314ef97d77b1adec3611/hw/plans/usb-caps.md)). Caps Lock is the card's alone, on at power-up and toggled by its key.
 Before firmware 1.1 it was never readable, and its light was LEDS's bit 1, which software wrote and which reset to 0,
 so the light and the state disagreed from power-up and no program could know or set Caps Lock. The card is `$B2`
 with every firmware; the firmware says what it has ([a card's firmware](#a-cards-firmware-version-and-features)):
@@ -3697,7 +3699,7 @@ With feature bit 0:
 - **/RESET** leaves Caps Lock and LOCKS, as before: they are the host's.
 
 *(History: on 2026-12-05 Caps Lock was first made the card's revision 3, `$B3`, with KBCFG's bit 6 as Caps Lock
-([plans/usb-caps.md](plans/usb-caps.md)), and withdrawn the same day before any release: the owner, "a firmware
+([plans/usb-caps.md](https://github.com/jeffersonjhunt/oo-2/blob/6b3c43824683c97638d0314ef97d77b1adec3611/hw/plans/usb-caps.md)), and withdrawn the same day before any release: the owner, "a firmware
 feature shouldn't spend an ID revision"; and a `$B2`-only OODOS 2.0 lost its keyboard on `$B3`.)*
 
 **In Apple IIe mode** the bridge sends these IIe addresses to ID `0xB`, and the native block is out of sight:
@@ -3719,7 +3721,9 @@ gamepads aren't seen by IIe software.
 `USB_EVENT`, `USB_LEDS`, `USB_REPEAT`, `USB_KBCFG`, `USB_MCTRL`, `USB_MBTN`, `USB_MX`, `USB_MY`, `USB_MWHEEL`,
 `USB_MAXX`, `USB_MAXY`, `USB_GAME`, `USB_PTRIG`, `USB_PADDLE0`, `USB_PADDLE1`, `USB_PADDLE2`, `USB_PADDLE3`,
 `USB_SPKR`, `USB_IEN`, `USB_ISR`, `USB_DEVICES`, `USB_PAD0`, `USB_PAD1`, `USB_PAD2`, `USB_PAD3`, `USB_PADS`,
-`USB_ID`. The values: `USB_NMI_PAUSE` (KBCFG), `USB_RELEASE` (EVENT's flags), `USB_MOUSE_ABS` (MCTRL),
+`USB_FWMAJ`, `USB_FWMIN`, `USB_FWFEAT` (the firmware's version and features at `+$07C-$07E`), `USB_ID`. The values:
+`USB_NMI_PAUSE` and `USB_KB_LAYOUT` (KBCFG's bit 7 and its layout's bits 0-3), `USB_LED_NUM` and `USB_LED_SCROLL`
+(LEDS's bit 0, Num Lock's light, and bit 2, Scroll Lock's), `USB_RELEASE` (EVENT's flags), `USB_MOUSE_ABS` (MCTRL),
 `USB_REPEAT_DEF`, `USB_MAX_DEF_X`, `USB_MAX_DEF_Y` (the reset values), `USB_IRQ_KEY`, `USB_IRQ_MOUSE`,
 `USB_IRQ_GAME`, `USB_IRQ_DEVICE`, `USB_IRQ_PAD`, `USB_IRQ_ALL` (IEN, ISR), `USB_DEV_KEYBOARD`, `USB_DEV_MOUSE`,
 `USB_DEV_PAD` (DEVICES), the pads' bits `USB_PAD_UP`, `USB_PAD_DOWN`, `USB_PAD_LEFT`, `USB_PAD_RIGHT`, `USB_PAD_A`,
@@ -3855,7 +3859,7 @@ and its host interface, contract (a) ([`contracts/host.md`](https://github.com/j
 every register, bit, command, format, job operation, error and feature bit below the device protocol. This section
 keeps the machine's side: the module, its ID and class, its window, its interrupt and DMA, and the diagnostics
 stage. The batch 5 records below stand as decided; the detail they decided is the card's, and is kept in ooap
-([the plan, section 2](https://github.com/jeffersonjhunt/ooap/blob/main/docs/plan.md#2-what-ooap-owns-and-what-stays-elsewhere)).
+([the plan, section 2](https://github.com/jeffersonjhunt/ooap/blob/9e98cfd72bc5147086273e5a346ba3d87c4e021b/docs/plan.md#2-what-ooap-owns-and-what-stays-elsewhere)).
 
 What doesn't change: the datapath, the microcode and its sequencer, the number formats, the scalar commands, the job
 operations and their arguments, and the game workloads. What changes is only how the host reaches the card.
@@ -3932,7 +3936,7 @@ firmware image's form is ooap's contract (b), and the microcode engine and overl
 - **The discrete build** (bit-slice, 1970s parts) needs more current and board space than a slot gives; it reached
   its own chassis by the expansion bus on the OO-1. On the OO-2 its control board is the slot card, and the arithmetic
   and memory boards ride its private ribbon, with their own supply: nothing of it uses the backplane's BR0-BR2
-  ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 21).
+  ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02), point 21).
 - **The ROM:** the card list names it by `OOAP_ID_V1`, and the diagnostics test it in stage 11
   ([diag.md](diag.md)); the stage's class tests are ooap's plan's APO3.
 
@@ -3943,7 +3947,7 @@ For now they are hand-written in backplane.inc, with the same values as ooap's `
 name by name, 2026-12-06). **At APO3** (the owner, 2026-12-06), when stage 11 first uses the card's registers,
 backplane.inc includes ooap's generated `ooap.inc` instead, vendored in `backplane/bios/ooap/` with its MANIFEST at
 the release `backplane/bios/ooap.pin` names, held by ooap's `tools/check_pin.py`
-([the plan, section 4](https://github.com/jeffersonjhunt/ooap/blob/main/docs/plan.md#4-version-tracking-and-pins)).
+([the plan, section 4](https://github.com/jeffersonjhunt/ooap/blob/9e98cfd72bc5147086273e5a346ba3d87c4e021b/docs/plan.md#4-version-tracking-and-pins)).
 
 ## Ethernet ##
 
@@ -4376,7 +4380,7 @@ bus's trace with the emulator's. The machine works without it.
 - **Its trace** takes the backplane's lines: A0-A23, D0-D15, PS0-PS3, /MEM, RWB, /WORD, /DMA, /IACK, SYNC, VPB, /TOPRAM,
   AMODE, /IRQ, /NMI, RDY, BE and /WAIT. At 10.23 MHz a cycle is 97.8 ns, faster than a microcontroller's own pins can
   sample, so a live trace needs a latch and a FIFO on the spy's card (a small CPLD or FPGA), or the trace is taken
-  step by step through the Console card's halt. Which, is **proposed, for the spy's board design** ([the plan](plans/spec.md#batch-5s-dispositions-2026-12-02), point 15).
+  step by step through the Console card's halt. Which, is **proposed, for the spy's board design** ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02), point 15).
 - **Over the Console card's SPI header,** it is the panel's remote: it reads the switches and the latched cycle, and
   presses the keys, with no bus cycle of its own ([Front Panel](#front-panel)).
 - **Its cycles** are the Console card's kind: PS0-PS3 `0xE` in the cycle it takes the bus, everything inactive for one
@@ -4394,7 +4398,7 @@ the flash out to every card, at the level of a plan, not code. The code is the R
 
 ## Emulator ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 9 and its "What comes next"):** the OO-2 boots its own ROM in
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)'s 9 and its "What comes next"):** the OO-2 boots its own ROM in
 [ooe-6502](https://github.com/jeffersonjhunt/ooe-6502) before any board is made, as a machine file of its own on the
 emulator's 65C816 core (merged on ooe-6502's main), with new device models; **done when the OO-2 boots its own ROM in
 the emulator** (the kickoff's step 4, roadmap C5 and C6). **OO-2 (decided 2026-12-02, batch 3's 22):** the emulator
@@ -4512,7 +4516,7 @@ release, `oo2/<version>/`, committed built and frozen, held to a MANIFEST of sha
 | File | What | Built in |
 |---|---|---|
 | `oo-2.machine` | the machine file above, with its clock lines | oo-2's `machine/oo-2.machine`, at the release's tag |
-| `bios.rom` | the whole 2 MB flash as a programmer writes it: page 0 the BIOS core, pages 1-3 the rest, 6-7 the diagnostics, 8 the splash's image; pages 4-5 (the Apple IIe images) and 9-31 erased | oo-2's `backplane/bios` (ca65), the ROM work |
+| `bios.rom` | the whole 2 MB flash as a programmer writes it: page 0 the BIOS core, pages 1-3 the rest, 6-7 the diagnostics, 8 the splash's image, 9-10 the boot splash's sound (since 2026-12-03, [the splash's sound](#the-splashs-sound)); pages 4-5 (the Apple IIe images) and 11-31 erased | oo-2's `backplane/bios` (ca65), the ROM work |
 | `bios.rom.lbl` | its labels (ld65 `-Ln`, 24-bit addresses) | the same build |
 | `bios-even.rom`, `bios-odd.rom` | the 16-bit flash's two halves, for a programmer | the same build |
 | the font's licence | the font inside `bios.rom` | oo-2's `backplane/bios/font/` |
@@ -4724,7 +4728,7 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    card ([two CPUs](#two-cpus-reserved)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
    trace (batch 5's 15); the OO-AP's own open decisions (ooap's: [its spec's
    section 13](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#13-decisions) and
-   [its plan's questions](https://github.com/jeffersonjhunt/ooap/blob/main/docs/plan.md#9-questions-for-the-owner)).
+   [its plan's questions](https://github.com/jeffersonjhunt/ooap/blob/9e98cfd72bc5147086273e5a346ba3d87c4e021b/docs/plan.md#9-questions-for-the-owner)).
 7. **A SATA SSD, if the SD card's durability proves an issue** (the owner, 2026-12-03: future work, not scheduled).
    It would be a storage card of its own, a register card with DMA as [the SD card](#the-sd-card) is, beside or in
    place of it. OOFS needs no change for it: its durability promise assumes only torn writes and reordering since the

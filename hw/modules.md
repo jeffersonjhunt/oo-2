@@ -1,7 +1,7 @@
 # Modules for 6502 computer #
 
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point. It describes the OO-1 until the
-> OO-2's spec rewrites it; where it differs from [the kickoff](kickoff.md), the kickoff stands.
+> OO-2's spec rewrites it; where it differs from [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md), the kickoff stands.
 >
 > **The OO-2's spec, batch 2 (decided by the owner 2026-12-02):** the pin-out's signals are the OO-2's, as
 > [design.md, "Backplane Signals"](design.md#backplane-signals) has them: SYNC carries VDA and VPA both high;
@@ -11,7 +11,7 @@
 > The positions are still the owner's. The module ID list's memory rows are the OO-2's.
 >
 > **The OO-2's spec, batch 5 (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-5s-dispositions-2026-12-02)):** the module ID list is the
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02)):** the module ID list is the
 > OO-2's, with each card's ID byte ([design.md](design.md), each card's section); the chain and the notes name the
 > flash, not ROM A and ROM B; the interrupt poll answers on D(ID) across D0-D15, as batch 2's poll registers (IRQL
 > and IRQH) read it; and the Console card and the bus spy ask for the bus by RDY and are granted it by the CPU card's

@@ -3,7 +3,7 @@
 > **Ported from oo-1 v1.0.1 on 2026-12-02** as the OO-2's starting point.
 >
 > **Rewritten for the OO-2 by batch 4 of the spec (2026-12-02; the owner's dispositions the same day,
-> [the plan](plans/spec.md#batch-4s-dispositions-2026-12-02)).** What the card
+> [the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-4s-dispositions-2026-12-02)).** What the card
 > does is [design.md's Video](design.md#video); this file is how a card could do it. The OO-1's card it started
 > from (2 MB of SRAM, then the SDRAM with the interleave; the 64 KB aperture with four slots; the port; the splash
 > ROM in block RAM) is the OO-1's record: oo-1 v1.0.1 keeps it. Marks: **decided** where the owner decided (the
@@ -313,7 +313,7 @@ outputs from one 24-bit pixel bus:
 | Standard | Timing | Pixel clock | On the OO-2 |
 | --- | --- | --- | --- |
 | VGA, 640×480 at 60 Hz | 800 × 525 | 25.175 MHz | **Yes: the only timing** |
-| XGA, 1024×768 at 60 Hz | 1,344 × 806 | 65 MHz | No: the parked LVGL GPU's mode ([future/gpu-lvgl.md](future/gpu-lvgl.md)) |
+| XGA, 1024×768 at 60 Hz | 1,344 × 806 | 65 MHz | No: the parked LVGL GPU's mode ([future/gpu-lvgl.md](https://github.com/jeffersonjhunt/oo-2/blob/1ff07e24eccccff6f6ce8c5efac0ea2f8c895bbf/hw/future/gpu-lvgl.md)) |
 | 720p, 1080p | | 74.25, 148.5 MHz | No |
 | DVI-D | TMDS | as above | **Yes** |
 | HDMI with audio | DVI plus data islands | as above | No (decided 2026-11-20) |

@@ -17,7 +17,7 @@ about 9 ns. Each part's datasheet and the bench are to check them.
 
 ## Goals ##
 
-**OO-2 (decided 2026-12-02, [the kickoff](kickoff.md)'s 2).**
+**OO-2 (decided 2026-12-02, [the kickoff](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/kickoff.md)'s 2).**
 
 - A W65C816S at **10.23 MHz** (10,227,272 Hz) in native mode, from the same Si5351A the OO-1 chose.
 - **Apple IIe mode cycle-exact,** as on the OO-1 and the IIe: 65 cycles a line, 17,030 a frame, the long cycle
