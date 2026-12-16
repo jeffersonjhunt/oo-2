@@ -1298,7 +1298,7 @@ Writes to the first three are ignored. `IO_FW_NONE` is `$FF`.
 | SD | `$72` | yes: an RP2350, IDE-style registers | IDENTIFY's sector, `$006-$007`; `+$07C-$07E` with its next firmware (deferred) |
 | Video, sound, the OO-AP | `$93`, `$A3`, `$51` | yes: the device protocol's front end | `DP_FWVER`, `DP_FEATURES` |
 | Serial, the Console card, the Disk II | `$61`, `$E2`, `$C1` | no: fixed logic in a CPLD | the ID byte only |
-| DMA, the north bridge | `$84`, `$D5` | no: the CPU card's logic, with no field update designed | the ID byte only (DMA's `+$07E` is its CONTROL, and its `+$07C` reads `$FF`) |
+| DMA, the north bridge | `$84`, `$D5` | no: the CPU card's logic, with no field update designed | the ID byte only. DMA's `+$07C-$07E` aren't the firmware's: they are channel 7's CARD, a reserved byte and CONTROL ([DMA registers](#dma-registers)), so software reads no firmware version from these two IDs |
 
 A CPLD's or an FPGA's configuration that goes out only with the board is part of the board: changing it is a board
 revision.
