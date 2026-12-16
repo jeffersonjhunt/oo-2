@@ -2191,7 +2191,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
   SPRTAB, MAP and TILE, handles, at the same offsets; SPRIMG is new, since a sprite entry's image was a card address
   too; revision 2's slots, port and MEMSIZE are gone; VMODE takes `$0F`, which sprites640 left reserved; SPLASHSRC
   and APBASE are new; STATUS gains SURFBAD. CONFIG's types, the scroll registers and PALOFS are revision 2's.
-- **Added for the configurable text layer** (*proposed*, oo-2 issue 16): CELLW, CELLH, COLS and ROWS, in what was
+- **Added for the configurable text layer** (decided 2026-12-16, oo-2 issue 16): CELLW, CELLH, COLS and ROWS, in what was
   the layer's reserved `+$A-$D`; 0 in each is today's layer ([the text layer's cells](#the-text-layers-cells)).
 - **Latching.** The handle registers, the scroll registers and a text layer's CELLW, CELLH, COLS and ROWS take effect
   at the next vertical blank (the start of line 480), so one write flips between buffers without tearing; the card
@@ -2295,7 +2295,7 @@ change only the definition, if a board ever needs them.
 
 #### The text layer's cells ####
 
-***Proposed*** **(oo-2 issue 16, 2026-12-16, for the owner's answers on the issue):** a text layer's cell size,
+**Decided (oo-2 issue 16, 2026-12-16; the owner's answers are on the issue):** a text layer's cell size,
 columns and rows become settings, so a terminal's size can follow the screen and the font (80×60 with an 8×8 font,
 106×43 with a 6×11 one). Each setting's 0 is today's layer, so nothing that runs today changes
 ([below](#why-nothing-existing-changes)). The emulator follows this (ooe-6502's issue 28); OODOS's side is its own.
@@ -2468,7 +2468,7 @@ The numbers in `$22-$2F`, `$32-$3F`, `$45-$4F`, `$51-$6F` and `$71-$7F` are kept
   width apart, with no wrap, from a font laid out as a text layer's for that cell ([the text layer's
   cells](#the-text-layers-cells): a glyph at its code × the stride, its rows top first, 1 or 2 bytes each, the
   leftmost pixel in bit 7); up to 237 codes in a record. A width over 16 or a height over 32 is `E_PARAM`; flags bits
-  2-1 are reserved, and software writes 0 there. *Proposed (oo-2 issue 16):* the width, and heights of 17-32; until
+  2-1 are reserved, and software writes 0 there. *Added 2026-12-16 (oo-2 issue 16):* the width, and heights of 17-32; until
   now glyphs were 8 pixels wide and 1-16 high, and the font's stride 16 bytes, which a width up to 8 and a height up
   to 16 keep.
 - **VSYNC** is for drawing without tearing: a host queues VSYNC and then the copy of its back buffer, and the copy runs
@@ -4881,6 +4881,6 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    last barrier, the cautious floor for an SD card and an SSD alike. What a barrier costs differs by drive (an SSD with
    power-loss protection keeps its cache safe, one without doesn't), so OOFS's deferred descriptors (its spec's point
    53) are decided on the real drive, not on Linux's `fsync`.
-8. **The configurable text layer's choices** (oo-2 issue 16, *proposed*: [the text layer's
-   cells](#the-text-layers-cells)): the largest and smallest cell, where the settings live and how wide they are,
-   what an out-of-range shape does, and DRAWTEXT's width; the questions and their recommendations are on the issue.
+8. **The configurable text layer's choices** (oo-2 issue 16): answered by the owner on 2026-12-16, as recommended
+   ([the text layer's cells](#the-text-layers-cells)): the largest cell 16x32 and the smallest 4x4, four byte
+   registers at `+$A-$D`, an out-of-range shape showing nothing, a fixed font stride, and DRAWTEXT's width.
