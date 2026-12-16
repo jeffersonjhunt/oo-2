@@ -2067,8 +2067,8 @@ layer's MAP, which is read row by row at its pitch and so must be a surface of t
 | PAL | 256 entries of 2 bytes, `$0RGB` (512 bytes) | any handle of at least 512 bytes (an RGB444 surface 256 × 1 is one) |
 | SPRTAB | 64 entries of 8 bytes (512) | any handle of at least 512 bytes |
 | SPRIMG | each sprite's image, at its entry's offset × 256 | any handle |
-| A text layer's MAP | 30 rows of 80 (or 40) cells of 2 bytes: 4,800 (2,400) bytes | any handle |
-| A text layer's TILE | the font: 256 characters of 16 bytes (4,096) | any handle |
+| A text layer's MAP | its cells, 2 bytes each: by default 30 rows of 80 (40), 4,800 (2,400) bytes | any handle |
+| A text layer's TILE | the font: 256 characters, by default of 16 bytes (4,096) | any handle |
 | A tile layer's MAP | the map, 32 or 64 entries each way of 2 bytes | any handle |
 | A tile layer's TILE | tile *n* at *n* × its size (32, 64, 128 or 256 bytes) | any handle |
 | A bitmap or mono layer's MAP | the image, at its pitch | a surface of the type's format, at least the size shown ([the layers](#the-layers-the-sprites-and-the-palette)) |
@@ -2156,7 +2156,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$04` | IEN | read/write | bit 0 vertical blank, bit 1 the line LINE, bit 2 a sprite collision | |
 | `$05` | ISR | read; write 1 to clear | the same bits, pending, each set whether IEN has it or not. While ISR AND IEN isn't 0, DP_ISR's OWN is set and the card interrupts | |
 | `$06-$07` | LINE | read/write | write: the line for the line interrupt, 0-524; read: the line being drawn | no |
-| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)); bits 3-0 COLL, the collision groups in the last collision | |
+| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)); bits 3-0 COLL, the collision groups in the last collision | |
 | `$09` | SPLASH | read/write | bit 0: play the boot splash from SPLASHSRC's handle; it clears itself when the splash ends ([the splash](#boot-splash)) | at the next vertical blank |
 | `$0A-$0B` | PAL | read/write | the palette's handle | yes |
 | `$0C-$0D` | SPRTAB | read/write | the sprite table's handle | yes |
@@ -2181,32 +2181,40 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `+$5-$6` | HSCROLL | 10 bits | yes |
 | `+$7-$8` | VSCROLL | 10 bits | yes |
 | `+$9` | PALOFS | added to the high 4 bits of a 4-bit pixel's colour, text colours and mono pixels: any 16-colour slice of the palette | no |
-| `+$A-$F` | | reserved | |
+| `+$A` | CELLW | text: the cell's width, 4-16 pixels; 0 means 8 ([below](#the-text-layers-cells)) | yes |
+| `+$B` | CELLH | text: the cell's height, 4-32 lines; 0 means 16 | yes |
+| `+$C` | COLS | text: the columns, 1-255; 0 means as many as fit the screen | yes |
+| `+$D` | ROWS | text: the rows, 1-255; 0 means as many as fit | yes |
+| `+$E-$F` | | reserved | |
 
 - **What changed from revision 2:** PALBASE, SPRBASE, MAPBASE and TILEBASE, card addresses in 256-byte units, are PAL,
   SPRTAB, MAP and TILE, handles, at the same offsets; SPRIMG is new, since a sprite entry's image was a card address
   too; revision 2's slots, port and MEMSIZE are gone; VMODE takes `$0F`, which sprites640 left reserved; SPLASHSRC
   and APBASE are new; STATUS gains SURFBAD. CONFIG's types, the scroll registers and PALOFS are revision 2's.
-- **Latching.** The handle registers and the scroll registers take effect at the next vertical blank (the start of
-  line 480), so one write flips between buffers without tearing; the card looks each latched handle up then. CTRL,
-  BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
+- **Added for the configurable text layer** (*proposed*, oo-2 issue 16): CELLW, CELLH, COLS and ROWS, in what was
+  the layer's reserved `+$A-$D`; 0 in each is today's layer ([the text layer's cells](#the-text-layers-cells)).
+- **Latching.** The handle registers, the scroll registers and a text layer's CELLW, CELLH, COLS and ROWS take effect
+  at the next vertical blank (the start of line 480), so one write flips between buffers without tearing; the card
+  looks each latched handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
 - **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID and APBASE: the display off (black),
   every handle register naming none. The timing and its interrupts keep running with the display off. Card memory
   and its handles are kept (the protocol's rule).
 - **In Apple IIe mode** the block can't be reached; the card follows AMODE ([below](#apple-ii-modes)).
 
-**backplane.inc** gives the registers as `VIDEO` and the name: `VIDEO_CTRL`, `VIDEO_BORDER`, `VIDEO_IEN`,
-`VIDEO_ISR`, `VIDEO_LINE`, `VIDEO_STATUS`, `VIDEO_SPLASH`, `VIDEO_PAL`, `VIDEO_SPRTAB`, `VIDEO_SPRCTL`, `VIDEO_VMODE`,
+**backplane.inc** gives the registers as `VIDEO` and the name: `VIDEO_CTRL`, `VIDEO_BORDER`, `VIDEO_IEN`, `VIDEO_ISR`,
+`VIDEO_LINE`, `VIDEO_STATUS`, `VIDEO_SPLASH`, `VIDEO_PAL`, `VIDEO_SPRTAB`, `VIDEO_SPRCTL`, `VIDEO_VMODE`,
 `VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_ID`; the layers `VIDEO_L0` and `VIDEO_L1`, with
-`VIDEO_L0_CONFIG`, `VIDEO_L0_MAP`, `VIDEO_L0_TILE`, `VIDEO_L0_HSCROLL`, `VIDEO_L0_VSCROLL`, `VIDEO_L0_PALOFS` and
-layer 1's the same (`VIDEO_L1_CONFIG`, `VIDEO_L1_MAP`, `VIDEO_L1_TILE`, `VIDEO_L1_HSCROLL`, `VIDEO_L1_VSCROLL`,
-`VIDEO_L1_PALOFS`). The values: `VIDEO_ID_V3`, `VIDEO_TYPE`, `VIDEO_DEVICE`; CTRL's `VIDEO_ON_L0` and `VIDEO_ALL`;
-CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`, `VIDEO_BITMAP256`, `VIDEO_BITMAP512`, `VIDEO_MONO`,
-`VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`, `VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`,
-`VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`, `VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`;
-`VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`; `VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; `VIDEO_VMODE_NATIVE`,
-`VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; the formats `VIDEO_FMT_I1`, `VIDEO_FMT_I4`, `VIDEO_FMT_I8`,
-`VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features below.
+`VIDEO_L0_CONFIG`, `VIDEO_L0_MAP`, `VIDEO_L0_TILE`, `VIDEO_L0_HSCROLL`, `VIDEO_L0_VSCROLL`, `VIDEO_L0_PALOFS`,
+`VIDEO_L0_CELLW`, `VIDEO_L0_CELLH`, `VIDEO_L0_COLS`, `VIDEO_L0_ROWS` and layer 1's the same (`VIDEO_L1_CONFIG`,
+`VIDEO_L1_MAP`, `VIDEO_L1_TILE`, `VIDEO_L1_HSCROLL`, `VIDEO_L1_VSCROLL`, `VIDEO_L1_PALOFS`, `VIDEO_L1_CELLW`,
+`VIDEO_L1_CELLH`, `VIDEO_L1_COLS`, `VIDEO_L1_ROWS`). The values: `VIDEO_ID_V3`, `VIDEO_TYPE`, `VIDEO_DEVICE`; CTRL's
+`VIDEO_ON_L0` and `VIDEO_ALL`; CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`, `VIDEO_BITMAP256`,
+`VIDEO_BITMAP512`, `VIDEO_MONO`, `VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`, `VIDEO_TILE8BPP`,
+`VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`, `VIDEO_IRQ_LINE`,
+`VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`; `VIDEO_SPR_FULL`,
+`VIDEO_SPRX_FULL`; `VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; the formats `VIDEO_FMT_I1`,
+`VIDEO_FMT_I4`, `VIDEO_FMT_I8`, `VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features
+below.
 
 ### The layers, the sprites and the palette ###
 
@@ -2232,7 +2240,8 @@ Everything here not marked as changed is the OO-1's decision (2026-10-24, and vi
   wrap at the surface's width and height (up to 1,024 each). A surface of the OO-1's size behaves as the OO-1's layer
   did, with one difference: a bitmap 640 surface 640 wide has 640-byte rows (300 KB a screen, the kickoff's figure),
   where the OO-1's had 1,024; a program that wants the OO-1's 1,024-wide scrolling allocates its surface 1,024 wide.
-- **Text:** the font is 256 characters of 16 bytes, the leftmost pixel in bit 7; 40 columns are doubled across. With
+- **Text:** the font is 256 characters of 16 bytes, the leftmost pixel in bit 7; 40 columns are doubled across. (That
+  is the default: a text layer's cell, columns and rows are settings, [below](#the-text-layers-cells).) With
   CONFIG bit 7 a cell whose attribute has bit 7 set shows only its background for 16 frames in every 32 (about 1.9 Hz,
   the PC's rate), and the background is the low 3 bits.
 - **Tiles:** map entries are VERA's: the tile number's bits 0-7, then a byte of tile bits 8-9 (bits 0-1), H flip
@@ -2284,6 +2293,138 @@ it is about 160 of the 335 fetches a line the SDRAM gives ([video-card-hw.md](vi
 the fallbacks the OO-1 recorded (one direct 640 layer at a time; a full-resolution sprite counted as two of the 32)
 change only the definition, if a board ever needs them.
 
+#### The text layer's cells ####
+
+***Proposed*** **(oo-2 issue 16, 2026-12-16, for the owner's answers on the issue):** a text layer's cell size,
+columns and rows become settings, so a terminal's size can follow the screen and the font (80×60 with an 8×8 font,
+106×43 with a 6×11 one). Each setting's 0 is today's layer, so nothing that runs today changes
+([below](#why-nothing-existing-changes)). The emulator follows this (ooe-6502's issue 28); OODOS's side is its own.
+
+**The settings** are four bytes of the layer's registers ([above](#video-registers)), reserved until now. Text 80
+and text 40 (TYPE 0 and 1) read them; the other types ignore them, and software writes 0 there for a layer that
+isn't text, so a later card may give them a meaning for other types.
+
+| Register | Values | 0 means |
+|---|---|---|
+| CELLW, `+$A` | the cell's width, 4-16 pixels | 8 |
+| CELLH, `+$B` | the cell's height, 4-32 lines | 16 |
+| COLS, `+$C` | the columns, 1-255 | as many as fit: the screen's width ÷ the cell's shown width, rounded down |
+| ROWS, `+$D` | the rows, 1-255 | as many as fit: the screen's height ÷ the cell's height, rounded down |
+
+- **When they act:** at the next vertical blank, latched with MAP and TILE, so a new font, its cell size and its
+  cells show together in one frame.
+- **The cell's shown width** is CELLW, doubled for text 40 as today. **The layer's extent**, in its own pixels (the
+  units HSCROLL counts), is COLS × CELLW across and ROWS × CELLH down; by default 640 (320 for text 40) by 480, the
+  whole screen.
+- **Out of range:** a CELLW of 1-3 or over 16, a CELLH of 1-3 or over 32, or an extent over 1,024 either way (the
+  scroll registers' reach): the layer shows nothing, as for a bad handle, and STATUS's SURFBAD is set at the
+  vertical blank that latched it. COLS and ROWS can't be out of range by themselves.
+
+**The cells (MAP's handle):** ROWS rows of COLS cells, each cell 2 bytes as now (the character, then the attribute),
+the rows one after another with nothing between them. A row is COLS × 2 bytes, and the handle must hold ROWS × COLS
+× 2 (by default 4,800, or 2,400 for text 40); a smaller one shows nothing (SURFBAD), the rule for any handle
+([above](#card-memory-and-surfaces)).
+
+**The font (TILE's handle):** 256 glyphs, glyph *c* at *c* × the stride.
+
+- **A glyph row** is 1 byte for a cell 4-8 wide and 2 bytes for one 9-16 wide, the leftmost pixel in bit 7 of its
+  first byte (an I1 surface's order). Pixels past CELLW aren't shown, and a font holds 0 there.
+- **A glyph** is its CELLH rows, top first, one after another. **The stride** is a row's bytes × 16 for a cell up to
+  16 high, × 32 for one 17-32 high, so a glyph always starts on a 16-byte boundary:
+
+| Cell | A glyph row | The stride | The font |
+|---|---|---|---|
+| 4-8 wide, 4-16 high (today's 8×16, and 8×8 and 6×11) | 1 byte | 16 bytes | 4,096 bytes |
+| 4-8 wide, 17-32 high | 1 byte | 32 bytes | 8,192 bytes |
+| 9-16 wide, 4-16 high | 2 bytes | 32 bytes | 8,192 bytes |
+| 9-16 wide, 17-32 high (16×32) | 2 bytes | 64 bytes | 16,384 bytes |
+
+So every font made for today's 8×16 cells still fits, and a smaller font up to 8×16 is laid out exactly as DRAWTEXT
+takes one now (16 bytes a glyph, the rows it doesn't use left over): an 8×8 cell shows each glyph's first 8 rows.
+
+**What shows.** The layer covers its extent from the screen's top left, as shown (doubled across for text 40), up to
+the screen's edges; where its extent stops short of an edge the BORDER colour shows, as either side of a centred
+bitmap. 106×43 cells of 6×11 cover 636×473, so 4 pixels at the right and 7 lines at the bottom show the border. An
+extent larger than the screen (COLS or ROWS set above what fits) is reached by scrolling. Blinking, PALOFS,
+transparency and the attribute's colours are as now, a cell at a time.
+
+**Scrolling wraps at the last row:** HSCROLL wraps at COLS × CELLW and VSCROLL at ROWS × CELLH, where today they
+wrap at 640 (320 for text 40) and 480. So a console scrolls as now, by adding the cell's height to VSCROLL (wrapping
+at the extent) and clearing the row that comes in; with the defaults these are today's 16 and 480.
+
+**Examples,** on today's 640×480 screen, with COLS and ROWS 0 (as many as fit):
+
+| CELLW × CELLH | Columns × rows | Covers | MAP | Font |
+|---|---|---|---|---|
+| 0 × 0, so 8 × 16 | 80 × 30 (text 40: 40 × 30) | 640 × 480 | 4,800 (2,400) | 4,096 |
+| 8 × 8 | 80 × 60 | 640 × 480 | 9,600 | 4,096 |
+| 6 × 11 | 106 × 43 | 636 × 473 | 9,116 | 4,096 |
+| 8 × 14 | 80 × 34 | 640 × 476 | 5,440 | 4,096 |
+| 16 × 32, the largest | 40 × 15 | 640 × 480 | 1,200 | 16,384 |
+| 4 × 4, the smallest | 160 × 120 | 640 × 480 | 38,400 | 4,096 |
+
+**Room for other modes** (oo-2 issue 17, not specified here): "as many as fit" counts the screen the card shows, so
+a layer left at 0 follows a later mode with nothing new; the 1,024 limit is the scroll registers', and grows with
+them; the 16×32 cell is for the higher resolutions (64×24 at 1,024×768). COLS and ROWS are a byte each, so a mode
+wider than 1,020 pixels with 4-pixel cells is reached by "as many as fit" or by the reserved `+$E-$F`, the mode's
+own design.
+
+##### How it fits the row glyph cache #####
+
+The text render path is the row glyph cache (oo-2 issue 4, decided 2026-12-10 as (c2)): during each text row the
+card reads the next row's cells and each cell's glyph rows once, from card memory into one of the layer's two row
+buffers in block RAM, and draws the row's lines from it. The settings change only how many cells a row has, how many
+lines it lasts, and how big a glyph is; the path is the same, every font stays a handle in card memory with no
+shadow, and per-cell fonts (that study's question 3, CONFIG bit 3) still fit. Two details follow from the settings:
+
+- **A glyph is aligned to its stride,** so its rows are 1 whole 16-byte fetch for a cell up to 8×16, 2 up to 8×32 or
+  16×16, and 4 for 16×32.
+- **The first two rows a frame shows are read in the vertical blank** (45 lines), so a top row that VSCROLL leaves
+  only a line tall never has to fit the next row's reads into that line.
+
+The largest cases, each figure on the resource it uses (the study's three: SDRAM bandwidth, block RAM, and SDRAM
+capacity; none uses draw-engine time, since the scan-out draws text):
+
+| Cell, columns × rows | SDRAM fetches: cells + glyphs a text row | SDRAM fetches a line | Block RAM a row buffer |
+|---|---|---|---|
+| 8 × 16, 80 × 30: today | 10 + 80 | about 6 | about 1.4 KB |
+| 8 × 8, 80 × 60 | 10 + 80 | about 11 | about 0.8 KB |
+| 6 × 11, 106 × 43 | 14 + 106 | about 11 | about 1.1 KB |
+| 16 × 32, 40 × 15: the largest cell | 5 + 160 | about 5 | about 2.6 KB |
+| 4 × 4, 160 × 120: the most cells | 20 + 160 | **about 45** | about 0.6 KB |
+| 4 × 32, 160 × 15: the narrowest, tallest | 20 + 320 | about 11 | **about 2.8 KB** |
+
+- **SDRAM bandwidth** (fetches of 16 bytes a line, a row's reads spread over its lines): at most about 45 a line
+  for a text layer, at 4×4 cells, and 90 for two, against the 335 a line the SDRAM gives
+  ([video-card-hw.md](video-card-hw.md#the-bandwidth-budget)). That is under the 160 of the owner's assumption's
+  two direct 640 layers, so any two text layers fit beside the worst-case sprites as those do. The largest cell,
+  16×32, costs less than today's 8×16.
+- **Block RAM:** a row buffer holds the visible cells (up to one more than fit, for HSCROLL) at 2 bytes each, and
+  their glyphs' rows packed at CELLW bits: at most (640 + CELLW) × CELLH bits. The largest is about 2.8 KB, so two
+  buffers a layer and both layers text take **about 11 KB**, against about 6 KB for (c2) at today's 8×16. That
+  fits the 45F's 243 KB beside the budgeted 48-80 KB, and the 25F's 126 KB too (at most about 91 KB). Rows kept a
+  byte or two each rather than packed would take up to about 21 KB (4×32 cells); packing is the card's choice, and
+  invisible to software.
+- **SDRAM capacity:** the cells and fonts are the program's handles, as now: at most 38,400 bytes of cells on a
+  640×480 screen (4×4 cells), 130,050 at the limit (255 × 255 cells), and 16 KB a font; all small beside 8 MB, and
+  within the aperture's 512 KB. The card adds none.
+
+##### Why nothing existing changes #####
+
+1. **/RESET and DP_CTRL's RESET** set every register of the card's own to 0 ([above](#video-registers)), so CELLW,
+   CELLH, COLS and ROWS start at 0 for every program and test.
+2. **Nothing writes them now.** They were reserved; the BIOS writes each layer register by name and none of these,
+   and OODOS 2.x's `VID_LAYER` writes only CONFIG, MAP, TILE, the scrolls and PALOFS. So they stay 0.
+3. **0 is today's layer, exactly:** 8×16 cells; 80 or 40 by 30; MAP read as 4,800 or 2,400 bytes and TILE at 16
+   bytes a glyph; an extent of the whole screen, so no new border shows; HSCROLL wrapping at 640 or 320 and VSCROLL at
+   480, which is what the emulator does now.
+4. **DRAWTEXT** with its flags' bits 7-3 at 0 and a height of 0-16 is today's command ([below](#commands)); the new
+   heights were refused before (`E_PARAM`), and the bits weren't used (the records in the repositories send 0 or
+   TRANSP).
+
+So a program that doesn't write the new registers sees the same frames, byte for byte, and the existing video tests
+keep passing unchanged, which the emulator's change (ooe-6502's issue 28) shows.
+
 ### Commands ###
 
 **OO-2 (decided 2026-12-02, batch 4's dispositions).** The card's own commands, in the class's range (`$20-$EF`),
@@ -2299,7 +2440,7 @@ grouped by the high nibble. Arguments are little-endian; x and y are pixels, fro
 | `$41` | COPY | +0-1 the source; +2-3 x; +4-5 y; +6-7 the destination; +8-9 x; +10-11 y; +12-13 the width; +14-15 the height | none, once copied |
 | `$42` | BLIT | COPY's, then +16 flags: bits 1-0 OP (0 copy, 1 AND, 2 OR, 3 XOR), bit 2 KEY, bit 3 EXPAND; +17 reserved, 0; +18-19 the key; +20-21 the foreground; +22-23 the background | none, once drawn |
 | `$43` | DRAWLINE | +0-1 a surface; +2-3 x0; +4-5 y0; +6-7 x1; +8-9 y1 (the four signed); +10-11 a pixel value | none, once drawn |
-| `$44` | DRAWTEXT | +0-1 a surface; +2-3 x; +4-5 y (signed); +6-7 the font's handle; +8 the glyphs' height (1-16; 0 means 16); +9 flags: bit 0 TRANSP, the background not drawn; +10-11 the foreground; +12-13 the background; +14 the count *n*; +15… *n* character codes | none, once drawn |
+| `$44` | DRAWTEXT | +0-1 a surface; +2-3 x; +4-5 y (signed); +6-7 the font's handle; +8 the glyphs' height (1-32; 0 means 16); +9 flags: bit 0 TRANSP, the background not drawn; bits 7-3 the glyphs' width (1-16; 0 means 8); +10-11 the foreground; +12-13 the background; +14 the count *n*; +15… *n* character codes | none, once drawn |
 | `$50` | VSYNC | none | none, at the start of the next vertical blank: the commands after it run after it |
 | `$70` | APPLE_CHARS | +0-3 the length, 2,048-8,192 | none; a transfer to the card opens for the IIe's character set ([Apple II modes](#apple-ii-modes)) |
 
@@ -2323,9 +2464,13 @@ The numbers in `$22-$2F`, `$32-$3F`, `$45-$4F`, `$51-$6F` and `$71-$7F` are kept
   destination pixel alone where the source's is the key; EXPAND takes an I1 source into any destination, its 1s drawn
   in the foreground and its 0s in the background (or not at all, with KEY). So a cursor, a glyph cache and a
   save-under are one command each.
-- **DRAWTEXT** draws 8-pixel-wide glyphs, left to right with no wrap, from a font laid out as the text layer's (a
-  glyph's rows top first, a byte each, the leftmost pixel in bit 7), the glyph's height in rows; up to 237 codes in a
-  record.
+- **DRAWTEXT** draws glyphs of its width and height (8×16 when both are 0, as before), left to right, a glyph's
+  width apart, with no wrap, from a font laid out as a text layer's for that cell ([the text layer's
+  cells](#the-text-layers-cells): a glyph at its code × the stride, its rows top first, 1 or 2 bytes each, the
+  leftmost pixel in bit 7); up to 237 codes in a record. A width over 16 or a height over 32 is `E_PARAM`; flags bits
+  2-1 are reserved, and software writes 0 there. *Proposed (oo-2 issue 16):* the width, and heights of 17-32; until
+  now glyphs were 8 pixels wide and 1-16 high, and the font's stride 16 bytes, which a width up to 8 and a height up
+  to 16 keep.
 - **VSYNC** is for drawing without tearing: a host queues VSYNC and then the copy of its back buffer, and the copy runs
   in the blank. Its reply is the protocol's REPLY, so a host that waits on it waits for the frame.
 - **The protocol's commands on this card:** STOP ends the draw command running, the queue's later ones then running as
@@ -2354,8 +2499,9 @@ full-resolution sprites have no bit: they are part of `$93`'s definition, as the
 **backplane.inc:** the commands `VIDEO_SURF_ALLOC`, `VIDEO_SURF_INFO`, `VIDEO_RECT_WRITE`, `VIDEO_RECT_READ`,
 `VIDEO_FILL`, `VIDEO_COPY`, `VIDEO_BLIT`, `VIDEO_DRAWLINE`, `VIDEO_DRAWTEXT`, `VIDEO_VSYNC`, `VIDEO_APPLE_CHARS`;
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
-`VIDEO_TX_TRANSP`; SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`, `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the
-features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES` (DP_FEATURES's byte 2).
+`VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
+`VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`
+(DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
@@ -4735,3 +4881,6 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    last barrier, the cautious floor for an SD card and an SSD alike. What a barrier costs differs by drive (an SSD with
    power-loss protection keeps its cache safe, one without doesn't), so OOFS's deferred descriptors (its spec's point
    53) are decided on the real drive, not on Linux's `fsync`.
+8. **The configurable text layer's choices** (oo-2 issue 16, *proposed*: [the text layer's
+   cells](#the-text-layers-cells)): the largest and smallest cell, where the settings live and how wide they are,
+   what an out-of-range shape does, and DRAWTEXT's width; the questions and their recommendations are on the issue.
