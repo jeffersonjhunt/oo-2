@@ -2158,7 +2158,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$02-$03` | | | reserved (revision 2's too) | |
 | `$04` | IEN | read/write | bit 0 vertical blank, bit 1 the line LINE, bit 2 a sprite collision | |
 | `$05` | ISR | read; write 1 to clear | the same bits, pending, each set whether IEN has it or not. While ISR AND IEN isn't 0, DP_ISR's OWN is set and the card interrupts | |
-| `$06-$07` | LINE | read/write | write: the line interrupt's line, below the mode's VTOTAL; read: the line drawn | no |
+| `$06-$07` | LINE | read/write | write: the line interrupt's line, 16 bits (VTOTAL or more never matches); read: the line drawn | no |
 | `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)); bits 3-0 COLL, the collision groups in the last collision | |
 | `$09` | SPLASH | read/write | bit 0: play the boot splash from SPLASHSRC's handle; it clears itself when the splash ends ([the splash](#boot-splash)) | at the next vertical blank |
 | `$0A-$0B` | PAL | read/write | the palette's handle | yes |
@@ -2212,6 +2212,8 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 - **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID, APBASE, MODES and MODEINFO: the
   display off (black), every handle register naming none, and the screen at entry 0, 640×480. The timing and its
   interrupts keep running with the display off. Card memory and its handles are kept (the protocol's rule).
+  **A reset in another mode** goes back to entry 0 at once, not at the next vertical blank: the beam starts again at
+  line 0 of 640×480 (decided 2026-12-17, with the emulator, ooe-6502 issue 29).
 - **In Apple IIe mode** the block can't be reached; the card follows AMODE ([below](#apple-ii-modes)).
 
 **backplane.inc** gives the registers as `VIDEO` and the name: `VIDEO_CTRL`, `VIDEO_BORDER`, `VIDEO_IEN`, `VIDEO_ISR`,
@@ -2535,6 +2537,8 @@ entries, and an entry can grow into its own reserved bytes, which read 0 on earl
   STATUS's SURFBAD is set at the vertical blank that latched it; while a direct 640 layer is shown, a line draws its
   SPRDIRECT lowest-numbered sprites, else its SPRITES. So a program, or the emulator, knows exactly what will show
   from the entry, and a program that wants more than a mode gives picks another mode or fewer layers.
+- **A direct 640 layer counts as shown,** for DIRECT and SPRDIRECT, only while it is switched on and its handle is
+  valid: with layer 0's handle bad, layer 1 is the one shown (decided 2026-12-17, with the emulator).
 - **FETCHES** is for a program or a tool that wants to judge a mix of its own; the card promises only what DIRECT,
   SPRITES and SPRDIRECT say.
 - **800×600's timing** is VESA's standard 800×600 at 60 Hz: 800 pixels shown, then 40 of front porch, 128 of sync
