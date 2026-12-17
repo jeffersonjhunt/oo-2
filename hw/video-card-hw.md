@@ -35,7 +35,7 @@ its 14):** that reading, and the LFE5U-45F planned for the OO-2's card ([below](
 | Bandwidth | About 170 MB/s from the SDRAM: **about 335 fetches of 16 bytes a line** | the interleave's 227 gone |
 | On-chip memory | the protocol's registers and rings (3 KB), the read cache, the shadows of the palette, the sprite table and the font, line buffers, the draw engine's buffers | the 32 KB splash ROM gone |
 | Pixel clock | A **Si5351A**, fitted (decided, the owner, 2026-11-20), beside the 25.175 MHz oscillator | none |
-| Outputs | **VGA** (DE-15) and **DVI over an HDMI connector**, both at 640×480 at 60 Hz | none |
+| Outputs | **VGA** (DE-15) and **DVI over an HDMI connector**, both at 640×480 at 60 Hz | *proposed:* 800×600 too |
 | Digital transmitter | TI **TFP410** (DVI, video only; decided, the owner, 2026-11-20) | none |
 | VGA DAC | The **ADV7123** (decided, the owner, 2026-11-20) | none |
 
@@ -79,9 +79,9 @@ surfaces"](design.md#card-memory-and-surfaces)), with room to spare that nothing
 
 - **The module's SDRAM:** ISSI IS42S16160B, 4 banks × 8,192 rows × 512 columns × 16 bits, 32 MB, wired to the FPGA on
   the module, so it uses none of the edge pins.
-- **Clock:** 100.7 MHz (the pixel clock × 4), CAS latency 2, bursts of 8 words. The module's speed grade and its
-  routing are to check at 100 MHz on the bench ([the prototype](#the-prototype)); at 50 MHz the bandwidth below
-  halves, and two direct 640 layers would no longer fit.
+- **Clock:** 100.7 MHz (640×480's pixel clock × 4, kept in every screen mode), CAS latency 2, bursts of 8 words.
+  The module's speed grade and its routing are to check at 100 MHz on the bench ([the prototype](#the-prototype)); at
+  50 MHz the bandwidth below halves, and two direct 640 layers would no longer fit.
 - **Refresh:** 8,192 rows every 64 ms, one AUTO REFRESH every 7.8 µs, about four a scan line.
 - **What software sees: 8 MB** (DP_MEMSIZE 128), named by handles. The card keeps a table from handle to place; a
   handle is one run of card memory (a surface's rows end to end at its pitch), which keeps the scan-out's and the
@@ -293,7 +293,9 @@ The bus is 5 V only (design.md's Backplane Signals); the FPGA's banks are 3.3 V.
 ## Display outputs
 
 **Carried (the owner's answers of 2026-11-20).** One timing, 640×480 at 60 Hz (25.175 MHz, 800 × 525), on two
-outputs from one 24-bit pixel bus:
+outputs from one 24-bit pixel bus. *Proposed (oo-2 issue 17):* 800×600 at 60 Hz (40 MHz) as a second, from the
+Si5351A, with the SDRAM kept at 100.7 MHz from the oscillator; [design.md's screen modes](design.md#screen-modes)
+has its bandwidth.
 
 ```
               ┌──────────── 24-bit RGB, DE, HSYNC, VSYNC, pixel clock ───────────┐
@@ -312,7 +314,8 @@ outputs from one 24-bit pixel bus:
 
 | Standard | Timing | Pixel clock | On the OO-2 |
 | --- | --- | --- | --- |
-| VGA, 640×480 at 60 Hz | 800 × 525 | 25.175 MHz | **Yes: the only timing** |
+| VGA, 640×480 at 60 Hz | 800 × 525 | 25.175 MHz | **Yes: the default** |
+| VESA, 800×600 at 60 Hz | 1,056 × 628 | 40 MHz | *Proposed:* [screen modes](design.md#screen-modes) |
 | XGA, 1024×768 at 60 Hz | 1,344 × 806 | 65 MHz | No: the parked LVGL GPU's mode ([future/gpu-lvgl.md](https://github.com/jeffersonjhunt/oo-2/blob/1ff07e24eccccff6f6ce8c5efac0ea2f8c895bbf/hw/future/gpu-lvgl.md)) |
 | 720p, 1080p | | 74.25, 148.5 MHz | No |
 | DVI-D | TMDS | as above | **Yes** |
@@ -333,7 +336,8 @@ outputs from one 24-bit pixel bus:
 
 - **More bandwidth, later:** a chip-down card with two SDRAMs on 32 bits (about 300 MB/s or more).
 - **4K:** out of reach: a new card.
-- **A timing-mode register** would go in the card's reserved `$46-$7E`, with a feature bit (design.md's rules).
+- **A timing-mode register** would go in the card's reserved `$46-$7E`, with a feature bit (design.md's rules):
+  *proposed* as SCREEN and SCREENS at `$46-$49` (oo-2 issue 17, [design.md](design.md#screen-modes)).
 - **The Si5351A,** fitted, and the TFP410 wired for 24 bits, so higher timings need only a bitstream.
 
 ## Discrete chips instead of the FPGA

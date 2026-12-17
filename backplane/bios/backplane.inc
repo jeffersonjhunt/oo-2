@@ -519,6 +519,8 @@ VIDEO_L1_ROWS   = VIDEO_L1 + $D
 VIDEO_SPRIMG    = VIDEO + $40          ; 2 bytes: the sprite images' handle (an entry's offset x 256 into it)
 VIDEO_SPLASHSRC = VIDEO + $42          ; 2 bytes: the boot splash's image's handle
 VIDEO_APBASE    = VIDEO + $44          ; 2 bytes, read-only: the aperture's run in card memory, 64 KB units
+VIDEO_SCREEN    = VIDEO + $46          ; the screen mode, VIDEO_SCR_*; proposed, oo-2 issue 17
+VIDEO_SCREENS   = VIDEO + $48          ; 2 bytes, read-only: bit n, the card has screen mode n
 VIDEO_ID        = VIDEO + $7F
 VIDEO_ID_V3     = $93                  ; module 9, revision 3: the OO-2's card
 VIDEO_TYPE      = $90                  ; ID's high nibble, the module: the card at any revision
@@ -552,6 +554,9 @@ VIDEO_SPRX_FULL = $80                  ; a sprite entry's byte 3 (X high) bit 7:
 VIDEO_VMODE_NATIVE = 0                 ; VMODE: the card's own layers and sprites
 VIDEO_VMODE_SNES = 1                   ; VMODE: the SNES mode, reserved (DP_FEATURES's VIDEO_F_SNES)
 VIDEO_APBASE_PAGED = $FFFF             ; APBASE on a card that maps the aperture by pages
+VIDEO_SCR_640   = 0                    ; SCREEN: 640x480 at 60 Hz, from reset
+VIDEO_SCR_800   = 1                    ; SCREEN: 800x600 at 60 Hz
+VIDEO_SCROLL_MASK = $0FFF              ; HSCROLL, VSCROLL and a sprite's X and Y: 12 bits
 VIDEO_FMT_I1    = 1                    ; surface formats: 1 bit a pixel, the leftmost in bit 7
 VIDEO_FMT_I4    = 2                    ;   4 bits, the left pixel high
 VIDEO_FMT_I8    = 3                    ;   a byte, a palette index
@@ -583,6 +588,7 @@ VIDEO_E_FORMAT  = $40                  ; the class's error: not a surface, or th
 VIDEO_F_DRAW    = $01                  ; DP_FEATURES byte 2: the draw commands and VSYNC
 VIDEO_F_APPLE   = $02                  ;   the Apple II modes
 VIDEO_F_SNES    = $04                  ;   the SNES mode: reserved, 0
+VIDEO_F_SCREENS = $08                  ;   SCREEN, SCREENS and 12-bit positions: proposed, oo-2 issue 17
 
 ; Bank 0's low RAM and system area, and who has them: the OO-2 BIOS keeps all of its RAM in the system area
 ; ($00F800-$00FFFF, BANK0_SYS): its direct page at $00F800, its code, buffers and stack, the IRQ table at IVBASE

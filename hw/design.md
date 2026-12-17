@@ -2018,12 +2018,13 @@ slots, port and frozen memory layout are the OO-1's, and oo-1 v1.0.1 keeps them.
 | The aperture | `$F00000-$F7FFFF`, 512 KB, flat: the surfaces the host holds ([below](#the-aperture)) |
 | DMA | channel 1, CARD `$09` from reset; DP_DATA takes words (WIDE) |
 | Interrupts | vectored, its entry at IVBASE + 4 × 9; the card's own vertical blank, line and collision show as DP_ISR's OWN |
-| Output | VGA timing, 640×480 at 60 Hz, for every mode, as on the OO-1 |
+| Output | 640×480 at 60 Hz from reset, as on the OO-1; 800×600 by [the screen mode](#screen-modes), *proposed* |
 | Firmware | two images in the card's flash, [the protocol's](#firmware) |
 
-The output is the OO-1's decision, kept: a single timing, 640×480 at 60 Hz, which matches the Apple II's frame rate,
-and native use mostly an OS and games, so the card has tiles and sprites. The card's hardware (the part, card memory,
-the outputs) is [video-card-hw.md](video-card-hw.md).
+The output is the OO-1's decision, kept as the default: 640×480 at 60 Hz, which matches the Apple II's frame rate,
+and native use mostly an OS and games, so the card has tiles and sprites. *Proposed (oo-2 issue 17):* a second
+timing, 800×600 at 60 Hz, chosen by a program ([screen modes](#screen-modes)); reset, the splash and the Apple II
+modes stay at 640×480. The card's hardware (the part, card memory, the outputs) is [video-card-hw.md](video-card-hw.md).
 
 ### Card memory and surfaces ###
 
@@ -2055,7 +2056,8 @@ CHECKSUM, MEM_HOST and the card's own commands take them, and the display regist
   size is pitch × height. So an I8 surface 256 wide has the OO-1's 256-byte rows, an I1 640 wide its 80, an RGB444 640
   wide its 1,280, and text's 80 cells of 2 bytes (kept as bytes, below) its 160.
 - **Sizes:** a width and a height of 1-4,096 each. The display shows surfaces up to 1,024 each way (its scroll
-  registers are 10 bits); larger ones are for drawing.
+  registers are 10 bits); larger ones are for drawing. *Proposed (oo-2 issue 17):* up to 4,096, the scroll registers
+  widened to 12 bits ([screen modes](#positions-of-12-bits)).
 - **Transparency** is the OO-1's: a layer's or sprite's pixel whose value is 0 before PALOFS is added; on RGB444,
   bit 15.
 
@@ -2155,7 +2157,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$02-$03` | | | reserved (revision 2's too) | |
 | `$04` | IEN | read/write | bit 0 vertical blank, bit 1 the line LINE, bit 2 a sprite collision | |
 | `$05` | ISR | read; write 1 to clear | the same bits, pending, each set whether IEN has it or not. While ISR AND IEN isn't 0, DP_ISR's OWN is set and the card interrupts | |
-| `$06-$07` | LINE | read/write | write: the line for the line interrupt, 0-524; read: the line being drawn | no |
+| `$06-$07` | LINE | read/write | write: the line interrupt's line, 0-524 (627 at 800×600); read: the line drawn | no |
 | `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)); bits 3-0 COLL, the collision groups in the last collision | |
 | `$09` | SPLASH | read/write | bit 0: play the boot splash from SPLASHSRC's handle; it clears itself when the splash ends ([the splash](#boot-splash)) | at the next vertical blank |
 | `$0A-$0B` | PAL | read/write | the palette's handle | yes |
@@ -2168,7 +2170,10 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$40-$41` | SPRIMG | read/write | the sprite images' handle: an entry's image is an offset into it | yes |
 | `$42-$43` | SPLASHSRC | read/write | the boot splash's handle | with SPLASH |
 | `$44-$45` | APBASE | read | where [the aperture's](#the-aperture) run starts in card memory, in 64 KB units; `$FFFF` on a card that maps the aperture by pages | |
-| `$46-$7E` | | | reserved | |
+| `$46` | SCREEN | read/write | *proposed:* [the screen mode](#screen-modes): 0 640×480 (reset), 1 800×600 | yes |
+| `$47` | | | reserved | |
+| `$48-$49` | SCREENS | read | *proposed:* the screen modes the card has, bit *n* mode *n*: `$0003` on this card | |
+| `$4A-$7E` | | | reserved | |
 | `$7F` | ID | read | `$93` | |
 
 **A layer's registers** (layer 0 at `$10`, layer 1 at `$20`):
@@ -2178,8 +2183,8 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `+$0` | CONFIG | bits 2-0 TYPE ([below](#the-layers-the-sprites-and-the-palette)); bit 3 16×16 tiles (else 8×8); bit 4 tiles at 8 bits a pixel (else 4); bit 5 a map 64 entries wide (else 32); bit 6 64 high; bit 7, text: attribute bit 7 blinks (as on the PC) instead of a bright background | no |
 | `+$1-$2` | MAP | a handle: text, the cells; tile, the map; a bitmap or mono, the image | yes |
 | `+$3-$4` | TILE | a handle: tile, the tiles; text, the font | yes |
-| `+$5-$6` | HSCROLL | 10 bits | yes |
-| `+$7-$8` | VSCROLL | 10 bits | yes |
+| `+$5-$6` | HSCROLL | 10 bits; *proposed,* 12 ([screen modes](#positions-of-12-bits)) | yes |
+| `+$7-$8` | VSCROLL | 10 bits; *proposed,* 12 | yes |
 | `+$9` | PALOFS | added to the high 4 bits of a 4-bit pixel's colour, text colours and mono pixels: any 16-colour slice of the palette | no |
 | `+$A` | CELLW | text: the cell's width, 4-16 pixels; 0 means 8 ([below](#the-text-layers-cells)) | yes |
 | `+$B` | CELLH | text: the cell's height, 4-32 lines; 0 means 16 | yes |
@@ -2193,26 +2198,31 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
   and APBASE are new; STATUS gains SURFBAD. CONFIG's types, the scroll registers and PALOFS are revision 2's.
 - **Added for the configurable text layer** (decided 2026-12-16, oo-2 issue 16): CELLW, CELLH, COLS and ROWS, in what was
   the layer's reserved `+$A-$D`; 0 in each is today's layer ([the text layer's cells](#the-text-layers-cells)).
-- **Latching.** The handle registers, the scroll registers and a text layer's CELLW, CELLH, COLS and ROWS take effect
-  at the next vertical blank (the start of line 480), so one write flips between buffers without tearing; the card
-  looks each latched handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
-- **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID and APBASE: the display off (black),
-  every handle register naming none. The timing and its interrupts keep running with the display off. Card memory
-  and its handles are kept (the protocol's rule).
+- ***Proposed* for screen modes** (oo-2 issue 17): SCREEN and SCREENS, in what was the card's reserved `$46-$49`, and
+  the scroll registers and sprite positions widened to 12 bits; SCREEN's 0 is today's timing
+  ([screen modes](#screen-modes)).
+- **Latching.** The handle registers, the scroll registers, a text layer's CELLW, CELLH, COLS and ROWS, and SCREEN take
+  effect at the next vertical blank (the start of line 480; of line 600 at 800×600), so one write flips between buffers
+  without tearing; the card looks each latched handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next
+  line drawn.
+- **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID, APBASE and SCREENS: the display off
+  (black), every handle register naming none, and (proposed) the screen at 640×480. The timing and its interrupts keep
+  running with the display off. Card memory and its handles are kept (the protocol's rule).
 - **In Apple IIe mode** the block can't be reached; the card follows AMODE ([below](#apple-ii-modes)).
 
 **backplane.inc** gives the registers as `VIDEO` and the name: `VIDEO_CTRL`, `VIDEO_BORDER`, `VIDEO_IEN`, `VIDEO_ISR`,
 `VIDEO_LINE`, `VIDEO_STATUS`, `VIDEO_SPLASH`, `VIDEO_PAL`, `VIDEO_SPRTAB`, `VIDEO_SPRCTL`, `VIDEO_VMODE`,
-`VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_ID`; the layers `VIDEO_L0` and `VIDEO_L1`, with
-`VIDEO_L0_CONFIG`, `VIDEO_L0_MAP`, `VIDEO_L0_TILE`, `VIDEO_L0_HSCROLL`, `VIDEO_L0_VSCROLL`, `VIDEO_L0_PALOFS`,
-`VIDEO_L0_CELLW`, `VIDEO_L0_CELLH`, `VIDEO_L0_COLS`, `VIDEO_L0_ROWS` and layer 1's the same (`VIDEO_L1_CONFIG`,
-`VIDEO_L1_MAP`, `VIDEO_L1_TILE`, `VIDEO_L1_HSCROLL`, `VIDEO_L1_VSCROLL`, `VIDEO_L1_PALOFS`, `VIDEO_L1_CELLW`,
-`VIDEO_L1_CELLH`, `VIDEO_L1_COLS`, `VIDEO_L1_ROWS`). The values: `VIDEO_ID_V3`, `VIDEO_TYPE`, `VIDEO_DEVICE`; CTRL's
-`VIDEO_ON_L0` and `VIDEO_ALL`; CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`, `VIDEO_BITMAP256`,
-`VIDEO_BITMAP512`, `VIDEO_MONO`, `VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`, `VIDEO_TILE8BPP`,
-`VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`, `VIDEO_IRQ_LINE`,
-`VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`; `VIDEO_SPR_FULL`,
-`VIDEO_SPRX_FULL`; `VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; the formats `VIDEO_FMT_I1`,
+`VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_SCREEN`, `VIDEO_SCREENS`, `VIDEO_ID`; the layers `VIDEO_L0`
+and `VIDEO_L1`, with `VIDEO_L0_CONFIG`, `VIDEO_L0_MAP`, `VIDEO_L0_TILE`, `VIDEO_L0_HSCROLL`, `VIDEO_L0_VSCROLL`,
+`VIDEO_L0_PALOFS`, `VIDEO_L0_CELLW`, `VIDEO_L0_CELLH`, `VIDEO_L0_COLS`, `VIDEO_L0_ROWS` and layer 1's the same
+(`VIDEO_L1_CONFIG`, `VIDEO_L1_MAP`, `VIDEO_L1_TILE`, `VIDEO_L1_HSCROLL`, `VIDEO_L1_VSCROLL`, `VIDEO_L1_PALOFS`,
+`VIDEO_L1_CELLW`, `VIDEO_L1_CELLH`, `VIDEO_L1_COLS`, `VIDEO_L1_ROWS`). The values: `VIDEO_ID_V3`, `VIDEO_TYPE`,
+`VIDEO_DEVICE`; CTRL's `VIDEO_ON_L0` and `VIDEO_ALL`; CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`,
+`VIDEO_BITMAP256`, `VIDEO_BITMAP512`, `VIDEO_MONO`, `VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`,
+`VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`,
+`VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`;
+`VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; `VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; SCREEN's
+`VIDEO_SCR_640` and `VIDEO_SCR_800`, and the 12-bit positions' `VIDEO_SCROLL_MASK`; the formats `VIDEO_FMT_I1`,
 `VIDEO_FMT_I4`, `VIDEO_FMT_I8`, `VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features
 below.
 
@@ -2235,11 +2245,15 @@ Everything here not marked as changed is the OO-1's decision (2026-10-24, and vi
 | 6 | bitmap 640 | an I8 surface, at least 640×480 | | 640×480 |
 | 7 | direct 640 | an RGB444 surface, at least 640×480: 4,096 colours, no palette | | 640×480 |
 
+*Proposed (oo-2 issue 17):* "Shown" is the 640×480 screen's; at 800×600 text, tile, mono, bitmap 640 and direct 640
+follow the screen and bitmap 256 and 512 are centred in it ([the layers at 800×600](#the-layers-in-a-mode)).
+
 - **Changed: a bitmap's rows are its surface's.** On the OO-1 each bitmap type had a fixed row (256, 1,024 or 1,280
-  bytes) from MAPBASE. Now a bitmap or mono layer reads its surface at the surface's pitch, and HSCROLL and VSCROLL
-  wrap at the surface's width and height (up to 1,024 each). A surface of the OO-1's size behaves as the OO-1's layer
-  did, with one difference: a bitmap 640 surface 640 wide has 640-byte rows (300 KB a screen, the kickoff's figure),
-  where the OO-1's had 1,024; a program that wants the OO-1's 1,024-wide scrolling allocates its surface 1,024 wide.
+  bytes) from MAPBASE. Now a bitmap or mono layer reads its surface at the surface's pitch, and HSCROLL and VSCROLL wrap
+  at the surface's width and height (up to 1,024 each; *proposed,* 4,096). A surface of the OO-1's size behaves as the
+  OO-1's layer did, with one difference: a bitmap 640 surface 640 wide has 640-byte rows (300 KB a screen, the kickoff's
+  figure), where the OO-1's had 1,024; a program that wants the OO-1's 1,024-wide scrolling allocates its surface 1,024
+  wide.
 - **Text:** the font is 256 characters of 16 bytes, the leftmost pixel in bit 7; 40 columns are doubled across. (That
   is the default: a text layer's cell, columns and rows are settings, [below](#the-text-layers-cells).) With
   CONFIG bit 7 a cell whose attribute has bit 7 set shows only its background for 16 frames in every 32 (about 1.9 Hz,
@@ -2266,32 +2280,37 @@ widened it):
 | Byte | Contents |
 |---|---|
 | 0-1 | bits 14-0: **the image's offset into SPRIMG's handle, in 256-byte units** (reaching 8 MB; on revision 2 a card address); bit 15: 8 bits a pixel |
-| 2-3 | X, 10 bits; byte 3 bit 7 FULL, counted while SPRCTL's FULL is set |
-| 4-5 | Y, 10 bits |
+| 2-3 | X, 10 bits (*proposed:* 12); byte 3 bit 7 FULL, counted while SPRCTL's FULL is set |
+| 4-5 | Y, 10 bits (*proposed:* 12) |
 | 6 | bits 0-1 H and V flip; bits 2-3 depth (0 off, 1 behind both layers, 2 between, 3 in front); bits 4-7 the collision groups |
 | 7 | bits 0-3 the palette offset; bits 4-5 the width (8, 16, 32, 64); bits 6-7 the height |
 
 - **Size and place:** a doubled sprite's pixel is 2×2 and its X and Y are in 320×240 units; a full-resolution sprite's
   (SPRCTL's FULL and its byte 3 bit 7) is 1×1, its X and Y in 640×480 units. Both wrap at 1,024, so a sprite can start
-  off the left or the top; X 640-1,023 and Y 480-1,023 are off a full-resolution screen.
+  off the left or the top; X 640-1,023 and Y 480-1,023 are off a full-resolution screen. *Proposed:* at 800×600 the
+  units are 400×300 and 800×600, and the wrap stays at 1,024 ([positions](#positions-of-12-bits)).
 - **Order and count:** on each line the card draws the 32 lowest-numbered sprites whose rows cover it, of either size,
   depth 0 not counted, and a lower number is in front. Back to front: the border or entry 0, depth-1 sprites, layer 0,
   depth-2 sprites, layer 1, depth-3 sprites. A 4-bit sprite's colour is its palette offset × 16 + the pixel; an 8-bit
-  sprite's is the pixel. Images are row by row, the left pixel high.
-- **Collisions** are found in screen pixels, 640×480: opaque pixels of two drawn sprites on one spot whose groups share
-  a bit. At the vertical blank after the frame, STATUS's COLL holds the shared groups and ISR's bit 2 is set. A doubled
-  sprite marks its four screen pixels, so two doubled sprites collide exactly as on the OO-1's first card.
+  sprite's is the pixel. Images are row by row, the left pixel high. *Proposed:* at 800×600, 16 a line while a direct
+  layer is shown ([the budget](#the-bandwidth-budget-by-mode)).
+- **Collisions** are found in screen pixels, 640×480 (800×600 in that mode): opaque pixels of two drawn sprites on one
+  spot whose groups share a bit. At the vertical blank after the frame, STATUS's COLL holds the shared groups and ISR's
+  bit 2 is set. A doubled sprite marks its four screen pixels, so two doubled sprites collide exactly as on the OO-1's
+  first card.
 - **Software writes 0** into the entry's unused bits (byte 3's bits 6-2, byte 5's bits 7-2), so a later card may give
-  them a meaning.
+  them a meaning. *Proposed:* bits 3-2 of each become the positions' high bits; byte 3's bits 6-4 and byte 5's 7-4
+  stay unused.
 
-**Where in the frame:** the vertical blank interrupt and the latching are at the start of line 480; the line interrupt
-at the start of line LINE. Changes to card memory and the palette show from the next line drawn.
+**Where in the frame:** the vertical blank interrupt and the latching are at the start of line 480 (600 at 800×600);
+the line interrupt at the start of line LINE. Changes to card memory and the palette show from the next line drawn.
 
 **The owner's assumption for the real board, carried** (2026-11-20, for the 640 layers and the full-resolution
 sprites): the card keeps up with two direct 640 layers and 32 sprites a line of either size. On the OO-2's card memory
 it is about 160 of the 335 fetches a line the SDRAM gives ([video-card-hw.md](video-card-hw.md#the-bandwidth-budget));
 the fallbacks the OO-1 recorded (one direct 640 layer at a time; a full-resolution sprite counted as two of the 32)
-change only the definition, if a board ever needs them.
+change only the definition, if a board ever needs them. At 800×600 the same layers don't fit this build's SDRAM:
+[the budget at 800×600](#the-bandwidth-budget-by-mode) proposes what that mode promises.
 
 #### The text layer's cells ####
 
@@ -2316,9 +2335,10 @@ isn't text, so a later card may give them a meaning for other types.
 - **The cell's shown width** is CELLW, doubled for text 40 as today. **The layer's extent**, in its own pixels (the
   units HSCROLL counts), is COLS × CELLW across and ROWS × CELLH down; by default 640 (320 for text 40) by 480, the
   whole screen.
-- **Out of range:** a CELLW of 1-3 or over 16, a CELLH of 1-3 or over 32, or an extent over 1,024 either way (the
-  scroll registers' reach): the layer shows nothing, as for a bad handle, and STATUS's SURFBAD is set at the
-  vertical blank that latched it. COLS and ROWS can't be out of range by themselves.
+- **Out of range:** a CELLW of 1-3 or over 16, a CELLH of 1-3 or over 32, or an extent over 1,024 either way (the scroll
+  registers' reach; *proposed,* 4,096 with [12-bit positions](#positions-of-12-bits)): the layer shows nothing, as for a
+  bad handle, and STATUS's SURFBAD is set at the vertical blank that latched it. COLS and ROWS can't be out of range by
+  themselves.
 
 **The cells (MAP's handle):** ROWS rows of COLS cells, each cell 2 bytes as now (the character, then the attribute),
 the rows one after another with nothing between them. A row is COLS × 2 bytes, and the handle must hold ROWS × COLS
@@ -2363,11 +2383,11 @@ at the extent) and clearing the row that comes in; with the defaults these are t
 | 16 × 32, the largest | 40 × 15 | 640 × 480 | 1,200 | 16,384 |
 | 4 × 4, the smallest | 160 × 120 | 640 × 480 | 38,400 | 4,096 |
 
-**Room for other modes** (oo-2 issue 17, not specified here): "as many as fit" counts the screen the card shows, so
-a layer left at 0 follows a later mode with nothing new; the 1,024 limit is the scroll registers', and grows with
-them; the 16×32 cell is for the higher resolutions (64×24 at 1,024×768). COLS and ROWS are a byte each, so a mode
-wider than 1,020 pixels with 4-pixel cells is reached by "as many as fit" or by the reserved `+$E-$F`, the mode's
-own design.
+**Room for other modes** (oo-2 issue 17, [screen modes](#screen-modes), *proposed*): "as many as fit" counts the screen
+the card shows, so a layer left at 0 follows a later mode with nothing new (100×37 at 800×600); the 1,024 limit is the
+scroll registers', and grows with them; the 16×32 cell is for the higher resolutions (64×24 at 1,024×768). COLS and ROWS
+are a byte each, so a mode wider than 1,020 pixels with 4-pixel cells is reached by "as many as fit" or by the reserved
+`+$E-$F`, the mode's own design.
 
 ##### How it fits the row glyph cache #####
 
@@ -2424,6 +2444,198 @@ capacity; none uses draw-engine time, since the scan-out draws text):
 
 So a program that doesn't write the new registers sees the same frames, byte for byte, and the existing video tests
 keep passing unchanged, which the emulator's change (ooe-6502's issue 28) shows.
+
+### Screen modes ###
+
+***Proposed*** **(oo-2 issue 17, 2026-12-17, for the owner's answers on the issue).** Two points are the owner's
+(2026-12-17, the plan's open question 4): **800×600 is the only new mode**, and sprite and scroll positions widen to
+**12 bits** (up to 4,096), so a later mode needs no second widening. The rest is proposed. Mode 0, 640×480, stays
+the default, so nothing that runs today changes ([below](#why-the-default-doesnt-change)). The emulator follows this
+(ooe-6502 issue 29); OODOS's side, the mode in `VID_OPEN`, the list and a call to change mode, is oodos issue 92.
+
+The setting is called **the screen mode** (SCREEN), not the video mode, since VMODE already chooses between the
+native layers and the SNES mode; the two are independent.
+
+#### The setting and the list ####
+
+| Register | Access | What | Latched |
+|---|---|---|---|
+| SCREEN, `$46` | read/write | the screen mode: 0 640×480 (reset), 1 800×600, the rest reserved | yes |
+| SCREENS, `$48-$49` | read | **the list:** bit *n* set, mode *n* is there; `$0003` on this card | |
+
+- **A write of a mode whose SCREENS bit is clear is ignored,** as VMODE's is; a read gives the mode last written.
+- **The list is a register,** so the ROM, a program and the monitor read it with one load, with no command and no
+  ring. What each number means is fixed here, once: a mode keeps its number, a later one takes the next, and a
+  program that knows the table knows the screen's size. A card without the feature reads 0 there (the reserved
+  rule), which a host takes as 640×480 alone; DP_FEATURES's byte 2 bit 3, SCREENS, says the same
+  ([the features](#commands)).
+- **The modes:**
+
+| Mode | Screen | Refresh | Pixel clock | Total, pixels × lines | A line | Syncs | Sprites wrap at |
+|---|---|---|---|---|---|---|---|
+| 0 | 640×480 | 59.94 Hz | 25.175 MHz | 800 × 525 | 31.78 µs | both negative | 1,024 |
+| 1 | 800×600 | 60.32 Hz | 40.000 MHz | 1,056 × 628 | 26.40 µs | both positive | 1,024 |
+| 2-15 | reserved | | | | | | |
+
+- **800×600's timing** is VESA's standard 800×600 at 60 Hz: 800 pixels shown, then 40 of front porch, 128 of sync
+  and 88 of back porch; 600 lines shown, then 1 of front porch, 4 of sync and 23 of back porch. The Si5351A, fitted,
+  makes the 40 MHz; the TFP410 (to 165 MHz) and the ADV7123 take it with room to spare
+  ([video-card-hw.md](video-card-hw.md#display-outputs)), so the card needs no new part.
+
+**When it takes effect.** SCREEN is latched at the next vertical blank, with the handles, the scrolls and a text
+layer's settings: the frame being drawn finishes in the old mode, and its vertical blank interrupt comes at the old
+mode's line (480 or 600); the blank, the syncs and the next frame are the new mode's. So a program writes SCREEN and
+whatever goes with it (a text layer's new MAP, say) in one frame, and they show together. A display may take a moment
+to lock to the new timing; that is the display's, not the card's.
+
+**What a change does.**
+
+- **No other register changes.** The layers, their handles, scrolls and text settings, the sprites, the palette, the
+  border, IEN and LINE keep their values; card memory and the handles are untouched, and nothing is cleared.
+- **What the registers mean follows the mode:** each layer covers the new screen as [below](#the-layers-in-a-mode); a
+  text layer whose COLS or ROWS is 0 counts "as many as fit" afresh; the sprites' units are the new mode's.
+- **The text layer:** at 8×16 cells with COLS and ROWS at 0, 80×30 becomes 100×37, so its MAP must hold 7,400 bytes;
+  the 4,800 of 80×30 show nothing (SURFBAD), the rule for any handle too small. So the host gives the layer its new
+  MAP in the same frame, or sets COLS and ROWS to 80 and 30, which keeps the old layer at the top left with the
+  border round it. OODOS's change-mode call does one or the other (oodos issue 92).
+- **LINE** keeps its value: a line past the mode's last (524, or 627) never matches. Its read is the line being drawn,
+  counted in the mode's own lines.
+- **The splash and the Apple II modes are 640×480's.** /RESET sets SCREEN to 0, and entering and leaving Apple IIe
+  mode are both a /RESET. A splash a program starts at 800×600 is drawn at 640×480, centred (x 80-719, y 60-539),
+  black round it.
+
+#### The layers in a mode ####
+
+Six of the eight types follow the screen: they cover it all, and a bitmap's surface must be at least the screen's size
+(a smaller one shows nothing, SURFBAD). Bitmap 256 and 512 keep their fixed size, centred both ways with the BORDER
+round them, as they are centred across at 640×480. At 800×600:
+
+| TYPE | Name | Shown at 800×600 | MAP's surface, at least |
+|---|---|---|---|
+| 0 | text 80×30 | as many cells as fit: 100×37 of 8×16, covering 800×592 | (the cells, [below](#text-at-800600)) |
+| 1 | text 40×30 | 50×37, doubled across | |
+| 2 | tile | 400×300, doubled both ways: half the screen each way, as at 640×480 | |
+| 3 | bitmap 256 | 512×480 (256×240 doubled), centred: x 144-655, y 60-539 | I8, 256×240 |
+| 4 | bitmap 512 | 512×480, centred: x 144-655, y 60-539 | I4, 512×480 |
+| 5 | mono | 800×600 | I1, 800×600 |
+| 6 | bitmap 640 | 800×600 | I8, 800×600 |
+| 7 | direct 640 | 800×600 | RGB444, 800×600 |
+
+- **The names stay:** bitmap 640 and direct 640 keep their names and backplane.inc's `VIDEO_BITMAP640` and
+  `VIDEO_DIRECT640`. What they mean is a byte a pixel, and RGB444, over the whole screen; at 640×480 that is today's.
+- **The aperture:** an I8 surface of 800×600 is 480,000 bytes, so it fits the 512 KB aperture with the console's text
+  and font beside it (about 30 KB to spare at 100×37). A direct one (960,000 bytes) doesn't, as direct 640's 600 KB
+  doesn't now: it is filled by transfers and drawn by commands. **Card memory:** 960,000 bytes of 8 MB, or about
+  1.9 MB double-buffered.
+
+<a id="text-at-800600"></a>
+
+**Text at 800×600,** with V1's cells ([the text layer's cells](#the-text-layers-cells)) and COLS and ROWS at 0:
+
+| CELLW × CELLH | Columns × rows | Covers | MAP | Font |
+|---|---|---|---|---|
+| 0 × 0, so 8 × 16 | 100 × 37 (text 40: 50 × 37) | 800 × 592 | 7,400 (3,700) | 4,096 |
+| 8 × 8 | 100 × 75 | 800 × 600 | 15,000 | 4,096 |
+| 6 × 11 | 133 × 54 | 798 × 594 | 14,364 | 4,096 |
+| 8 × 14 | 100 × 42 | 800 × 588 | 8,400 | 4,096 |
+| 16 × 32, the largest | 50 × 18 | 800 × 576 | 1,800 | 16,384 |
+| 4 × 4, the smallest | 200 × 150 | 800 × 600 | 60,000 | 4,096 |
+
+Columns stay under COLS's 255 at every cell. **The row glyph cache at 800×600,** each figure on its resource: SDRAM
+bandwidth, at most about 56 fetches a line for a text layer (4×4 cells: 25 + 200 a text row, over 4 lines), against 45
+at 640×480; block RAM, a row buffer at most about 3.5 KB (4×32 cells), so about 14 KB for two text layers' four buffers
+against about 11 KB (at most about 94 KB of the 25F's 126 KB with the budgeted 48-80); SDRAM capacity, 60,000 bytes of
+cells at most, within the aperture. The first two rows a frame shows are still read in the vertical blank, 28 lines at
+800×600: the largest pair (4×32 cells, 850 fetches) takes about 4 of them.
+
+#### The bandwidth budget by mode ####
+
+This is the SDRAM's bandwidth, counted as [video-card-hw.md](video-card-hw.md#the-bandwidth-budget) counts it, in
+fetches of 16 bytes a line. **The SDRAM keeps its 100.7 MHz clock in every mode** (from the 25.175 MHz oscillator,
+not from the pixel clock), so it gives the same 170 MB/s or so; but a line at 800×600 is shorter, 26.40 µs against
+31.78, so it gets **about 278 fetches a line** against about 335. Refresh takes about 4, and the bus's traffic at most
+about 34 (word DMA through DP_DATA at its fastest), which leaves **about 240 for the scan-out** against about 290.
+
+| What | Fetches a line at 640×480 | At 800×600 |
+|---|---|---|
+| Text, 8×16 cells (the row glyph cache) | about 6 | about 7 |
+| Tile, 8×8, 4 or 8 bits a pixel | 47 | 58: 51 tile rows and 7 bursts of map |
+| Bitmap 256 or 512 | 16 | 16 (the same size) |
+| Mono | 5 | 7 |
+| Bitmap 640, a byte a pixel | 40 | 50 |
+| Direct 640, two bytes a pixel | 80 | 100 |
+| 32 sprites of 16 pixels at 4 bits, typical | 32 | 32 |
+| 32 sprites of 64 pixels at 8 bits, the worst case | 128 | 128 |
+
+At 800×600, against about 240:
+
+| Layers and sprites | Fetches | Fits |
+|---|---|---|
+| Two direct layers, the worst-case sprites: 640×480's promise | 328 | no |
+| Two direct layers, typical sprites | 232 | yes, near the edge |
+| Direct, bitmap 640, the worst-case sprites | 278 | no |
+| Direct, tile, the worst-case sprites | 286 | no |
+| Direct, text, the worst-case sprites | 235 | yes |
+| Direct, tile, 16 worst-case sprites | 222 | yes |
+| Two bitmap 640 layers, the worst-case sprites | 228 | yes |
+| Two tile layers, the worst-case sprites | 244 | at the edge, as 640×480's worst case is (288 of about 290) |
+
+The tile layer's 7 bursts of map come once a tile row, not every line, so two tile layers' real figure is nearer
+232; the table counts them every line, as video-card-hw.md's does.
+
+**Proposed for 800×600:** at most **one direct layer** (a second shows nothing, and SURFBAD is set at the vertical
+blank that latched it), and while a direct layer is shown, **the 16 lowest-numbered sprites a line** instead of 32;
+everything else as at 640×480. These are the OO-1's recorded fallback (one direct layer at a time) and a sprite limit
+of the kind the card has already, so a program can know them and the emulator can show them exactly. 640×480's
+promise is unchanged. The draw engine gets what the scan-out leaves, as now.
+
+#### Positions of 12 bits ####
+
+**Decided (the owner, 2026-12-17):** 12 bits. **Proposed:** where the bits go, and how they wrap.
+
+- **The scrolls:** HSCROLL and VSCROLL take bits 11-0; software writes 0 in bits 15-12, and the card ignores them.
+  A layer wraps at its extent, as now, which can now be up to 4,096 each way in every mode: a bitmap or mono layer's
+  surface's width and height (a surface's largest), a text layer's COLS × CELLW and ROWS × CELLH (an extent over
+  4,096 shows nothing, SURFBAD), a tile layer's map. So the display shows surfaces up to 4,096 each way.
+- **The sprites:** X is byte 2 and byte 3's bits 3-0, Y byte 4 and byte 5's bits 3-0 (bits 3-2 of each were
+  reserved, written 0). The card takes X and Y modulo **the mode's sprite wrap**, in the modes' table: 1,024 for
+  640×480 and 800×600, so bits 11-10 change nothing there. A later mode more than 960 wide or high in the sprites'
+  units (1,024 less the largest sprite) would wrap at 4,096, and its row would say so.
+- **So one rule serves every mode:** a program that writes positions modulo 4,096 (a sprite 4 pixels off the left at
+  4,092) is right in every mode, since 4,092 modulo 1,024 is 1,020; one that writes them modulo 1,024, as today, is
+  right in every mode that wraps at 1,024, today's two included.
+
+**How today's 10-bit writes stay valid:**
+
+1. **Scrolls of 0-1,023,** bits 15-10 at 0, show the same picture. That is every write in the repositories: OODOS's
+   `GX_SCROLL` takes 0-1,023, Basic writes 0 and 440, the console keeps its own within 480 (oodos and oobasic `main`,
+   2026-12-17). A value of 1,024 or more was taken modulo 1,024 and is now modulo 4,096, which differs only where the
+   extent doesn't divide 1,024; nothing writes one.
+2. **A surface over 1,024 named by a layer** showed its first 1,024 (the emulator wraps there); now it shows whole.
+   Nothing shows one: the wider surfaces in the repositories (Basic's 2,048-wide font sheet) are drawn on, not shown.
+3. **A text extent of 1,025-4,096** showed nothing; now it shows: a refusal becomes an answer, as DRAWTEXT's new
+   heights were.
+4. **Sprites** wrap at 1,024 in both of today's modes, so OODOS's pointer ("less the hotspot, modulo 1,024") still
+   shows its hotspot at the left and top edges. A wrap at 4,096 everywhere would have put such a pointer off the right
+   or the bottom, out of sight: the reason the wrap is the mode's.
+
+#### Why the default doesn't change ####
+
+1. **/RESET and DP_CTRL's RESET set SCREEN to 0** ([video registers](#video-registers)), so every program and test
+   starts at 640×480, as do the ROM, the splash, the diagnostics and Apple IIe mode.
+2. **Nothing writes it now.** `$46-$49` were reserved; the BIOS writes each register by name, and OODOS 2.x's
+   `VID_OPEN` takes no mode until oodos issue 92 adds one, which gives an existing program 640×480 (the plan's
+   promise).
+3. **Mode 0 is today's timing exactly,** 59.94 Hz: the Apple II's frame rate, the OO-1's reason for it, and what every
+   count in frames assumes (the splash's 300 frames in 5 s, the blink's 1.9 Hz, a game's speed). 800×600 runs at
+   60.32 Hz, about 0.6 % faster.
+4. **640×480 is the one timing every DVI display must take,** and every VGA display does; 800×600 is common, not
+   required.
+5. **640×480's bandwidth promise** (two direct layers and 32 sprites of any size) holds only there
+   ([above](#the-bandwidth-budget-by-mode)).
+
+So a program that doesn't write SCREEN sees the same frames, byte for byte, and the existing video tests keep passing
+unchanged, which the emulator's change (ooe-6502 issue 29) shows.
 
 ### Commands ###
 
@@ -2492,6 +2704,7 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 0 | DRAW | the draw commands (`$4x`) and VSYNC |
 | 1 | APPLE | the Apple II modes, and APPLE_CHARS |
 | 2 | SNES | the SNES mode, VMODE's 1: **reserved**, 0 until a card has it |
+| 3 | SCREENS | *proposed* (oo-2 issue 17): [screen modes](#screen-modes): 800×600, and positions of 12 bits |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
@@ -2500,8 +2713,8 @@ full-resolution sprites have no bit: they are part of `$93`'s definition, as the
 `VIDEO_FILL`, `VIDEO_COPY`, `VIDEO_BLIT`, `VIDEO_DRAWLINE`, `VIDEO_DRAWTEXT`, `VIDEO_VSYNC`, `VIDEO_APPLE_CHARS`;
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
-`VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`
-(DP_FEATURES's byte 2).
+`VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
+`VIDEO_F_SCREENS` (DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
@@ -4884,3 +5097,6 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
 8. **The configurable text layer's choices** (oo-2 issue 16): answered by the owner on 2026-12-16, as recommended
    ([the text layer's cells](#the-text-layers-cells)): the largest cell 16x32 and the smallest 4x4, four byte
    registers at `+$A-$D`, an out-of-range shape showing nothing, a fixed font stride, and DRAWTEXT's width.
+9. **Screen modes** (oo-2 issue 17, *proposed*: [screen modes](#screen-modes)): the owner decided 800×600 as the only
+   new mode and positions of 12 bits (2026-12-17); the register, the list, the layers at 800×600, what that mode's
+   bandwidth promises and how positions wrap are for the owner's answers, on the issue.
