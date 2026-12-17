@@ -35,7 +35,7 @@ its 14):** that reading, and the LFE5U-45F planned for the OO-2's card ([below](
 | Bandwidth | About 170 MB/s from the SDRAM: **about 335 fetches of 16 bytes a line** | the interleave's 227 gone |
 | On-chip memory | the protocol's registers and rings (3 KB), the read cache, the shadows of the palette, the sprite table and the font, line buffers, the draw engine's buffers | the 32 KB splash ROM gone |
 | Pixel clock | A **Si5351A**, fitted (decided, the owner, 2026-11-20), beside the 25.175 MHz oscillator | none |
-| Outputs | **VGA** (DE-15) and **DVI over an HDMI connector**, both at 640×480 at 60 Hz | *proposed:* 800×600 too |
+| Outputs | **VGA** (DE-15) and **DVI over an HDMI connector**, both at 640×480 at 60 Hz | 800×600 too (oo-2 issue 17) |
 | Digital transmitter | TI **TFP410** (DVI, video only; decided, the owner, 2026-11-20) | none |
 | VGA DAC | The **ADV7123** (decided, the owner, 2026-11-20) | none |
 
@@ -293,9 +293,10 @@ The bus is 5 V only (design.md's Backplane Signals); the FPGA's banks are 3.3 V.
 ## Display outputs
 
 **Carried (the owner's answers of 2026-11-20).** One timing, 640×480 at 60 Hz (25.175 MHz, 800 × 525), on two
-outputs from one 24-bit pixel bus. *Proposed (oo-2 issue 17):* 800×600 at 60 Hz (40 MHz) as a second, from the
-Si5351A, with the SDRAM kept at 100.7 MHz from the oscillator; [design.md's screen modes](design.md#screen-modes)
-has its bandwidth.
+outputs from one 24-bit pixel bus. *Decided (the owner, 2026-12-17, oo-2 issue 17):* the card lists its own modes
+and a program chooses one; this card's list adds 800×600 at 60 Hz (40 MHz), from the Si5351A, with the SDRAM kept at
+100.7 MHz from the oscillator. [design.md's screen modes](design.md#screen-modes) has the list, each mode's entry and
+its bandwidth; 640×480 stays the default.
 
 ```
               ┌──────────── 24-bit RGB, DE, HSYNC, VSYNC, pixel clock ───────────┐
@@ -315,7 +316,7 @@ has its bandwidth.
 | Standard | Timing | Pixel clock | On the OO-2 |
 | --- | --- | --- | --- |
 | VGA, 640×480 at 60 Hz | 800 × 525 | 25.175 MHz | **Yes: the default** |
-| VESA, 800×600 at 60 Hz | 1,056 × 628 | 40 MHz | *Proposed:* [screen modes](design.md#screen-modes) |
+| VESA, 800×600 at 60 Hz | 1,056 × 628 | 40 MHz | **Yes:** the list's second ([screen modes](design.md#screen-modes)) |
 | XGA, 1024×768 at 60 Hz | 1,344 × 806 | 65 MHz | No: the parked LVGL GPU's mode ([future/gpu-lvgl.md](https://github.com/jeffersonjhunt/oo-2/blob/1ff07e24eccccff6f6ce8c5efac0ea2f8c895bbf/hw/future/gpu-lvgl.md)) |
 | 720p, 1080p | | 74.25, 148.5 MHz | No |
 | DVI-D | TMDS | as above | **Yes** |
@@ -336,8 +337,9 @@ has its bandwidth.
 
 - **More bandwidth, later:** a chip-down card with two SDRAMs on 32 bits (about 300 MB/s or more).
 - **4K:** out of reach: a new card.
-- **A timing-mode register** would go in the card's reserved `$46-$7E`, with a feature bit (design.md's rules):
-  *proposed* as SCREEN and SCREENS at `$46-$49` (oo-2 issue 17, [design.md](design.md#screen-modes)).
+- **The timing-mode registers** are SCREEN, the list's MODES, MODESEL and MODEINFO, at `$46-$6F`, with the feature
+  bit MODES (oo-2 issue 17, decided 2026-12-17, [design.md](design.md#screen-modes)). A later bitstream's mode is an
+  entry more in the list, with its own figures, and software finds it with nothing new.
 - **The Si5351A,** fitted, and the TFP410 wired for 24 bits, so higher timings need only a bitstream.
 
 ## Discrete chips instead of the FPGA
