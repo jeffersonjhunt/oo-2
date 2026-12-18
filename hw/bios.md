@@ -206,13 +206,11 @@ checks them: [diag.md](diag.md#the-flashs-sums)).
 - the diagnostics' memory kernels linked to run at `$00FB00` and ending below the IRQ table;
 - page 8 the splash's image, `splash/splash.bin` byte for byte at its start (version 3), and erased after it;
 - pages 9-10 the splash's sound, the build's `bootsound.bin` byte for byte from page 9's start (its "OOBS" header,
-  version 1, its lengths and its CRC-32 right, between 64 and 128 KB), and erased after it;
+  version 1, its lengths and its CRC-32 right, no more than 128 KB), and erased after it;
 - the flash update's writer linked to run at `SECBUF` and no larger;
-- the jump table (twelve entries, `BIOS_BEEP` at `$FF0024`, `BIOS_STOP` at `$FF0028` and `BIOS_APPLE` at `$FF002C`) and
-  the IRQ table are all JMLs, and the five entries frozen at OODOS 2.0 at their addresses;
-- the OS boot's parts in their pages: `os_boot` in page 1 (slot 0), `boot_find`, `boot_load` and `card_build` in pages
-  3 and 2 (slot 1), `boot_call` in page 0;
-- the Apple IIe launcher (`apple_find`, `apple_launch`) in page 2, linked in slot 1;
+- the jump table (twelve entries) and the IRQ table are all JMLs, and the entries callers use at their addresses: the
+  five frozen at OODOS 2.0, and `BIOS_BEEP` at `$FF0024` and `BIOS_STOP` at `$FF0028`;
+- `BIOS_MONITOR`'s JML goes to `j_monitor`;
 - the reset vector is the label `reset`;
 - the font is in page 3 at its label;
 - the halves interleave to the image.
