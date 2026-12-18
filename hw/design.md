@@ -4100,7 +4100,8 @@ the ROM's page 2, with the steps above in the order the bank 0 fill needs (the i
 fill, the master enable off, MODE): [hw/bios.md, "Apple IIe mode"](bios.md#apple-iie-mode). The ROM's entry for OODOS
 2.x is the jump table's `BIOS_APPLE` (`$FF002C`, PROVISIONAL), A the image or `$FF` for the first there is; the
 monitor's `I` and the Console card's switch 20 at a reset are **proposed** ways in. The kit is `oo2/0.5`, whose
-machine file fits the Disk II; ooe-6502's `test_oo2_kit_05` boots it.
+machine file fits the Disk II; ooe-6502's `test_oo2_kit_05` booted it, and today `test_oo2_kit_12` covers the
+launcher on the latest kit.
 
 ### Leaving it, and its two resets ###
 
