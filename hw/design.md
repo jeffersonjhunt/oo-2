@@ -2075,10 +2075,12 @@ layer's MAP, which is read row by row at its pitch and so must be a surface of t
 | A tile layer's MAP | the map, 32 or 64 entries each way of 2 bytes | any handle |
 | A tile layer's TILE | tile *n* at *n* × its size (32, 64, 128 or 256 bytes) | any handle |
 | A bitmap or mono layer's MAP | the image, at its pitch | a surface of the type's format, at least the size shown ([the layers](#the-layers-the-sprites-and-the-palette)) |
+| PTRIMG | the pointer's shape, at its pitch | an I4, I8 or RGB444 surface, 1-64 pixels each way ([the pointer](#the-mouse-pointer)) |
 
 A handle that doesn't exist, is too small for what its register reads, or isn't a surface of the right format where
 one is needed, shows nothing (as if the layer, the sprites or the palette were transparent), and STATUS's SURFBAD is
-set at the vertical blank that latched it.
+set at the vertical blank that latched it. PTRIMG's is the one exception: the pointer shows the card's default arrow
+instead, and SURFBAD is set ([the pointer](#the-mouse-pointer)).
 
 **Freeing what is shown.** MEM_FREE of a handle that a latched register names is done at once for commands (the name
 is free again), but the card keeps its memory until the vertical blank after which no latched register reads it, so a
@@ -2159,7 +2161,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$04` | IEN | read/write | bit 0 vertical blank, bit 1 the line LINE, bit 2 a sprite collision | |
 | `$05` | ISR | read; write 1 to clear | the same bits, pending, each set whether IEN has it or not. While ISR AND IEN isn't 0, DP_ISR's OWN is set and the card interrupts | |
 | `$06-$07` | LINE | read/write | write: the line interrupt's line, 16 bits (VTOTAL or more never matches); read: the line drawn | no |
-| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)); bits 3-0 COLL, the collision groups in the last collision | |
+| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)), or the pointer's loaded shape can't be shown ([the pointer](#the-mouse-pointer)); bits 3-0 COLL, the collision groups in the last collision | |
 | `$09` | SPLASH | read/write | bit 0: play the boot splash from SPLASHSRC's handle; it clears itself when the splash ends ([the splash](#boot-splash)) | at the next vertical blank |
 | `$0A-$0B` | PAL | read/write | the palette's handle | yes |
 | `$0C-$0D` | SPRTAB | read/write | the sprite table's handle | yes |
@@ -2167,7 +2169,14 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$0F` | VMODE | read/write | bits 1-0 the mode: 0 native; 1 [the SNES mode](#the-snes-mode-reserved), reserved. A write of a mode the card hasn't (DP_FEATURES's SNES clear) is ignored. Bits 7-2 read 0 | |
 | `$10-$1F` | layer 0 | | the layer's registers, below | |
 | `$20-$2F` | layer 1 | | the same | |
-| `$30-$3F` | | | reserved: revision 2's slots (SLOT0-SLOT3), its port (PADDR, PDATA, PSTEP, PCTL) and MEMSIZE, gone | |
+| `$30` | PTRCTL | read/write | [the mouse pointer](#the-mouse-pointer): bit 0 SHOW | yes |
+| `$31` | PTRPAL | read/write | an I4 shape's palette offset, bits 3-0 | yes |
+| `$32-$33` | PTRX | read/write | the pointer's hotspot on the screen: X, 16 bits | yes |
+| `$34-$35` | PTRY | read/write | Y, 16 bits | yes |
+| `$36` | PTRHOTX | read/write | the hotspot in the loaded shape: X | yes |
+| `$37` | PTRHOTY | read/write | Y | yes |
+| `$38-$39` | PTRIMG | read/write | the loaded shape's handle; 0 the card's default arrow | yes |
+| `$3A-$3F` | | | reserved: with `$30-$39`, revision 2's slots (SLOT0-SLOT3), its port (PADDR, PDATA, PSTEP, PCTL) and MEMSIZE, gone | |
 | `$40-$41` | SPRIMG | read/write | the sprite images' handle: an entry's image is an offset into it | yes |
 | `$42-$43` | SPLASHSRC | read/write | the boot splash's handle | with SPLASH |
 | `$44-$45` | APBASE | read | where [the aperture's](#the-aperture) run starts in card memory, in 64 KB units; `$FFFF` on a card that maps the aperture by pages | |
@@ -2215,10 +2224,13 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 - **Added for the text cursor** (oo-2 issue 23): CURCTL, CURBLINK, CURTOP, CURBOT, CURX, CURY and CURCOL, in what
   was the card's reserved `$70-$78`, under DP_FEATURES's CURSOR; 0 in each is the cursor hidden
   ([the text cursor](#the-text-cursor)).
+- **Added for the mouse pointer** (oo-2 issue 29): PTRCTL, PTRPAL, PTRX, PTRY, PTRHOTX, PTRHOTY and PTRIMG, in what
+  was the card's reserved `$30-$39` (revision 2's slots and port, gone), under DP_FEATURES's POINTER; 0 in each is the
+  pointer hidden, its shape the card's default arrow ([the mouse pointer](#the-mouse-pointer)).
 - **Latching.** The handle registers, the scroll registers, a text layer's CELLW, CELLH, COLS, ROWS, COLSHI and ROWSHI,
-  SCREEN and (oo-2 issue 23) the cursor's registers take effect at the next vertical blank (the start of the
-  mode's line HEIGHT, 480 at 640×480), so one write flips between buffers without tearing; the card looks each latched
-  handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
+  SCREEN, (oo-2 issue 23) the cursor's registers and (oo-2 issue 29) the pointer's take effect at the next vertical
+  blank (the start of the mode's line HEIGHT, 480 at 640×480), so one write flips between buffers without tearing;
+  the card looks each latched handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
 - **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID, APBASE, MODES and MODEINFO: the
   display off (black), every handle register naming none, and the screen at entry 0, 640×480. The timing and its
   interrupts keep running with the display off. Card memory and its handles are kept (the protocol's rule).
@@ -2230,6 +2242,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 `VIDEO_LINE`, `VIDEO_STATUS`, `VIDEO_SPLASH`, `VIDEO_PAL`, `VIDEO_SPRTAB`, `VIDEO_SPRCTL`, `VIDEO_VMODE`,
 `VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_SCREEN`, `VIDEO_MODES`, `VIDEO_MODESEL`, `VIDEO_MODEINFO`,
 `VIDEO_CURCTL`, `VIDEO_CURBLINK`, `VIDEO_CURTOP`, `VIDEO_CURBOT`, `VIDEO_CURX`, `VIDEO_CURY`, `VIDEO_CURCOL`,
+`VIDEO_PTRCTL`, `VIDEO_PTRPAL`, `VIDEO_PTRX`, `VIDEO_PTRY`, `VIDEO_PTRHOTX`, `VIDEO_PTRHOTY`, `VIDEO_PTRIMG`,
 `VIDEO_ID`; a mode's entry's fields `VIDEO_MI_WIDTH`, `VIDEO_MI_HEIGHT`, `VIDEO_MI_REFRESH`, `VIDEO_MI_HTOTAL`,
 `VIDEO_MI_VTOTAL`, `VIDEO_MI_PCLK`, `VIDEO_MI_FLAGS`, `VIDEO_MI_SPRWRAP`, `VIDEO_MI_DIRECT`, `VIDEO_MI_SPRITES`,
 `VIDEO_MI_SPRDIRECT`, `VIDEO_MI_FETCHES`, with `VIDEO_MI_SIZE` bytes; the layers `VIDEO_L0` and `VIDEO_L1`, with
@@ -2242,7 +2255,8 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 `VIDEO_BITMAP256`, `VIDEO_BITMAP512`, `VIDEO_MONO`, `VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`,
 `VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`,
 `VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`;
-`VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; CURCTL's `VIDEO_CUR_SHOW`, `VIDEO_CUR_L1` and `VIDEO_CUR_OWNCOL`;
+`VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; CURCTL's `VIDEO_CUR_SHOW`, `VIDEO_CUR_L1` and `VIDEO_CUR_OWNCOL`; PTRCTL's
+`VIDEO_PTR_SHOW`;
 `VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; a mode's FLAGS `VIDEO_MF_HPOS` and `VIDEO_MF_VPOS`,
 and a sprite position's bits `VIDEO_SPR_POS`; the formats `VIDEO_FMT_I1`, `VIDEO_FMT_I4`, `VIDEO_FMT_I8`,
 `VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features below.
@@ -2554,9 +2568,10 @@ the cursor is hidden at reset.
 
 **In front of what.** The cursor is drawn into its layer's pixels, so it takes the layer's place in the order
 ([sprites](#the-layers-the-sprites-and-the-palette)): it covers its own cell, and everything in front of that layer
-covers it, the depth-2 sprites and layer 1 for a cursor on layer 0, and the depth-3 sprites for either. The card has
-no hardware pointer for the mouse: OODOS's pointer is a sprite, so the sprites' rule places it (in front of the cursor
-at depth 3). A cursor pixel of index 0 shows what is behind the layer, as any transparent layer pixel does.
+covers it, the depth-2 sprites and layer 1 for a cursor on layer 0, and the depth-3 sprites for either. The card's
+[mouse pointer](#the-mouse-pointer) is in front of it all; a pointer a program draws as a sprite, as OODOS does today,
+is placed by the sprites' rule (in front of the cursor at depth 3). A cursor pixel of index 0 shows what is behind the
+layer, as any transparent layer pixel does.
 
 **Its cost on the card:** no card memory and no fetches. The scan-out compares the cell it draws with CURX and CURY
 and the line within the cell with CURTOP and CURBOT, and swaps or replaces the colours there; the registers are a few
@@ -2574,6 +2589,154 @@ the bandwidth budget don't change.
    as it does today; reading the registers back is no test, since 0 is their reset value too.
 3. **Hidden draws nothing:** with SHOW clear every pixel is the layer's own, so a program that doesn't set it sees the
    same frames, byte for byte.
+
+#### The mouse pointer ####
+
+**Added (oo-2 issue 29, the owner 2026-12-18, for OODOS 2.13):** a pointer for the mouse that the card draws by
+itself, in front of everything else on the screen, under a new feature bit, DP_FEATURES's byte 2 bit 5, POINTER
+([the features](#commands-1)). It works as the text layer's font and [the text cursor](#the-text-cursor) do: the card
+has a default, here a built-in arrow, a program may load a shape of its own, and a program that loads nothing gets
+the default. Until now OODOS has drawn its pointer as sprite 0 of a sprite table of its own (an arrow, and an
+hourglass while it is busy), made when it is first shown and freed at a program's end. With the bit, the host writes
+the mouse's place into two registers and the card does the rest. The mouse is on the USB card, and the host carries
+its place over: nothing passes between the cards. Nothing existing changes ([below](#why-the-pointer-changes-nothing)).
+
+**What the issue decided:** the place, in X and Y of 16 bits each, in the screen's pixels, written by the host; a
+hotspot; shown or hidden; a built-in default arrow; a shape slot a program loads, its colours from the palette; drawn
+always on top of the layers and the sprites; and the feature bit. **The choices numbered 1-7 below were decided by the
+owner on 2026-12-18, as recommended.**
+
+**The registers,** in what was the card's reserved `$30-$3F` (revision 2's slots and port, gone:
+[video registers](#video-registers)). They are the only free run long enough: `$70-$78` is the cursor's, and
+`$7B-$7E` are kept for [a card's firmware version](#a-cards-firmware-version-and-features). 16-bit registers take
+their value when the high byte is written, the card's rule. Every one is 0 after /RESET and DP_CTRL's RESET, so the
+pointer is hidden at reset, and its shape is the default arrow.
+
+| Offset | Name | Access | What | Reset |
+|---|---|---|---|---|
+| `$30` | PTRCTL | read/write | bit 0 SHOW: the pointer is shown (else hidden); bits 7-1 reserved, 0 | 0: hidden |
+| `$31` | PTRPAL | read/write | bits 3-0: an I4 shape's palette offset, as a 4-bit sprite's (a pixel's colour is PTRPAL × 16 + the pixel); bits 7-4 reserved, 0 | 0 |
+| `$32-$33` | PTRX | read/write | the hotspot's place on the screen: X, 0 at the left, in the screen mode's pixels | 0 |
+| `$34-$35` | PTRY | read/write | Y, 0 at the top | 0 |
+| `$36` | PTRHOTX | read/write | the hotspot in the loaded shape: X, 0 at the shape's left | 0 |
+| `$37` | PTRHOTY | read/write | Y, 0 at the shape's top | 0 |
+| `$38-$39` | PTRIMG | read/write | the loaded shape: a surface's handle. **0: the card's default arrow** | 0: the default |
+| `$3A-$3F` | | | reserved | |
+
+- **When they act (decided, 7):** every pointer register is latched at the next vertical blank, as the cursor's
+  are, so a new place and a new shape written in one frame show together, and the pointer never tears. The loaded
+  shape's pixels are read in each vertical blank too: a program that draws into the shape's surface sees the new
+  pixels from the next frame, whole. A read gives the value last written.
+- **The host keeps the place,** as it does today for the sprite: on the USB card's mouse interrupt it writes PTRX and
+  PTRY. In the mouse's absolute mode, with MAXX and MAXY set to the screen's WIDTH − 1 and HEIGHT − 1, MX and MY go
+  straight into PTRX and PTRY ([the USB card](#the-usb-card)). The pointer moves at most one frame
+  after the write, as a sprite does.
+
+**The default arrow (decided, 3)** is built into the card: no handle, no card memory, nothing to load. It is the
+arrow OODOS draws now, pixel for pixel: 8 pixels wide and 16 high, its hotspot its top left pixel
+(0, 0), its outline black and its inside white, the rest clear. In the picture, `K` is black, `W` white and `.`
+clear; the top row is row 0:
+
+```
+K.......
+KK......
+KWK.....
+KWWK....
+KWWWK...
+KWWWWK..
+KWWWWWK.
+KWWWWWWK
+KWWWWKKK
+KWKWWK..
+KK.KWWK.
+K..KWWK.
+....KWWK
+....KWWK
+.....KK.
+........
+```
+
+Its two colours are the card's own, black `$000` and white `$FFF`, not palette entries: a program that rewrites the
+palette, as a game or a picture viewer does, still sees the arrow. With PTRIMG 0 the card uses the arrow's own hotspot
+and ignores PTRHOTX and PTRHOTY, so going back to the default is one write, PTRIMG 0. *(The other choice, two palette
+indexes for the arrow, would make the default vanish in a palette whose entries are dark, or show it in a program's
+colours that no one chose for it.)*
+
+**A loaded shape** is a surface the program makes and names in PTRIMG, as a text layer's TILE names its font:
+
+- **Loading one (decided, 1):** SURF_ALLOC a surface, write its pixels (through the aperture, by MEM_WRITE or
+  RECT_WRITE, or with the draw commands), set PTRHOTX and PTRHOTY, and write its handle to PTRIMG. The card reads the
+  shape from the handle in each vertical blank and keeps the latched handle as it keeps any other
+  ([freeing what is shown](#card-memory-and-surfaces)), so a program frees it only after naming another or 0. A
+  program with two shapes (an arrow of its own and an hourglass) keeps both surfaces and switches PTRIMG and the
+  hotspot in one frame. *(The other choices: a window of pixel registers, which would take far more register space
+  than is free and be written a byte at a time; or a command that copies a surface into the card's own slot, which
+  would need the firmware running, and a second copy of what the handle already holds.)*
+- **Its format and size (decided, 2):** an **I8** surface, each pixel a palette index; an **I4** surface, each
+  pixel PTRPAL × 16 + the pixel, as a 4-bit sprite's; or an **RGB444** surface, each pixel its own colour, for a
+  shape whose colours don't follow the palette. Its width and height are the surface's, **1-64 pixels each**, as a
+  sprite's largest. The pitch is the surface's, as for any surface ([the formats](#card-memory-and-surfaces)).
+- **Transparency** is the card's rule: a pixel of 0 before PTRPAL is added, on I8 and I4; on RGB444, bit 15. A clear
+  pixel shows what is behind the pointer. Colour 0's being clear is the palette's rule for layers and sprites, so a
+  palette pixel of the pointer is never palette entry 0.
+- **Colours** are the palette's as it shows this frame, PTRPAL added on I4 and nothing else: a layer's PALOFS isn't.
+- **The hotspot** is PTRHOTX and PTRHOTY, a pixel of the shape, 0-63; a hotspot outside the shape is allowed and
+  draws the shape that far from the place, which is the program's to avoid.
+- **A shape that can't be shown (decided, 4):** a PTRIMG that names no handle, a plain handle, an I1 surface, or a
+  surface wider or higher than 64: the pointer shows the default arrow, at the arrow's hotspot, and STATUS's SURFBAD
+  is set at the vertical blank that latched it. The user never loses the pointer to a program's mistake, and the
+  program can still find it. *(The rule for every other handle register is to show nothing; for a pointer that would
+  leave a user with no way to point.)*
+
+**Where it draws (decided, 5).** The shape's top left pixel goes at (PTRX − the hotspot's X, PTRY − the hotspot's
+Y), in the screen mode's pixels, one shape pixel to one screen pixel in every mode:
+
+- **At the edges** the shape is clipped, never moved: whatever part of it falls off the screen isn't drawn. So a
+  hotspot reaches every pixel of the screen, its left and top edges included: an hourglass whose hotspot is its
+  middle (7, 7) at PTRX 0 shows its right half, its middle on the screen's first column. *(OODOS's sprite today stops
+  the hourglass's corner at 0, so its middle can't reach the screen's first 7 columns or rows.)*
+- **PTRX and PTRY are unsigned, with no wrap:** a place past the screen's right or bottom edge (PTRX of WIDTH or
+  more) shows only what of the shape reaches back onto the screen, which with a hotspot inside it is nothing. The
+  card never clamps or moves the place; the host keeps it within the screen, as the mouse's MAXX and MAXY do.
+- **The border too:** the pointer is drawn over everything the native display shows, the BORDER colour included (at
+  the sides of a centred bitmap 256 or 512, or past a text layer's extent), and over a splash a program plays.
+- **In front of everything:** the pointer is the last thing drawn, in front of the border, both layers, every
+  sprite at every depth, and the text cursor. It isn't a sprite: it isn't one of the 64, isn't counted in the
+  sprites a line (SPRITES, SPRDIRECT), and takes no part in collisions.
+
+**Screen modes and the display (decided, 6).**
+
+- **A new screen mode keeps every pointer register,** as it keeps every other register
+  ([what a change does](#screen-modes)). The place is in the new mode's pixels from the frame the mode changes, and
+  the shape keeps its size in pixels (an arrow 16 pixels high at 640×480 is 16 at 800×600). A place past the smaller
+  screen, after a change from 800×600 to 640×480, shows as the edges say until the host moves it. So a host that
+  changes mode sets the mouse's MAXX and MAXY to the new screen and moves the pointer inside it in the same frame
+  (for OODOS, its call that changes mode, oodos issue 92).
+- **Display off** (CTRL bit 0 clear): black, and no pointer. **In the Apple II modes** the native display isn't
+  drawn, so neither is the pointer; the registers keep their values, and /RESET (entering or leaving Apple IIe mode)
+  clears them.
+- **SHOW clear** hides it whatever else is set.
+
+**Its cost on the card:** the default arrow is in the logic, 16 rows of 8 pixels at 2 bits. A loaded shape is read
+in the vertical blank into a buffer of block RAM, at most 64 × 64 pixels of 12-bit colour and a clear bit, about
+6.5 KB; on a 64 × 64 RGB444 surface (8 KB) that is 512 fetches of 16 bytes, against some 15,000 in the vertical blank
+at 640×480 (45 lines of about 335) and some 7,800 at 800×600 (28 lines of about 278), beside the text layers' first
+two rows ([the row glyph cache](#how-it-fits-the-row-glyph-cache)). The scan-out reads nothing from SDRAM for it
+while it draws, so the fetches a line and each mode's figures ([the budget](#the-bandwidth-budget-by-mode)) don't
+change. The block RAM brings the most the text layers and the pointer take at 800×600 to about 21 KB, at most about
+101 KB of the 25F's 126 KB with the budgeted 48-80.
+
+<a id="why-the-pointer-changes-nothing"></a>
+
+**Why nothing existing changes:**
+
+1. **The registers were reserved,** `$30-$39`, and /RESET sets them to 0: the pointer hidden. Nothing writes them
+   now: the BIOS writes each register by name and has none of these, and OODOS 2.x draws its pointer as a sprite.
+2. **A card without the bit** (the emulator before it follows this) reads 0 there and drops writes, the reserved
+   rule, and draws no pointer. A program checks POINTER before it uses the registers, and without it draws its
+   pointer as a sprite, as it does today; reading the registers back is no test, since 0 is their reset value too.
+3. **Hidden draws nothing:** with SHOW clear every pixel is what the layers and sprites make, so a program that
+   doesn't set it sees the same frames, byte for byte.
 
 ### Screen modes ###
 
@@ -2901,6 +3064,7 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 2 | SNES | the SNES mode, VMODE's 1: **reserved**, 0 until a card has it |
 | 3 | MODES | [screen modes](#screen-modes) (oo-2 issue 17): the list of modes, SCREEN, and 16-bit positions and sizes |
 | 4 | CURSOR | [the text cursor](#the-text-cursor) (oo-2 issue 23): CURCTL, CURBLINK, CURTOP, CURBOT, CURX, CURY and CURCOL |
+| 5 | POINTER | [the mouse pointer](#the-mouse-pointer) (oo-2 issue 29): PTRCTL, PTRPAL, PTRX, PTRY, PTRHOTX, PTRHOTY and PTRIMG |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
@@ -2910,7 +3074,7 @@ full-resolution sprites have no bit: they are part of `$93`'s definition, as the
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
 `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
-`VIDEO_F_MODES`, `VIDEO_F_CURSOR` (DP_FEATURES's byte 2).
+`VIDEO_F_MODES`, `VIDEO_F_CURSOR`, `VIDEO_F_POINTER` (DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
