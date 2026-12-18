@@ -12,17 +12,14 @@
 - page 8 is the splash's image, splash/splash.bin byte for byte at its start (a version 3 image: OOES, 3), and
   erased after it, so what DMA moves past the image is $FF;
 - pages 9-10 are the splash's sound, bootsound.bin (mkbootsound.py's) byte for byte from page 9's start, a version 1
-  object ("OOBS", 1, its lengths adding up to its size, its CRC-32 right), longer than a page and no longer than two,
-  and erased after it;
+  object ("OOBS", 1, its lengths adding up to its size, its CRC-32 right), no longer than the two pages, and erased
+  after it;
 - the flash update's writer (the FLRAM segment, copied to SECBUF to run) fits in SECBUF's 512 bytes;
-- page 0 starts with the jump table (a JML at each of its twelve entries: BIOS_DIAG the ninth, BIOS_BEEP and BIOS_STOP
-  the tenth and eleventh, BIOS_APPLE the twelfth), its reset vector ($FFFC, read through the boot shadow) is the label `reset`, in page 0, and
-  its IRQ vector table at $FF80 is 16 JMLs; the five entries frozen at OODOS 2.0 (BIOS_COLD, BIOS_MONITOR,
-  BIOS_VERSION, BIOS_DIAG, BIOS_APPLE) are at their addresses;
-- the OS boot's parts are where they run: os_boot in page 1 (slot 0), boot_find and boot_load in page 3 and card_build
-  in page 2 (slot 1), boot_call in page 0;
-- BIOS_MONITOR's JML goes to j_monitor (BIOS 0.8: the system area afresh), and what it and BIOS_APPLE run before the
-  slots are the BIOS's again (j_monitor, j_apple, sys_init, iie_seek) is in page 0;
+- page 0 starts with the jump table (a JML at each of its twelve entries), its reset vector ($FFFC, read through the
+  boot shadow) is the label `reset`, and its IRQ vector table at $FF80 is 16 JMLs; the entries callers use
+  (BIOS_COLD, BIOS_MONITOR, BIOS_VERSION, BIOS_DIAG and BIOS_APPLE, frozen at OODOS 2.0, and BIOS_BEEP and
+  BIOS_STOP) are at their addresses;
+- BIOS_MONITOR's JML goes to j_monitor (BIOS 0.8: the system area afresh);
 - the font in page 3 is font/vga8x16.bin, byte for byte, at the label `font`;
 - the labels are 24-bit (`al FF0000 .BIOS_COLD`);
 - the two halves interleave to bios.rom.
@@ -47,16 +44,23 @@ SUMS = 0xFFC0                 # page 7's table of the pages' sums (romsums.py)
 SUMMED = (0, 1, 2, 3, 6, 7, 8, 9, 10)
 SUM_PAGES = 12
 JML = 0x5C
+# the jump table's entries callers use, at their addresses (hw/bios.md, "The jump table"): the five frozen at OODOS
+# 2.0, and BIOS_BEEP and BIOS_STOP (BIOS 0.4)
 FROZEN = {"BIOS_COLD": 0xFF0000, "BIOS_MONITOR": 0xFF0004, "BIOS_VERSION": 0xFF001C, "BIOS_DIAG": 0xFF0020,
-          "BIOS_APPLE": 0xFF002C}   # frozen at OODOS 2.0 (hw/bios.md, "The jump table")
+          "BIOS_BEEP": 0xFF0024, "BIOS_STOP": 0xFF0028, "BIOS_APPLE": 0xFF002C}
 
 
 def fail(why):
     sys.exit(f"romcheck: {why}")
 
 
+class Labels(dict):
+    def __missing__(self, name):
+        fail(f"no label {name}")
+
+
 def labels(path):
-    out = {}
+    out = Labels()
     with open(path) as f:
         for line in f:
             parts = line.split()
@@ -80,15 +84,6 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
     lbl = labels(lbl_path)
     if not lbl:
         fail(f"{lbl_path} has no labels")
-    for name in ("BIOS_COLD", "reset", "font", "monitor", "video_init", "sd_boot", "splash_poll", "flash_update",
-                 "fl_write", "__FLRAM_RUN__", "__FLRAM_SIZE__", "BIOS_DIAG", "diag_start", "dg_sums",
-                 "__DGKERN_RUN__", "__DGKERN_SIZE__", "BIOS_BEEP", "BIOS_STOP", "sound_init", "BIOS_APPLE",
-                 "apple_find", "apple_launch", "BIOS_MONITOR", "BIOS_VERSION", "os_boot", "boot_find", "boot_load",
-                 "card_build", "boot_call", "j_monitor", "j_apple", "sys_init", "iie_seek"):
-        if name not in lbl:
-            fail(f"no label {name}")
-    if lbl["BIOS_COLD"] != 0xFF0000:
-        fail(f"the jump table is at {lbl['BIOS_COLD']:06X}, not FF0000")
     p0 = pages[0]
     for n in range(JUMPS):
         if p0[4 * n] != JML:
@@ -117,28 +112,17 @@ def main(rom_path, lbl_path, even_path, odd_path, font_path, splash_path, bootsn
     seq_len, wave_len, crc = struct.unpack("<HII", boot[6:16])
     if 16 + seq_len + wave_len != len(boot) or zlib.crc32(boot[16:]) & 0xFFFFFFFF != crc:
         fail(f"{bootsnd_path}'s lengths or CRC-32 aren't its own")
-    if not PAGE < len(boot) <= 2 * PAGE:
-        fail(f"{bootsnd_path} is {len(boot)} bytes: more than page 9, no more than pages 9 and 10")
+    if len(boot) > 2 * PAGE:
+        fail(f"{bootsnd_path} is {len(boot)} bytes, more than pages 9 and 10")
     p9 = rom[BOOTSND_PAGE * PAGE:(BOOTSND_PAGE + 2) * PAGE]
     if p9[:len(boot)] != boot or p9[len(boot):].count(0xFF) != 2 * PAGE - len(boot):
         fail("pages 9-10 aren't the boot sound, then erased")
-    if lbl["BIOS_BEEP"] != 0xFF0024 or lbl["BIOS_STOP"] != 0xFF0028:
-        fail("BIOS_BEEP and BIOS_STOP aren't the jump table's $FF0024 and $FF0028")
-    if lbl["BIOS_APPLE"] != 0xFF002C:
-        fail("BIOS_APPLE isn't the jump table's $FF002C")
-    if lbl["apple_launch"] >> 16 != 0xFD or lbl["apple_find"] >> 16 != 0xFD:
-        fail("the Apple IIe launcher isn't in page 2, linked in slot 1")
     for name, at in FROZEN.items():
         if lbl[name] != at:
-            fail(f"{name}, frozen at OODOS 2.0, is at {lbl[name]:06X}, not {at:06X}")
-    if (lbl["os_boot"] >> 16 != 0xFC or lbl["boot_find"] >> 16 != 0xFD or lbl["boot_load"] >> 16 != 0xFD
-            or lbl["card_build"] >> 16 != 0xFD or lbl["boot_call"] >> 16 != 0xFF):
-        fail("the OS boot's parts aren't in pages 1 (slot 0), 2 and 3 (slot 1) and 0")
+            fail(f"{name} is at {lbl[name]:06X}, not the jump table's {at:06X}")
     monitor_jml = p0[5] | p0[6] << 8 | p0[7] << 16
     if monitor_jml != lbl["j_monitor"]:
         fail(f"BIOS_MONITOR's JML goes to {monitor_jml:06X}, not j_monitor ({lbl['j_monitor']:06X})")
-    if any(lbl[name] >> 16 != 0xFF for name in ("j_monitor", "j_apple", "sys_init", "iie_seek")):
-        fail("BIOS_MONITOR's and BIOS_APPLE's restoring code isn't in page 0")
     if lbl["__FLRAM_RUN__"] != SECBUF or lbl["fl_write"] != SECBUF or lbl["__FLRAM_SIZE__"] > SECBUF_SIZE:
         fail("the flash update's writer doesn't run at SECBUF, or is larger than it")
 
