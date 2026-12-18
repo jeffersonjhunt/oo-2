@@ -2216,7 +2216,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
   was the card's reserved `$70-$78`, under DP_FEATURES's CURSOR; 0 in each is the cursor hidden
   ([the text cursor](#the-text-cursor)).
 - **Latching.** The handle registers, the scroll registers, a text layer's CELLW, CELLH, COLS, ROWS, COLSHI and ROWSHI,
-  SCREEN and (Proposed, oo-2 issue 23) the cursor's registers take effect at the next vertical blank (the start of the
+  SCREEN and (oo-2 issue 23) the cursor's registers take effect at the next vertical blank (the start of the
   mode's line HEIGHT, 480 at 640×480), so one write flips between buffers without tearing; the card looks each latched
   handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
 - **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID, APBASE, MODES and MODEINFO: the
@@ -2481,9 +2481,9 @@ With the bit, a program gives the card a cell, a shape, a blink and a colour, an
 layer's cells, its scrolling and the screen mode. Nothing existing changes ([below](#why-the-cursor-changes-nothing)).
 The emulator follows this (ooe-6502 issue 40); OODOS's terminal uses it (oodos issue 125).
 
-What the issue decided is stated as decided here. Where it left a real choice, the choice below is **Proposed**, the
-recommendation, until the owner answers on the issue: where the cursor stays when the layer scrolls (1), lines past
-the cell (2), the colour at reset (3), the blink's timing (4) and when the registers act (5).
+What the issue decided is stated as decided here. The five choices it left open were decided by the owner on
+2026-12-18, as recommended: where the cursor stays when the layer scrolls (1), lines past the cell (2), the colour at
+reset (3), the blink's timing (4) and when the registers act (5).
 
 **The registers,** in what was the card's reserved `$70-$7E` ([video registers](#video-registers)). 16-bit registers
 take their value when the high byte is written, the card's rule. Every one is 0 after /RESET and DP_CTRL's RESET, so
@@ -2504,24 +2504,24 @@ the cursor is hidden at reset.
   doubled for text 40). A block is 0 to CELLH less 1 (0 and 15 on today's 8×16 cell); an underline is the bottom
   lines (14 and 15 there; 6 and 7 on an 8×8 cell). CURTOP past CURBOT draws nothing. The lines count in the cell the
   layer has, whatever CELLW and CELLH say this frame.
-- **Lines past the cell (Proposed, 2):** the cursor's lines are clipped to the cell: a line of CELLH or more isn't
+- **Lines past the cell (decided, 2):** the cursor's lines are clipped to the cell: a line of CELLH or more isn't
   drawn, and a cursor whose CURTOP is CELLH or more draws nothing. Nothing is moved or scaled, so a program that
   changes CELLH writes CURTOP and CURBOT for the new cell in the same frame (all of them are latched together, 5). An
   underline of 14-15 left set for an 8×8 cell is not drawn, which shows at once and is plain to put right; clamping
   it to the cell's last line would make a different shape that a program didn't write.
-- **The colour:** with OWNCOL clear (**Proposed, 3:** the reset value), each of the cursor's pixels takes the cell's
+- **The colour:** with OWNCOL clear (**decided, 3:** the reset value), each of the cursor's pixels takes the cell's
   other colour: a pixel showing the foreground shows the background, and one showing the background the foreground,
   both as the layer shows them (PALOFS added, and CONFIG bit 7's blink rule applied, so a cell blinked off shows its
   cursor lines in the foreground). So the cursor is seen on any cell in any palette, and the character under a block
   stays readable. With OWNCOL set, every cursor pixel is CURCOL. Either way the result is a layer pixel: a colour of
   index 0 is transparent, as any layer's 0 is.
-- **The blink (Proposed, 4):** CURBLINK counts frames of the screen mode shown, at its vertical blanks, so its rate
+- **The blink (decided, 4):** CURBLINK counts frames of the screen mode shown, at its vertical blanks, so its rate
   in seconds is CURBLINK ÷ the mode's REFRESH (16 frames is about 0.27 s at 640×480, the half-period of the
   attribute blink). The cursor has a blink counter of its own, not the attribute blink's: a write to CURCTL, CURX or
   CURY restarts it at the vertical blank that latches the write, the cursor shown for CURBLINK frames from that frame,
   so a cursor that moves as a program types is always seen. SHOW clear hides it whatever the blink. The issue
   decided frames; the counter and its restart are the choice here.
-- **When they act (Proposed, 5):** every cursor register is latched at the next vertical blank, as a text layer's
+- **When they act (decided, 5):** every cursor register is latched at the next vertical blank, as a text layer's
   scrolls, cells and handles are, so a scroll and the cursor's new row written in one frame show together. A read
   gives the value last written.
 
@@ -2530,7 +2530,7 @@ the cursor is hidden at reset.
 - **Its cell** is the one at row CURY and column CURX of the layer LAYER names, the cell whose 2 bytes are at
   (CURY × COLS + CURX) × 2 in its MAP. COLS and ROWS here are the values the layer resolves this frame: "as many as
   fit" counted for the screen mode shown, when the registers are 0.
-- **Scrolling (Proposed, 1):** the cursor moves with the scroll, as its cell does: it is drawn wherever its cell is
+- **Scrolling (decided, 1):** the cursor moves with the scroll, as its cell does: it is drawn wherever its cell is
   drawn, at every HSCROLL and VSCROLL, a pixel at a time when the scroll isn't a whole number of cells. It stays on
   the character it sits on. A console that scrolls by adding CELLH to VSCROLL, so that the row it writes into is a
   new row of the map, writes that row to CURY in the same frame, as it already tracks the row in software. *(The
