@@ -520,6 +520,13 @@ VIDEO_L1_COLS   = VIDEO_L1 + $C
 VIDEO_L1_ROWS   = VIDEO_L1 + $D
 VIDEO_L1_COLSHI = VIDEO_L1 + $E
 VIDEO_L1_ROWSHI = VIDEO_L1 + $F
+VIDEO_PTRCTL    = VIDEO + $30          ; the mouse pointer (VIDEO_F_POINTER): VIDEO_PTR_SHOW, 0 at reset; oo-2 issue 29
+VIDEO_PTRPAL    = VIDEO + $31          ;   bits 3-0: an I4 shape's palette offset
+VIDEO_PTRX      = VIDEO + $32          ;   2 bytes: the hotspot's X on the screen, in the mode's pixels
+VIDEO_PTRY      = VIDEO + $34          ;   2 bytes: its Y
+VIDEO_PTRHOTX   = VIDEO + $36          ;   the hotspot in the loaded shape: X
+VIDEO_PTRHOTY   = VIDEO + $37          ;   and Y
+VIDEO_PTRIMG    = VIDEO + $38          ;   2 bytes: the loaded shape's handle (I4, I8, RGB444; to 64x64); 0 the arrow
 VIDEO_SPRIMG    = VIDEO + $40          ; 2 bytes: the sprite images' handle (an entry's offset x 256 into it)
 VIDEO_SPLASHSRC = VIDEO + $42          ; 2 bytes: the boot splash's image's handle
 VIDEO_APBASE    = VIDEO + $44          ; 2 bytes, read-only: the aperture's run in card memory, 64 KB units
@@ -580,6 +587,7 @@ VIDEO_SPRX_FULL = $80                  ; a sprite entry's byte 3 (X high) bit 7:
 VIDEO_CUR_SHOW  = $01                  ; CURCTL: the cursor shown
 VIDEO_CUR_L1    = $02                  ; CURCTL: on layer 1 (else layer 0)
 VIDEO_CUR_OWNCOL = $04                 ; CURCTL: drawn in CURCOL (else the cell's colours swapped)
+VIDEO_PTR_SHOW  = $01                  ; PTRCTL: the pointer shown
 VIDEO_VMODE_NATIVE = 0                 ; VMODE: the card's own layers and sprites
 VIDEO_VMODE_SNES = 1                   ; VMODE: the SNES mode, reserved (DP_FEATURES's VIDEO_F_SNES)
 VIDEO_APBASE_PAGED = $FFFF             ; APBASE on a card that maps the aperture by pages
@@ -619,6 +627,7 @@ VIDEO_F_APPLE   = $02                  ;   the Apple II modes
 VIDEO_F_SNES    = $04                  ;   the SNES mode: reserved, 0
 VIDEO_F_MODES   = $08                  ;   the list of modes, SCREEN, and 16-bit positions and sizes; oo-2 issue 17
 VIDEO_F_CURSOR  = $10                  ;   the text cursor, VIDEO_CURCTL-VIDEO_CURCOL; oo-2 issue 23
+VIDEO_F_POINTER = $20                  ;   the mouse pointer, VIDEO_PTRCTL-VIDEO_PTRIMG; oo-2 issue 29
 
 ; Bank 0's low RAM and system area, and who has them: the OO-2 BIOS keeps all of its RAM in the system area
 ; ($00F800-$00FFFF, BANK0_SYS): its direct page at $00F800, its code, buffers and stack, the IRQ table at IVBASE
