@@ -2176,7 +2176,14 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$4A-$4B` | MODESEL | read/write | the entry MODEINFO shows | no |
 | `$4C-$4F` | | | reserved | |
 | `$50-$6F` | MODEINFO | read | the entry MODESEL names: [a mode's entry](#a-modes-entry) | |
-| `$70-$7E` | | | reserved | |
+| `$70` | CURCTL | read/write | [the text cursor](#the-text-cursor): bit 0 SHOW, bit 1 LAYER, bit 2 OWNCOL | yes |
+| `$71` | CURBLINK | read/write | the cursor's blink: 0 steady, else its half-period in frames | yes |
+| `$72` | CURTOP | read/write | the cursor's first line in the cell, 0-31 | yes |
+| `$73` | CURBOT | read/write | its last line, 0-31 | yes |
+| `$74-$75` | CURX | read/write | its column, 16 bits | yes |
+| `$76-$77` | CURY | read/write | its row, 16 bits | yes |
+| `$78` | CURCOL | read/write | its colour with OWNCOL, a palette index | yes |
+| `$79-$7E` | | | reserved | |
 | `$7F` | ID | read | `$93` | |
 
 **A layer's registers** (layer 0 at `$10`, layer 1 at `$20`):
@@ -2205,10 +2212,13 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 - **Added for screen modes** (decided 2026-12-17, oo-2 issue 17): SCREEN, MODES, MODESEL and MODEINFO, in what was
   the card's reserved `$46-$6F`; COLSHI and ROWSHI, in what was the layer's reserved `+$E-$F`; the scroll registers
   widened to 16 bits and sprite positions to 15. SCREEN's 0 is today's timing ([screen modes](#screen-modes)).
+- **Added for the text cursor** (oo-2 issue 23): CURCTL, CURBLINK, CURTOP, CURBOT, CURX, CURY and CURCOL, in what
+  was the card's reserved `$70-$78`, under DP_FEATURES's CURSOR; 0 in each is the cursor hidden
+  ([the text cursor](#the-text-cursor)).
 - **Latching.** The handle registers, the scroll registers, a text layer's CELLW, CELLH, COLS, ROWS, COLSHI and ROWSHI,
-  and SCREEN take effect at the next vertical blank (the start of the mode's line HEIGHT, 480 at 640×480), so one write
-  flips between buffers without tearing; the card looks each latched handle up then. CTRL, BORDER, SPRCTL, CONFIG and
-  PALOFS act from the next line drawn.
+  SCREEN and (Proposed, oo-2 issue 23) the cursor's registers take effect at the next vertical blank (the start of the
+  mode's line HEIGHT, 480 at 640×480), so one write flips between buffers without tearing; the card looks each latched
+  handle up then. CTRL, BORDER, SPRCTL, CONFIG and PALOFS act from the next line drawn.
 - **/RESET and DP_CTRL's RESET** set every register of the card's own to 0, but ID, APBASE, MODES and MODEINFO: the
   display off (black), every handle register naming none, and the screen at entry 0, 640×480. The timing and its
   interrupts keep running with the display off. Card memory and its handles are kept (the protocol's rule).
@@ -2219,6 +2229,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 **backplane.inc** gives the registers as `VIDEO` and the name: `VIDEO_CTRL`, `VIDEO_BORDER`, `VIDEO_IEN`, `VIDEO_ISR`,
 `VIDEO_LINE`, `VIDEO_STATUS`, `VIDEO_SPLASH`, `VIDEO_PAL`, `VIDEO_SPRTAB`, `VIDEO_SPRCTL`, `VIDEO_VMODE`,
 `VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_SCREEN`, `VIDEO_MODES`, `VIDEO_MODESEL`, `VIDEO_MODEINFO`,
+`VIDEO_CURCTL`, `VIDEO_CURBLINK`, `VIDEO_CURTOP`, `VIDEO_CURBOT`, `VIDEO_CURX`, `VIDEO_CURY`, `VIDEO_CURCOL`,
 `VIDEO_ID`; a mode's entry's fields `VIDEO_MI_WIDTH`, `VIDEO_MI_HEIGHT`, `VIDEO_MI_REFRESH`, `VIDEO_MI_HTOTAL`,
 `VIDEO_MI_VTOTAL`, `VIDEO_MI_PCLK`, `VIDEO_MI_FLAGS`, `VIDEO_MI_SPRWRAP`, `VIDEO_MI_DIRECT`, `VIDEO_MI_SPRITES`,
 `VIDEO_MI_SPRDIRECT`, `VIDEO_MI_FETCHES`, with `VIDEO_MI_SIZE` bytes; the layers `VIDEO_L0` and `VIDEO_L1`, with
@@ -2231,10 +2242,10 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 `VIDEO_BITMAP256`, `VIDEO_BITMAP512`, `VIDEO_MONO`, `VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`,
 `VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`,
 `VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`;
-`VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; `VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; a mode's
-FLAGS `VIDEO_MF_HPOS` and `VIDEO_MF_VPOS`, and a sprite position's bits `VIDEO_SPR_POS`; the formats `VIDEO_FMT_I1`,
-`VIDEO_FMT_I4`, `VIDEO_FMT_I8`, `VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features
-below.
+`VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; CURCTL's `VIDEO_CUR_SHOW`, `VIDEO_CUR_L1` and `VIDEO_CUR_OWNCOL`;
+`VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; a mode's FLAGS `VIDEO_MF_HPOS` and `VIDEO_MF_VPOS`,
+and a sprite position's bits `VIDEO_SPR_POS`; the formats `VIDEO_FMT_I1`, `VIDEO_FMT_I4`, `VIDEO_FMT_I8`,
+`VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features below.
 
 ### The layers, the sprites and the palette ###
 
@@ -2460,6 +2471,109 @@ capacity; none uses draw-engine time, since the scan-out draws text):
 
 So a program that doesn't write the new registers sees the same frames, byte for byte, and the existing video tests
 keep passing unchanged, which the emulator's change (ooe-6502's issue 28) shows.
+
+#### The text cursor ####
+
+**Added (oo-2 issue 23, the owner 2026-12-17, for OODOS 2.13):** a cursor the card draws on a text layer by itself,
+under a new feature bit, DP_FEATURES's byte 2 bit 4, CURSOR ([the features](#commands-1)). Until now OODOS has drawn
+its cursor as sprite 1: it works out the pixels from the cell and the font, draws the shape and blinks it on a timer.
+With the bit, a program gives the card a cell, a shape, a blink and a colour, and the card draws it, following the
+layer's cells, its scrolling and the screen mode. Nothing existing changes ([below](#why-the-cursor-changes-nothing)).
+The emulator follows this (ooe-6502 issue 40); OODOS's terminal uses it (oodos issue 125).
+
+What the issue decided is stated as decided here. Where it left a real choice, the choice below is **Proposed**, the
+recommendation, until the owner answers on the issue: where the cursor stays when the layer scrolls (1), lines past
+the cell (2), the colour at reset (3), the blink's timing (4) and when the registers act (5).
+
+**The registers,** in what was the card's reserved `$70-$7E` ([video registers](#video-registers)). 16-bit registers
+take their value when the high byte is written, the card's rule. Every one is 0 after /RESET and DP_CTRL's RESET, so
+the cursor is hidden at reset.
+
+| Offset | Name | Access | What | Reset |
+|---|---|---|---|---|
+| `$70` | CURCTL | read/write | bit 0 SHOW: the cursor is shown (else hidden); bit 1 LAYER: on layer 1 (else layer 0); bit 2 OWNCOL: drawn in CURCOL (else in the cell's colours swapped); bits 7-3 reserved, 0 | 0: hidden, layer 0, swapped colours |
+| `$71` | CURBLINK | read/write | 0: steady, no blink; 1-255: blinking, shown for this many frames and hidden for as many (the half-period) | 0: steady |
+| `$72` | CURTOP | read/write | the first of its lines in the cell, 0 at the cell's top: 0-31 | 0 |
+| `$73` | CURBOT | read/write | the last of its lines in the cell: 0-31 | 0 |
+| `$74-$75` | CURX | read/write | the column, 16 bits, 0 at the layer's left (as COLS counts) | 0 |
+| `$76-$77` | CURY | read/write | the row, 16 bits, 0 at the layer's top (as ROWS counts) | 0 |
+| `$78` | CURCOL | read/write | with OWNCOL, its colour: a palette index, taken whole (PALOFS not added) | 0 |
+| `$79-$7E` | | | reserved | |
+
+- **The shape** is the lines CURTOP to CURBOT of the cell, both included, across the cell's whole shown width (CELLW,
+  doubled for text 40). A block is 0 to CELLH less 1 (0 and 15 on today's 8×16 cell); an underline is the bottom
+  lines (14 and 15 there; 6 and 7 on an 8×8 cell). CURTOP past CURBOT draws nothing. The lines count in the cell the
+  layer has, whatever CELLW and CELLH say this frame.
+- **Lines past the cell (Proposed, 2):** the cursor's lines are clipped to the cell: a line of CELLH or more isn't
+  drawn, and a cursor whose CURTOP is CELLH or more draws nothing. Nothing is moved or scaled, so a program that
+  changes CELLH writes CURTOP and CURBOT for the new cell in the same frame (all of them are latched together, 5). An
+  underline of 14-15 left set for an 8×8 cell is not drawn, which shows at once and is plain to put right; clamping
+  it to the cell's last line would make a different shape that a program didn't write.
+- **The colour:** with OWNCOL clear (**Proposed, 3:** the reset value), each of the cursor's pixels takes the cell's
+  other colour: a pixel showing the foreground shows the background, and one showing the background the foreground,
+  both as the layer shows them (PALOFS added, and CONFIG bit 7's blink rule applied, so a cell blinked off shows its
+  cursor lines in the foreground). So the cursor is seen on any cell in any palette, and the character under a block
+  stays readable. With OWNCOL set, every cursor pixel is CURCOL. Either way the result is a layer pixel: a colour of
+  index 0 is transparent, as any layer's 0 is.
+- **The blink (Proposed, 4):** CURBLINK counts frames of the screen mode shown, at its vertical blanks, so its rate
+  in seconds is CURBLINK ÷ the mode's REFRESH (16 frames is about 0.27 s at 640×480, the half-period of the
+  attribute blink). The cursor has a blink counter of its own, not the attribute blink's: a write to CURCTL, CURX or
+  CURY restarts it at the vertical blank that latches the write, the cursor shown for CURBLINK frames from that frame,
+  so a cursor that moves as a program types is always seen. SHOW clear hides it whatever the blink. The issue
+  decided frames; the counter and its restart are the choice here.
+- **When they act (Proposed, 5):** every cursor register is latched at the next vertical blank, as a text layer's
+  scrolls, cells and handles are, so a scroll and the cursor's new row written in one frame show together. A read
+  gives the value last written.
+
+**Where it draws.** The cursor belongs to a cell of the layer's map, not to a place on the screen:
+
+- **Its cell** is the one at row CURY and column CURX of the layer LAYER names, the cell whose 2 bytes are at
+  (CURY × COLS + CURX) × 2 in its MAP. COLS and ROWS here are the values the layer resolves this frame: "as many as
+  fit" counted for the screen mode shown, when the registers are 0.
+- **Scrolling (Proposed, 1):** the cursor moves with the scroll, as its cell does: it is drawn wherever its cell is
+  drawn, at every HSCROLL and VSCROLL, a pixel at a time when the scroll isn't a whole number of cells. It stays on
+  the character it sits on. A console that scrolls by adding CELLH to VSCROLL, so that the row it writes into is a
+  new row of the map, writes that row to CURY in the same frame, as it already tracks the row in software. *(The
+  other choice, a cursor fixed to a row of the screen, would leave the text under it as the layer scrolls, and fall
+  between two rows at a scroll that isn't a whole cell.)*
+- **At the edges:** the cursor is cut exactly where its cell is cut. At the screen's right or bottom edge, a cell
+  partly shown (the extent larger than the screen, or a scroll that isn't a whole cell) shows that part of its
+  cursor. The cursor never draws into the border: where the layer's extent stops short of the screen (106 columns of 6
+  cover 636 of 640 pixels), the cursor in the last column ends where the cell does. A cell scrolled off the screen has
+  its cursor off the screen with it.
+- **Outside the layer:** a CURX of COLS or more, or a CURY of ROWS or more, isn't drawn: no wrap and no clamp, and the
+  registers keep their values, so a cursor drawn again when the layer grows to include it is where it was written.
+- **Not drawn,** too, while LAYER's layer isn't text (TYPE 0 or 1), is switched off in CTRL, or shows nothing
+  (SURFBAD), or the display is off. That isn't an error: STATUS's SURFBAD stays the layer's, and the cursor sets
+  nothing.
+- **CELLW, CELLH and the screen mode** act on the cursor only through its cell. A new cell size gives the cursor the
+  new cell's width and lines, clipped as 2 says. A new screen mode keeps every cursor register, as it keeps every other
+  register ([what a change does](#screen-modes)); a layer left at "as many as fit" recounts its columns and rows, so a
+  cursor at column 79, row 29 is still that cell's at 800×600 (now not the bottom right), and one at column 99 at
+  800×600 isn't drawn after a change back to 640×480 until the program moves it.
+
+**In front of what.** The cursor is drawn into its layer's pixels, so it takes the layer's place in the order
+([sprites](#the-layers-the-sprites-and-the-palette)): it covers its own cell, and everything in front of that layer
+covers it, the depth-2 sprites and layer 1 for a cursor on layer 0, and the depth-3 sprites for either. The card has
+no hardware pointer for the mouse: OODOS's pointer is a sprite, so the sprites' rule places it (in front of the cursor
+at depth 3). A cursor pixel of index 0 shows what is behind the layer, as any transparent layer pixel does.
+
+**Its cost on the card:** no card memory and no fetches. The scan-out compares the cell it draws with CURX and CURY
+and the line within the cell with CURTOP and CURBOT, and swaps or replaces the colours there; the registers are a few
+flip-flops beside the layer's own. So the row glyph cache's figures ([above](#how-it-fits-the-row-glyph-cache)) and
+the bandwidth budget don't change.
+
+<a id="why-the-cursor-changes-nothing"></a>
+
+**Why nothing existing changes:**
+
+1. **The registers were reserved,** `$70-$78`, and /RESET sets them to 0: the cursor hidden. Nothing writes them now:
+   the BIOS writes each register by name and has none of these, and OODOS 2.x draws its cursor as a sprite.
+2. **A card without the bit** (the emulator before ooe-6502 issue 40) reads 0 there and drops writes, the reserved
+   rule, and draws no cursor. A program checks CURSOR before it uses the registers, and without it draws its cursor
+   as it does today; reading the registers back is no test, since 0 is their reset value too.
+3. **Hidden draws nothing:** with SHOW clear every pixel is the layer's own, so a program that doesn't set it sees the
+   same frames, byte for byte.
 
 ### Screen modes ###
 
@@ -2786,6 +2900,7 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 1 | APPLE | the Apple II modes, and APPLE_CHARS |
 | 2 | SNES | the SNES mode, VMODE's 1: **reserved**, 0 until a card has it |
 | 3 | MODES | [screen modes](#screen-modes) (oo-2 issue 17): the list of modes, SCREEN, and 16-bit positions and sizes |
+| 4 | CURSOR | [the text cursor](#the-text-cursor) (oo-2 issue 23): CURCTL, CURBLINK, CURTOP, CURBOT, CURX, CURY and CURCOL |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
@@ -2795,7 +2910,7 @@ full-resolution sprites have no bit: they are part of `$93`'s definition, as the
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
 `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
-`VIDEO_F_MODES` (DP_FEATURES's byte 2).
+`VIDEO_F_MODES`, `VIDEO_F_CURSOR` (DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
