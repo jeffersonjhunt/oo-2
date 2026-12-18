@@ -2331,6 +2331,13 @@ columns and rows become settings, so a terminal's size can follow the screen and
 106×43 with a 6×11 one). Each setting's 0 is today's layer, so nothing that runs today changes
 ([below](#why-nothing-existing-changes)). The emulator follows this (ooe-6502's issue 28); OODOS's side is its own.
 
+**The feature bit** (oo-2 issue 24, the owner 2026-12-18): DP_FEATURES's byte 2 bit 4, CELLS ([the
+features](#commands-1)), says a card has these settings. A card without it (one made before them, such as the
+emulator's before ooe-6502 issue 28) draws 8×16 cells only: its `+$A-$D` are reserved, so writes there are ignored
+and reads give 0, and a text layer's cells are 8×16 whatever was written, as before issue 16. DRAWTEXT
+there draws 8-pixel glyphs 1-16 lines high. So a host that lays out its console by the font reads the bit first, and
+on a card without it keeps to 8×16 fonts; reading `+$A-$D` back is no test, since 0 is a setting's default too.
+
 **The settings** are six bytes of the layer's registers ([above](#video-registers)), reserved until now (COLSHI and
 ROWSHI were added for [screen modes](#screen-modes), oo-2 issue 17). Text 80 and text 40 (TYPE 0 and 1) read them; the
 other types ignore them, and software writes 0 there for a layer that isn't text, so a later card may give them a
@@ -2786,6 +2793,7 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 1 | APPLE | the Apple II modes, and APPLE_CHARS |
 | 2 | SNES | the SNES mode, VMODE's 1: **reserved**, 0 until a card has it |
 | 3 | MODES | [screen modes](#screen-modes) (oo-2 issue 17): the list of modes, SCREEN, and 16-bit positions and sizes |
+| 4 | CELLS | [the text layer's cells](#the-text-layers-cells) (oo-2 issues 16 and 24): a text layer's CELLW, CELLH, COLS and ROWS, and DRAWTEXT's widths and heights of 17-32 |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
@@ -2795,7 +2803,7 @@ full-resolution sprites have no bit: they are part of `$93`'s definition, as the
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
 `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
-`VIDEO_F_MODES` (DP_FEATURES's byte 2).
+`VIDEO_F_MODES`, `VIDEO_F_CELLS` (DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
