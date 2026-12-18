@@ -2603,8 +2603,8 @@ its place over: nothing passes between the cards. Nothing existing changes ([bel
 
 **What the issue decided:** the place, in X and Y of 16 bits each, in the screen's pixels, written by the host; a
 hotspot; shown or hidden; a built-in default arrow; a shape slot a program loads, its colours from the palette; drawn
-always on top of the layers and the sprites; and the feature bit. **What is proposed here, each recommended, for the
-owner:** the choices numbered 1-7 below, marked *Proposed*.
+always on top of the layers and the sprites; and the feature bit. **The choices numbered 1-7 below were decided by the
+owner on 2026-12-18, as recommended.**
 
 **The registers,** in what was the card's reserved `$30-$3F` (revision 2's slots and port, gone:
 [video registers](#video-registers)). They are the only free run long enough: `$70-$78` is the cursor's, and
@@ -2623,7 +2623,7 @@ pointer is hidden at reset, and its shape is the default arrow.
 | `$38-$39` | PTRIMG | read/write | the loaded shape: a surface's handle. **0: the card's default arrow** | 0: the default |
 | `$3A-$3F` | | | reserved | |
 
-- **When they act (*Proposed*, 7):** every pointer register is latched at the next vertical blank, as the cursor's
+- **When they act (decided, 7):** every pointer register is latched at the next vertical blank, as the cursor's
   are, so a new place and a new shape written in one frame show together, and the pointer never tears. The loaded
   shape's pixels are read in each vertical blank too: a program that draws into the shape's surface sees the new
   pixels from the next frame, whole. A read gives the value last written.
@@ -2632,7 +2632,7 @@ pointer is hidden at reset, and its shape is the default arrow.
   straight into PTRX and PTRY ([the USB card](#the-usb-card)). The pointer moves at most one frame
   after the write, as a sprite does.
 
-**The default arrow (*Proposed*, 3)** is built into the card: no handle, no card memory, nothing to load. It is the
+**The default arrow (decided, 3)** is built into the card: no handle, no card memory, nothing to load. It is the
 arrow OODOS draws now, pixel for pixel: 8 pixels wide and 16 high, its hotspot its top left pixel
 (0, 0), its outline black and its inside white, the rest clear. In the picture, `K` is black, `W` white and `.`
 clear; the top row is row 0:
@@ -2664,7 +2664,7 @@ colours that no one chose for it.)*
 
 **A loaded shape** is a surface the program makes and names in PTRIMG, as a text layer's TILE names its font:
 
-- **Loading one (*Proposed*, 1):** SURF_ALLOC a surface, write its pixels (through the aperture, by MEM_WRITE or
+- **Loading one (decided, 1):** SURF_ALLOC a surface, write its pixels (through the aperture, by MEM_WRITE or
   RECT_WRITE, or with the draw commands), set PTRHOTX and PTRHOTY, and write its handle to PTRIMG. The card reads the
   shape from the handle in each vertical blank and keeps the latched handle as it keeps any other
   ([freeing what is shown](#card-memory-and-surfaces)), so a program frees it only after naming another or 0. A
@@ -2672,7 +2672,7 @@ colours that no one chose for it.)*
   hotspot in one frame. *(The other choices: a window of pixel registers, which would take far more register space
   than is free and be written a byte at a time; or a command that copies a surface into the card's own slot, which
   would need the firmware running, and a second copy of what the handle already holds.)*
-- **Its format and size (*Proposed*, 2):** an **I8** surface, each pixel a palette index; an **I4** surface, each
+- **Its format and size (decided, 2):** an **I8** surface, each pixel a palette index; an **I4** surface, each
   pixel PTRPAL × 16 + the pixel, as a 4-bit sprite's; or an **RGB444** surface, each pixel its own colour, for a
   shape whose colours don't follow the palette. Its width and height are the surface's, **1-64 pixels each**, as a
   sprite's largest. The pitch is the surface's, as for any surface ([the formats](#card-memory-and-surfaces)).
@@ -2682,13 +2682,13 @@ colours that no one chose for it.)*
 - **Colours** are the palette's as it shows this frame, PTRPAL added on I4 and nothing else: a layer's PALOFS isn't.
 - **The hotspot** is PTRHOTX and PTRHOTY, a pixel of the shape, 0-63; a hotspot outside the shape is allowed and
   draws the shape that far from the place, which is the program's to avoid.
-- **A shape that can't be shown (*Proposed*, 4):** a PTRIMG that names no handle, a plain handle, an I1 surface, or a
+- **A shape that can't be shown (decided, 4):** a PTRIMG that names no handle, a plain handle, an I1 surface, or a
   surface wider or higher than 64: the pointer shows the default arrow, at the arrow's hotspot, and STATUS's SURFBAD
   is set at the vertical blank that latched it. The user never loses the pointer to a program's mistake, and the
   program can still find it. *(The rule for every other handle register is to show nothing; for a pointer that would
   leave a user with no way to point.)*
 
-**Where it draws (*Proposed*, 5).** The shape's top left pixel goes at (PTRX − the hotspot's X, PTRY − the hotspot's
+**Where it draws (decided, 5).** The shape's top left pixel goes at (PTRX − the hotspot's X, PTRY − the hotspot's
 Y), in the screen mode's pixels, one shape pixel to one screen pixel in every mode:
 
 - **At the edges** the shape is clipped, never moved: whatever part of it falls off the screen isn't drawn. So a
@@ -2704,7 +2704,7 @@ Y), in the screen mode's pixels, one shape pixel to one screen pixel in every mo
   sprite at every depth, and the text cursor. It isn't a sprite: it isn't one of the 64, isn't counted in the
   sprites a line (SPRITES, SPRDIRECT), and takes no part in collisions.
 
-**Screen modes and the display (*Proposed*, 6).**
+**Screen modes and the display (decided, 6).**
 
 - **A new screen mode keeps every pointer register,** as it keeps every other register
   ([what a change does](#screen-modes)). The place is in the new mode's pixels from the frame the mode changes, and
