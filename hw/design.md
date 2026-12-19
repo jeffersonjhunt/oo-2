@@ -5204,7 +5204,7 @@ joyports  name=joysticks  via=via                              # on PA0-4 and PB
 usb       B000-B07F  space=io  name=usb  irq  rev=2  fw=1.1    # ID $B2: four gamepads; firmware 1.1, the card's own Caps Lock
 disk2     C000-C07F  space=io  name=disk2                      # slot 6 in Apple IIe mode
 console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
-# ooap    5000-5FFF  space=io  name=ooap  irq  drq             # ID $51, when its model is built
+ooap      5000-5FFF  space=io  name=ooap  irq  drq  engine=hle  hz=25000000  # ID $51: fitted only with the emulator's OO-AP switch on
 ```
 
 A register card's line maps its first 128 bytes, the OO-1's block, so the rest of its 4 KB reads `$FF` as the
@@ -5226,7 +5226,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 | `sd`, `usb`, `console` with `rev=2`; `usb` with `fw=` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs; `usb`'s `fw=1.0` or `fw=1.1` the firmware (without it, the unversioned card of the kits before `oo2/0.11`) |
 | `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
 | `disk2`, `via6522`, `joyports` | as written | nothing but the addresses |
-| `ooap` | none | **a new device type** ([the OO-AP's emulator spec](expansion/ooap-emulator-spec.md)), later |
+| `ooap ... engine=hle hz=` | ooe-6502's model of the OO-AP (APE1), `engine=hle` its high-level model, `hz=` the card's clock | **in the kit since `oo2/0.13`** (BIOS 0.13, ooap's plan APO2): the card is optional, so the emulator fits the line only when its OO-AP switch is on, off by default (the owner, 2026-12-06); with it off, module 5 is empty |
 
 ### The kit ###
 

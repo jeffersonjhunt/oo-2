@@ -10,6 +10,10 @@
 # It is the spec's text. The sound card's (`dpsound`) is in since BIOS 0.4 (kit oo2/0.4), which plays the splash's
 # sound on it; the Disk II's (`disk2`) since BIOS 0.5 (kit oo2/0.5), whose launcher enters Apple IIe mode, where it is
 # slot 6 (hw/design.md's order of work, item 7).
+#
+# The OO-AP's (`ooap`, the math coprocessor) is in since BIOS 0.13 (kit oo2/0.13). The card is optional: the emulator
+# fits it only when its OO-AP switch is on, and it is off by default, so module 5 is empty unless it is asked for (the
+# owner, 2026-12-06; ooap's plan, APO2 and APE6). `engine=hle` is the emulator's model of it; `hz=` its own clock.
 
 cpu          w65c816s
 northbridge  oo2  rng_chip=locked              # ID $D5 at $F8D000; add `bootsel` to start from RAM
@@ -48,4 +52,4 @@ joyports  name=joysticks  via=via                              # on PA0-4 and PB
 usb       B000-B07F  space=io  name=usb  irq  rev=2  fw=1.1    # ID $B2: four gamepads; firmware 1.1, the card's own Caps Lock
 disk2     C000-C07F  space=io  name=disk2                      # ID $C1: slot 6 in Apple IIe mode
 console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
-# ooap    5000-5FFF  space=io  name=ooap  irq  drq             # ID $51, when its model is built
+ooap      5000-5FFF  space=io  name=ooap  irq  drq  engine=hle  hz=25000000  # ID $51: fitted only with the emulator's OO-AP switch on
