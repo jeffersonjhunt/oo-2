@@ -39,10 +39,11 @@
 ; light and KBCFG's bit 6; the owner, 2026-12-05), is oo2/0.10; BIOS 0.11's, with the USB card back at $B2 and its
 ; Caps Lock a firmware feature (firmware 1.1, LOCKS; revision 3 withdrawn, the owner, 2026-12-05), every card taken at
 ; its revision or later, is oo2/0.11; BIOS 0.12's, with the monitor's dump stopping at FFFFFF (a dump to FFFFFF
-; started again from 000000; the owner, 2026-12-07), is oo2/0.12.
+; started again from 000000; the owner, 2026-12-07), is oo2/0.12; BIOS 0.13's, the same code with the OO-AP's line in
+; the machine file (fitted only with the emulator's OO-AP switch on; ooap's plan, APO2), is oo2/0.13.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 12
-.define BIOS_TITLE "OO-2 BIOS 0.12"
+BIOS_MINOR      = 13
+.define BIOS_TITLE "OO-2 BIOS 0.13"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies

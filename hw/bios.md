@@ -23,6 +23,8 @@ card's revision 3, `$B3`, whose Caps Lock is the card's own, read and set by KBC
 back at `$B2`, whose Caps Lock is now its firmware's feature (firmware 1.1, LOCKS), and takes every card at its
 revision or later ([decision 37](#bios-011-usb-fw)); the kit is `oo2/0.11`. BIOS 0.12 fixes the monitor's dump,
 which started again from `000000` after a dump to `FFFFFF` ([decision 41](#bios-012-dump-wrap)); the kit is `oo2/0.12`.
+BIOS 0.13 is 0.12's code, for a kit whose machine file has the OO-AP's line ([decision 43](#bios-013-ooap)); the kit
+is `oo2/0.13`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -183,6 +185,15 @@ data from 000000"):
     under the others'. After a dump to `FFFFFF` the address is `000000`, so `.` goes on from `000000`. A deposit
     past `FFFFFF` (`FFFFFF: 01 02`) goes on at `000000`, as the address wraps: it was never a loop, and is kept.
 42. The kit is `oo2/0.12`; the banner says "OO-2 BIOS 0.12". `oo2/0.1` to `oo2/0.11` stay as they are.
+
+<a id="bios-013-ooap"></a>BIOS 0.13's (ooap's plan, APO2; the scope the owner agreed on 2026-12-19, "OO-AP scope
+agreed"):
+
+43. **The OO-AP in the machine file:** `machine/oo-2.machine`'s `ooap` line, a comment until now, is
+    `ooap 5000-5FFF space=io name=ooap irq drq engine=hle hz=25000000`. The card is optional (the owner, 2026-12-06):
+    the emulator fits it only when its OO-AP switch is on, and the switch is off by default, so module 5 is empty and
+    the machine is 0.12's unless the card is asked for. The ROM's code is 0.12's; only the version moves, so the kit,
+    `oo2/0.13`, has a version of its own. The banner says "OO-2 BIOS 0.13". `oo2/0.1` to `oo2/0.12` stay as they are.
 
 ## The build
 
@@ -368,7 +379,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.12", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS 0.13", on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name (by its type and a revision at least the ROM's, decision 38). A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
