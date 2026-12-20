@@ -195,6 +195,15 @@ agreed"):
     the machine is 0.12's unless the card is asked for. The ROM's code is 0.12's; only the version moves, so the kit,
     `oo2/0.13`, has a version of its own. The banner says "OO-2 BIOS 0.13". `oo2/0.1` to `oo2/0.12` stay as they are.
 
+<a id="bios-014-usb-fw12"></a>BIOS 0.14's (the owner, 2026-12-20, oo-2 issue 34: "Caps Lock is the keyboard's and the
+computer's, not the USB card's"):
+
+44. **The USB card's firmware 1.2 in the machine file:** the `usb` line is `rev=2 fw=1.2`, the card with no Caps Lock
+    of its own ([design.md](design.md#the-usb-cards-firmware)): letters cooked by Shift alone, the Caps Lock key a
+    key, LEDS's bit 1 only a light. The ROM never touched LOCKS or LEDS (decision 39), so its code is 0.13's; only
+    the version moves, so the kit, `oo2/0.14`, has a version of its own. The banner says "OO-2 BIOS 0.14". `oo2/0.1`
+    to `oo2/0.13` stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `boot.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`,

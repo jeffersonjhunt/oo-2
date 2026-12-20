@@ -4323,7 +4323,7 @@ register cards, not on the device protocol; the USB card keeps the game port and
 | `$02` | MODS | read | the modifiers held now, in USB HID bit order (left Ctrl, Shift, Alt, GUI, then the right ones) |
 | `$03` | EVCOUNT | read | bytes waiting in the raw event FIFO (stops at 255) |
 | `$04` | EVENT | read | raw events, two bytes each: the USB HID usage, then flags (bit 7 a release). The modifiers come as keys too (`$E0-$E7`) |
-| `$05` | LEDS | write | bit 0 Num Lock, bit 1 Caps Lock, bit 2 Scroll Lock. **With firmware 1.1's Caps Lock** (feature bit 0, [below](#the-usb-cards-firmware)) bit 1 is ignored: Caps Lock's light is the card's |
+| `$05` | LEDS | write | bit 0 Num Lock, bit 1 Caps Lock, bit 2 Scroll Lock: the lights, lit as written. **With firmware 1.1's Caps Lock** (feature bit 0, [below](#the-usb-cards-firmware)) bit 1 is ignored: Caps Lock's light is the card's |
 | `$06` | REPEAT | read/write | KEY's repeat: bits 0-3 the rate, bits 4-5 the delay |
 | `$07` | KBCFG | read/write | bits 0-3 the layout (0 US); bits 4-6 reserved, write 0; bit 7 Pause/Break pulls /NMI |
 | `$08` | LOCKS | read/write | **with firmware 1.1's Caps Lock** (feature bit 0, [below](#the-usb-cards-firmware)): bit 0 Caps Lock: read, 1 when it is on; written, sets it, and its light with it. Bits 1-7 reserved (read 0, write 0). Without the feature it reads `$FF` and drops writes |
@@ -4368,7 +4368,7 @@ register cards, not on the device protocol; the USB card keeps the game port and
 | `$48` | PADS | read | bit n: pad n is connected. Pads take the lowest free number as they are plugged in, and keep it until they go |
 | `$7C` | FWMAJ | read | the firmware's major version ([a card's firmware](#a-cards-firmware-version-and-features)): 1 from firmware 1.0; `$FF` on a card whose firmware predates the registers |
 | `$7D` | FWMIN | read | its minor version |
-| `$7E` | FWFEAT | read | the firmware's features: bit 0 `USB_FW_CAPS`, Caps Lock ([below](#the-usb-cards-firmware)); bits 1-6 0; bit 7 reserved, 0 |
+| `$7E` | FWFEAT | read | the firmware's features: bit 0 `USB_FW_CAPS`, firmware 1.1's Caps Lock in the card ([below](#the-usb-cards-firmware)); bits 1-6 0; bit 7 reserved, 0 |
 | `$7F` | ID | read | **`$B2`**: module B, revision 2, the OO-2's (the gamepads; the OO-1's was `$B1`), with every firmware |
 
 A pad that isn't one of these (an analogue stick, more buttons) is read by its d-pad or left stick as the four
@@ -4379,7 +4379,10 @@ directions and its first twelve buttons in this order; a full HID report for it 
 - KEY holds one character, as on the Apple: a new one replaces it, read or not. It follows the Apple keyboard's
   conventions in native mode too: the arrows `$08`, `$15`, `$0A` and `$0B`, Delete `$7F`, Ctrl with `$40-$5F` or a
   letter giving `$00-$1F` (and with `` ` `` `{` `|` `}` `~`, as a terminal cooks them: Ctrl-`` ` `` is NUL, Ctrl-`{`
-  ESC). Caps Lock acts on letters only, Shift undoes it, and it is on at power-up, as a IIe is usually left.
+  ESC). Letters are cooked by Shift: `a` is `a`, Shift-`a` is `A`. Caps Lock is the computer's, not the card's
+  (firmware 1.2, [below](#the-usb-cards-firmware)): its key reaches the computer as a key like any other, and its
+  light is LEDS's bit 1, lit when the computer writes it. (Firmware 1.0 and 1.1, and the unversioned card, kept a
+  Caps Lock of their own: below.)
 - REPEAT: the last character key repeats while held, after (bits 4-5 + 1) × 250 ms, every (bits 0-3 + 1) × 33 ms;
   `$10` at reset, 500 ms then 30 a second.
 - The raw event FIFO holds 128 bytes (64 events); when it is full a new event is dropped whole, so pairs never split.
@@ -4387,25 +4390,41 @@ directions and its first twelve buttons in this order; a full HID report for it 
 - An event sets its ISR bit whether IEN has it or not; the card's interrupt is ISR AND IEN. A key's press or release
   sets the key bit even when the FIFO has no room, and so does a repeat.
 - /RESET puts back what the CPU programs (LEDS, REPEAT, KBCFG, MCTRL, MAXX and MAXY, IEN, ISR) and empties the FIFO.
-  The keys held, Caps Lock, the mouse's position, the pads and the game port are the host's and carry on (so with
-  firmware 1.1's Caps Lock, LOCKS reads as it was, and its light stays as it was).
+  The keys held, the mouse's position, the pads and the game port are the host's and carry on (so do the Caps Lock
+  of firmware 1.1 and earlier: with 1.1's, LOCKS reads as it was, and its light stays as it was).
 - Key changes reach the card at the keyboard's USB polling interval, one each 8 ms, so a burst of keys arrives as
   separate presses.
 
 <a id="the-usb-cards-firmware"></a><a id="caps-lock-revision-3"></a>**The USB card's firmware, and Caps Lock** (**OO-2
 (decided 2026-12-05,** the owner's "as recommended": [plans/firmware-versions.md](https://github.com/jeffersonjhunt/oo-2/blob/1cc53a5dc7d252a232af5ccad74060defad900c2/hw/plans/firmware-versions.md), which
-redoes [plans/usb-caps.md](https://github.com/jeffersonjhunt/oo-2/blob/6b3c43824683c97638d0314ef97d77b1adec3611/hw/plans/usb-caps.md)). Caps Lock is the card's alone, on at power-up and toggled by its key.
-Before firmware 1.1 it was never readable, and its light was LEDS's bit 1, which software wrote and which reset to 0,
-so the light and the state disagreed from power-up and no program could know or set Caps Lock. The card is `$B2`
-with every firmware; the firmware says what it has ([a card's firmware](#a-cards-firmware-version-and-features)):
+redoes [plans/usb-caps.md](https://github.com/jeffersonjhunt/oo-2/blob/6b3c43824683c97638d0314ef97d77b1adec3611/hw/plans/usb-caps.md);
+**firmware 1.2 decided 2026-12-20,** the owner, oo-2 issue 34). The card is `$B2` with every firmware; the firmware
+says what it has ([a card's firmware](#a-cards-firmware-version-and-features)):
 
 | Firmware | `+$07C-$07E` | What it does |
 |---|---|---|
-| (unversioned) | `$FF $FF $FF` | the card as the kits `oo2/0.1`-`oo2/0.9` model it: Caps Lock the card's own, never readable; LEDS's bit 1 is Caps Lock's light; `$08` reads `$FF` |
+| (unversioned) | `$FF $FF $FF` | the card as the kits `oo2/0.1`-`oo2/0.9` model it: a Caps Lock of the card's own, on at power-up, toggled by its key, never readable; LEDS's bit 1 is Caps Lock's light, software's, dark at reset, so the light and the state disagreed from power-up |
 | **1.0** | `$01 $00 $00` | the same, with the version registers: the first firmware under the convention |
-| **1.1** | `$01 $01 $01` | **feature bit 0, `USB_FW_CAPS`:** Caps Lock in the open (below) |
+| **1.1** | `$01 $01 $01` | **feature bit 0, `USB_FW_CAPS`:** the card's Caps Lock in the open (below) |
+| **1.2** | `$01 $02 $00` | **no Caps Lock in the card** (below): feature bit 0 clear, LOCKS reads `$FF` |
 
-With feature bit 0:
+**Firmware 1.2, the current one: Caps Lock is the keyboard's and the computer's, not the card's.** A USB keyboard
+only reports the key; the computer keeps the state, drives the light and decides the case of letters, as a PC's
+operating system does. So the card:
+
+- **cooks characters with Shift and Ctrl only:** `a` is `a`, Shift-`a` is `A`, whatever Caps Lock is;
+- **passes the Caps Lock key through as a key** like any other: its usage `$39` in the raw events (EVENT), a press
+  and a release, and it makes no character in KEY;
+- **lights Caps Lock only as LEDS's bit 1 says,** as Num Lock and Scroll Lock: dark at reset until the computer
+  writes it;
+- **has no Caps Lock to read or set:** FWFEAT's bit 0 is 0 and LOCKS (`$08`) reads `$FF` and drops writes, as on a
+  card without the feature.
+
+The earlier firmwares are described below as they were; the kits that model them are frozen.
+
+**Firmware 1.1** (feature bit 0), from 2026-12-05 to 1.2: Caps Lock was the card's alone, on at power-up and toggled
+by its key. Before 1.1 it was never readable, and its light was LEDS's bit 1, which software wrote and which reset to
+0, so the light and the state disagreed from power-up and no program could know or set Caps Lock. With feature bit 0:
 
 - **The card drives Caps Lock's light itself, from its own state,** as a PC keyboard's controller does: lit at
   power-up, toggled with the key, set by LOCKS. The light can never disagree with the state.
@@ -5201,7 +5220,7 @@ sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW a
 serial    6000-607F  space=io  name=serial  irq  drq  wait=0   # ID $61: COM1 (the terminal), COM2, the LPT
 via6522   6040-604F  space=io  name=via  irq                   # the serial card's VIA, in its block
 joyports  name=joysticks  via=via                              # on PA0-4 and PB0-4
-usb       B000-B07F  space=io  name=usb  irq  rev=2  fw=1.1    # ID $B2: four gamepads; firmware 1.1, the card's own Caps Lock
+usb       B000-B07F  space=io  name=usb  irq  rev=2  fw=1.2    # ID $B2: four gamepads; firmware 1.2, no Caps Lock in the card
 disk2     C000-C07F  space=io  name=disk2                      # slot 6 in Apple IIe mode
 console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit, TOPRAM, the grant
 ooap      5000-5FFF  space=io  name=ooap  irq  drq  engine=hle  hz=25000000  # ID $51: fitted only with the emulator's OO-AP switch on
@@ -5223,7 +5242,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 | `dma ... rev=4` | revision 3, ID `$83` | **a changed model** (an option, so the OO-1 kit keeps revision 3) |
 | `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit |
 | `aperture ... video=` | 64 KB, forwarding to the card's four slots | **changed:** 512 KB flat, on `APBASE`'s run of card memory, a read one wait state |
-| `sd`, `usb`, `console` with `rev=2`; `usb` with `fw=` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs; `usb`'s `fw=1.0` or `fw=1.1` the firmware (without it, the unversioned card of the kits before `oo2/0.11`) |
+| `sd`, `usb`, `console` with `rev=2`; `usb` with `fw=` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs; `usb`'s `fw=1.0`, `fw=1.1` or `fw=1.2` the firmware (without it, the unversioned card of the kits before `oo2/0.11`; `fw=1.2` from `oo2/0.14`) |
 | `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
 | `disk2`, `via6522`, `joyports` | as written | nothing but the addresses |
 | `ooap ... engine=hle hz=` | ooe-6502's model of the OO-AP (APE1), `engine=hle` its high-level model, `hz=` the card's clock | **in the kit since `oo2/0.13`** (BIOS 0.13, ooap's plan APO2): the card is optional, so the emulator fits the line only when its OO-AP switch is on, off by default (the owner, 2026-12-06); with it off, module 5 is empty |
@@ -5295,7 +5314,7 @@ behaviour kept by an option or a type of its own. Carry: as it is, at its new ad
 | **Sound** (`dpsound`) | change | revision 3 moved onto the base: `sound_card3`'s front end becomes the base with ID `$A3`; `sound_fw` keeps the parser, the store's allocator (by handle now), the voice manager, the players, the sequencers, the streams and their decoders, the tone generator and the digital path, and gains **MOD**'s player and mixer (MOD_PLAY, MOD_POSITION, MOD_ENDED); its numbers into the class's ranges, INFO and BOOTSOUND among them; the 6510, the SIDs and the ES5503 unchanged; `memsize=` goes (8 MB) | the base |
 | **The OO-AP** (`ooap`) | new | as [its emulator spec](expansion/ooap-emulator-spec.md) has it, on the base: the scalar registers, JOB, UCLOAD, vector memory as handles; its milestones are its own | the base; DMA |
 | **SD** (`sd`, `rev=2`) | change | ID `$72`; DATAW at `$14-$15`; a WIDE grant moves a word through DATA; IDENTIFY's flag bit 2. Carried: the commands, the buffers, FAT mounting, the timing | DMA |
-| **USB** (`usb`, `rev=2`, `fw=1.1`) | change | ID `$B2`; four gamepads (PAD0-PAD3, PADS, IEN's bit 4), the host's pads given to them in our own bit order; (firmware 1.1, 2026-12-05) the version registers at `$7C-$7E`, Caps Lock's light from the card's state, LOCKS reading and setting it, LEDS's bit 1 ignored. Without `fw=`, the unversioned card (the kits before `oo2/0.11`). Carried: the keyboard, the mouse, the game port and the speaker for Apple IIe mode | the decoder |
+| **USB** (`usb`, `rev=2`, `fw=1.2`) | change | ID `$B2`; four gamepads (PAD0-PAD3, PADS, IEN's bit 4), the host's pads given to them in our own bit order; (firmware 1.1, 2026-12-05) the version registers at `$7C-$7E`, Caps Lock's light from the card's state, LOCKS reading and setting it, LEDS's bit 1 ignored; (firmware 1.2, 2026-12-20) no Caps Lock in the card: letters by Shift alone, the Caps Lock key a key, LEDS's bit 1 a light, LOCKS `$FF`. Without `fw=`, the unversioned card (the kits before `oo2/0.11`). Carried: the keyboard, the mouse, the game port and the speaker for Apple IIe mode | the decoder |
 | **The Console card** (`console`, `rev=2`) | change | ID `$E2`; SWR, BPADDR, LADDR and PADDR at 24 bits; CTRL's TOPRAM; EXAM and DEP reaching I/O at `$F8xxxx`; **the external grant** before it drives ([taking the bus](#taking-the-bus-the-cpu-cards-grant)); AMODE hiding its registers in Apple IIe mode. EXAM and DEP stay timeless while halted, as now: the grant and the idle cycle go into the trace, not the time | the decoder's grant cycle |
 | **The serial card, its VIA, the joystick ports** | carry | at `$F86000`; the line's `wait=0` | |
 | **Apple IIe mode** | change | the bridge's map on a 65816 in emulation mode at the `apple` domain; the ROM's launcher copies the images from flash pages 4 and 5 by DMA; `$C019` counted by the bridge in the mode's cycles (`apple_io` counts it so already); the bank byte ignored; the controller and the protocol cards quiet | the bridge; DMA's FLASH; the core's item 1 |
