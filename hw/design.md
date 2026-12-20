@@ -4420,9 +4420,7 @@ operating system does. So the card:
 - **has no Caps Lock to read or set:** FWFEAT's bit 0 is 0 and LOCKS (`$08`) reads `$FF` and drops writes, as on a
   card without the feature.
 
-Software that wants Caps Lock keeps it itself: it toggles its own state on the key's event, writes the light, and
-turns letters over as it takes them. The earlier firmwares are described below as they were; the kits that model
-them are frozen.
+The earlier firmwares are described below as they were; the kits that model them are frozen.
 
 **Firmware 1.1** (feature bit 0), from 2026-12-05 to 1.2: Caps Lock was the card's alone, on at power-up and toggled
 by its key. Before 1.1 it was never readable, and its light was LEDS's bit 1, which software wrote and which reset to
