@@ -152,6 +152,7 @@ sprite row) cost a whole fetch, so the budget counts fetches, not bytes.
 | Text 80×30 | 10 | the cells; the font from its block RAM shadow |
 | Tile, 8×8, 4 or 8 bpp | 47 | 41 tile rows and 6 bursts of map entries |
 | Bitmap 256 or 512 | 16 | |
+| Bitmap 256 with WIDE | 20 | 320 bytes a line (design.md's bitmap 256's WIDE) |
 | Mono | 5 | |
 | Bitmap 640 | 40 | a byte a pixel |
 | Direct 640 | 80 | two bytes a pixel |

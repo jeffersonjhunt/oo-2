@@ -2019,7 +2019,7 @@ slots, port and frozen memory layout are the OO-1's, and oo-1 v1.0.1 keeps them.
 | DMA | channel 1, CARD `$09` from reset; DP_DATA takes words (WIDE) |
 | Interrupts | vectored, its entry at IVBASE + 4 × 9; the card's own vertical blank, line and collision show as DP_ISR's OWN |
 | Output | 640×480 at 60 Hz from reset, as on the OO-1; the card's other modes by [SCREEN](#screen-modes) |
-| Firmware | two images in the card's flash, [the protocol's](#firmware) |
+| Firmware | two images in the card's flash, [the protocol's](#firmware); 1.1 the current, [its versions](#the-video-cards-firmware) |
 
 The output is the OO-1's decision, kept as the default: 640×480 at 60 Hz, which matches the Apple II's frame rate,
 and native use mostly an OS and games, so the card has tiles and sprites. *Decided (the owner, 2026-12-17, oo-2
@@ -2199,7 +2199,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 
 | Offset | Name | What | Latched |
 |---|---|---|---|
-| `+$0` | CONFIG | bits 2-0 TYPE ([below](#the-layers-the-sprites-and-the-palette)); bit 3 16×16 tiles (else 8×8); bit 4 tiles at 8 bits a pixel (else 4); bit 5 a map 64 entries wide (else 32); bit 6 64 high; bit 7, text: attribute bit 7 blinks (as on the PC) instead of a bright background | no |
+| `+$0` | CONFIG | bits 2-0 TYPE ([below](#the-layers-the-sprites-and-the-palette)); bit 3 16×16 tiles (else 8×8); on bitmap 256, **WIDE**: 320 pixels across, not 256 (firmware 1.1's WIDE256, [below](#bitmap-256-wide); oo-2 issue 36); bit 4 tiles at 8 bits a pixel (else 4); bit 5 a map 64 entries wide (else 32); bit 6 64 high; bit 7, text: attribute bit 7 blinks (as on the PC) instead of a bright background | no |
 | `+$1-$2` | MAP | a handle: text, the cells; tile, the map; a bitmap or mono, the image | yes |
 | `+$3-$4` | TILE | a handle: tile, the tiles; text, the font | yes |
 | `+$5-$6` | HSCROLL | 16 bits ([positions of 16 bits](#positions-of-16-bits)) | yes |
@@ -2253,7 +2253,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 `VIDEO_L1_ROWSHI`). The values: `VIDEO_ID_V3`, `VIDEO_TYPE`,
 `VIDEO_DEVICE`; CTRL's `VIDEO_ON_L0` and `VIDEO_ALL`; CONFIG's `VIDEO_TEXT80`, `VIDEO_TEXT40`, `VIDEO_TILE`,
 `VIDEO_BITMAP256`, `VIDEO_BITMAP512`, `VIDEO_MONO`, `VIDEO_BITMAP640`, `VIDEO_DIRECT640`, `VIDEO_TILE16`,
-`VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK` and `VIDEO_TEXT80B`; `VIDEO_IRQ_VBLANK`,
+`VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK`, `VIDEO_TEXT80B` and `VIDEO_WIDE`; `VIDEO_IRQ_VBLANK`,
 `VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`;
 `VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; CURCTL's `VIDEO_CUR_SHOW`, `VIDEO_CUR_L1` and `VIDEO_CUR_OWNCOL`; PTRCTL's
 `VIDEO_PTR_SHOW`;
@@ -2274,7 +2274,7 @@ Everything here not marked as changed is the OO-1's decision (2026-10-24, and vi
 | 0 | text 80×30 | the cells: a character byte, then an attribute byte (foreground in the low 4 bits, background in the high 4), 80 a row | the font | 640×480, 8×16 cells |
 | 1 | text 40×30 | the same, 40 a row | the font | doubled across |
 | 2 | tile | the map | the tiles, 4 or 8 bits a pixel | 320×240, doubled both ways |
-| 3 | bitmap 256 | an I8 surface, at least 256×240 | | doubled both ways, x 64-575 |
+| 3 | bitmap 256 | an I8 surface, at least 256×240; with CONFIG's WIDE, at least 320×240 | | doubled both ways, x 64-575; with WIDE, 320×240 doubled, the whole 640 |
 | 4 | bitmap 512 | an I4 surface, at least 512×480 | | x 64-575 |
 | 5 | mono | an I1 surface, at least 640×480 | | 640×480 |
 | 6 | bitmap 640 | an I8 surface, at least 640×480 | | 640×480 |
@@ -2300,6 +2300,18 @@ and direct 640 follow the screen and bitmap 256 and 512 are centred in it
 - **Bitmaps:** bitmap 256 and 512 are centred (x 64-575), with the BORDER colour either side; PALOFS isn't used on
   bitmap 256, bitmap 640 or direct 640. Direct 640's colour is the pixel's own; two direct 640 layers at once are
   allowed.
+- <a id="bitmap-256-wide"></a>**Bitmap 256's WIDE** (*decided by the owner, 2026-12-20, oo-2 issue 36;* the video
+  firmware 1.1's feature WIDE256, [the features](#commands-1)). CONFIG bit 3, the tile layer's 16×16 tiles and unused
+  on a bitmap layer until now, means WIDE on bitmap 256: the layer shows **320 pixels across, doubled to the full
+  640**, 240 down doubled to 480 as before, so a 320×200 or 320×240 picture at a byte a pixel fills the screen across.
+  Its surface must be I8 and at least 320×240 (a smaller one shows nothing, SURFBAD). Everything else is bitmap 256's:
+  the rows at the surface's pitch, HSCROLL and VSCROLL wrapping at the surface's width and height, the palette, PALOFS
+  not used, colour 0 transparent, the sprites and their depths; at 640×480 a doubled sprite's X and Y are the
+  layer's pixels with no scroll. In another mode it is centred both ways as bitmap 256 is
+  ([the layers in a mode](#the-layers-in-a-mode)). **Without the bit nothing changes,** and on a card whose firmware
+  hasn't WIDE256 (1.0) the bit is ignored on bitmap 256 as before; the other types ignore it as they did (the tile
+  layer keeps its 16×16 tiles), so a program sets it only when DP_FEATURES's WIDE256 is set. All eight TYPE values
+  were taken, so WIDE is a bit of bitmap 256's, not a ninth type.
 - **What shows through:** where every layer is transparent, the screen shows palette entry 0; outside the area a
   layer covers, the BORDER colour. Display off (CTRL bit 0 clear) is black, and the timing and its interrupts keep
   running.
@@ -2859,13 +2871,14 @@ down is 0):
 | 1 | text 40×30 | the same, doubled across | 50×37 | |
 | 2 | tile | W/2 × H/2, doubled both ways | 400×300 | |
 | 3 | bitmap 256 | 512×480 (256×240 doubled), from x (W − 512)/2, y (H − 480)/2 | x 144-655, y 60-539 | I8, 256×240 |
+| 3, WIDE | bitmap 256 with [WIDE](#bitmap-256-wide) | 640×480 (320×240 doubled), from x (W − 640)/2, y (H − 480)/2 | x 80-719, y 60-539 | I8, 320×240 |
 | 4 | bitmap 512 | 512×480, from x (W − 512)/2, y (H − 480)/2 | x 144-655, y 60-539 | I4, 512×480 |
 | 5 | mono | W × H | 800×600 | I1, W × H |
 | 6 | bitmap 640 | W × H | 800×600 | I8, W × H |
 | 7 | direct 640 | W × H | 800×600 | RGB444, W × H |
 
 - **Halves and centring round down,** for a mode with an odd size; a mode smaller than 512×480 shows the middle of
-  bitmap 256 and 512, cut at the edges.
+  bitmap 256 and 512, cut at the edges (smaller than 640×480, of a WIDE bitmap 256).
 - **The names stay:** bitmap 640 and direct 640 keep their names and backplane.inc's `VIDEO_BITMAP640` and
   `VIDEO_DIRECT640`. What they mean is a byte a pixel, and RGB444, over the whole screen; at 640×480 that is today's.
 - **The aperture at 800×600:** an I8 surface of 800×600 is 480,000 bytes, so it fits the 512 KB aperture with the
@@ -2908,6 +2921,7 @@ fastest), which leaves **about 240 for the scan-out** against about 290.
 | Text, 8×16 cells (the row glyph cache) | about 6 | about 7 |
 | Tile, 8×8, 4 or 8 bits a pixel | 47 | 58: 51 tile rows and 7 bursts of map |
 | Bitmap 256 or 512 | 16 | 16 (the same size) |
+| Bitmap 256 with WIDE | 20 | 20 (the same size) |
 | Mono | 5 | 7 |
 | Bitmap 640, a byte a pixel | 40 | 50 |
 | Direct 640, two bytes a pixel | 80 | 100 |
@@ -3065,16 +3079,26 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 3 | MODES | [screen modes](#screen-modes) (oo-2 issue 17): the list of modes, SCREEN, and 16-bit positions and sizes |
 | 4 | CURSOR | [the text cursor](#the-text-cursor) (oo-2 issue 23): CURCTL, CURBLINK, CURTOP, CURBOT, CURX, CURY and CURCOL |
 | 5 | POINTER | [the mouse pointer](#the-mouse-pointer) (oo-2 issue 29): PTRCTL, PTRPAL, PTRX, PTRY, PTRHOTX, PTRHOTY and PTRIMG |
+| 6 | WIDE256 | [bitmap 256's WIDE](#bitmap-256-wide) (oo-2 issue 36): CONFIG bit 3 on bitmap 256 shows 320 pixels across, doubled to 640. Firmware 1.1 on. (Not byte 0's WIDE, which is DP_DATA's words) |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
+
+<a id="the-video-cards-firmware"></a>**The card's firmware versions** (DP_FWVER; the card is `$93` with every
+firmware, [a card's firmware](#a-cards-firmware-version-and-features)). A driver uses a feature by its bit, never by
+the version:
+
+| Firmware | DP_FWVER | Byte 2 | What it adds |
+|---|---|---|---|
+| **1.0** | `$01 $00` | `$3B` | the card as the kits `oo2/0.1`-`oo2/0.14` model it (their `dpvideo` line has no `fw=`): DRAW, APPLE, MODES, CURSOR and POINTER |
+| **1.1** | `$01 $01` | `$7B` | **WIDE256**, [bitmap 256's WIDE](#bitmap-256-wide) (the owner, 2026-12-20, oo-2 issue 36); kit `oo2/0.15` on |
 
 **backplane.inc:** the commands `VIDEO_SURF_ALLOC`, `VIDEO_SURF_INFO`, `VIDEO_RECT_WRITE`, `VIDEO_RECT_READ`,
 `VIDEO_FILL`, `VIDEO_COPY`, `VIDEO_BLIT`, `VIDEO_DRAWLINE`, `VIDEO_DRAWTEXT`, `VIDEO_VSYNC`, `VIDEO_APPLE_CHARS`;
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
 `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
-`VIDEO_F_MODES`, `VIDEO_F_CURSOR`, `VIDEO_F_POINTER` (DP_FEATURES's byte 2).
+`VIDEO_F_MODES`, `VIDEO_F_CURSOR`, `VIDEO_F_POINTER`, `VIDEO_F_WIDE256` (DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
@@ -5213,7 +5237,7 @@ ram    E00000-FFFFFF  name=ram7  topram
 flash  000000-1FFFFF  space=rom  name=flash  bios.rom
 
 dma       8000-807F  space=io  name=dma  irq  rev=4            # ID $84; ASPACE, DSPACE, /TOPRAM
-dpvideo   9000-9FFF  space=io  name=video  irq  drq            # ID $93: the device protocol, 8 MB
+dpvideo   9000-9FFF  space=io  name=video  irq  drq  fw=1.1    # ID $93: the device protocol, 8 MB; firmware 1.1, bitmap 256's WIDE
 aperture  F00000-F7FFFF  name=aperture  video=video            # 512 KB, one wait state on a read
 dpsound   A000-AFFF  space=io  name=sound  irq  drq            # ID $A3: the device protocol, 8 MB
 sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW and word grants
@@ -5240,7 +5264,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 | `space=io` | the OO-1's I/O hole: `000-7FF`, 128-byte blocks, module = offset ÷ `$80` | **a changed space:** with `northbridge oo2`, `0000-FFFF`, 4 KB blocks, module = offset ÷ `$1000`; the decoder takes the geometry from the bridge, and the OO-1 kit's file keeps today's |
 | `flash`, `space=rom` | `space=flash` is a name for memory `$F00000-$FFFFFF` (ROM A then ROM B); a chip is 256 KB | **a new space:** `rom`, the CPU card's flash, 21-bit offsets, reached only through the bridge's pages and DMA's FLASH; the flash model's size from its line (two 1 MB halves, even and odd bytes) |
 | `dma ... rev=4` | revision 3, ID `$83` | **a changed model** (an option, so the OO-1 kit keeps revision 3) |
-| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit |
+| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit. `dpvideo`'s `fw=1.1` is [the video firmware](#the-video-cards-firmware) with bitmap 256's WIDE (from `oo2/0.15`); without `fw=`, firmware 1.0 |
 | `aperture ... video=` | 64 KB, forwarding to the card's four slots | **changed:** 512 KB flat, on `APBASE`'s run of card memory, a read one wait state |
 | `sd`, `usb`, `console` with `rev=2`; `usb` with `fw=` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs; `usb`'s `fw=1.0`, `fw=1.1` or `fw=1.2` the firmware (without it, the unversioned card of the kits before `oo2/0.11`; `fw=1.2` from `oo2/0.14`) |
 | `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
@@ -5310,7 +5334,7 @@ behaviour kept by an option or a type of its own. Carry: as it is, at its new ad
 | **The RAM** | carry | `ram` lines; the `topram` option on the part under the top megabyte | the decoder's /TOPRAM |
 | **DMA** (`dma_controller.h`, `rev=4`) | change | ID `$84`, its block at `$F88000`; ASPACE and DSPACE (`$n3`, `$nB`): the RAM bit pulls /TOPRAM in that side's top-megabyte cycles, FLASH makes ADDR a 21-bit offset into the flash, read with one wait state, a fly-by from it to a card included (the splash's image, the IIe images); starts no take from the external grant until RDY is released. Carried: the eight channels, the poll, fly-by, WIDE, BURST, AUTO, the mirror on channel 7 | the decoder; the flash |
 | **The device protocol's base** | new | once, for every protocol card ([the device protocol](#the-device-protocol)): the ID byte and the protocol's registers at `+$080-$0BF`; the command ring and its doorbell (DP_CMDHEAD's high byte), the event ring and DP_EVTTAIL, the 16-bit registers' latches; one REPLY a command in order, room kept for it, QUIET and FENCE, LOST; one transfer open at a time through DP_DATA, by the CPU or a DMA grant (bytes, words with WIDE), its /DREQ; DP_ISR and DP_IEN and the card's line; handles chosen by the host and the allocator over the card's memory (DP_MEMSIZE); MEM_HOST and the aperture's surfaces; the common commands (`$00-$1F`) and errors (`$01-$3F`); two firmware slots, FW_BEGIN and FW_COMMIT, the on-trial boot and FELLBACK, the slots kept across a session's power cycle; RESET, FWRESTART and READY (within 250 ms), the front end answering through a restart. A class adds its commands (`$20-$EF`), events, errors (`$40-$7F`), features and its own 128 bytes. Built from `sound_card3`'s front end, which is most of it, with `sound_fw`'s record handling split into a portable part the classes share | the decoder |
-| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
+| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now; (firmware 1.1, 2026-12-20, oo-2 issue 36, `fw=1.1`) bitmap 256's WIDE and DP_FEATURES's WIDE256. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
 | **Sound** (`dpsound`) | change | revision 3 moved onto the base: `sound_card3`'s front end becomes the base with ID `$A3`; `sound_fw` keeps the parser, the store's allocator (by handle now), the voice manager, the players, the sequencers, the streams and their decoders, the tone generator and the digital path, and gains **MOD**'s player and mixer (MOD_PLAY, MOD_POSITION, MOD_ENDED); its numbers into the class's ranges, INFO and BOOTSOUND among them; the 6510, the SIDs and the ES5503 unchanged; `memsize=` goes (8 MB) | the base |
 | **The OO-AP** (`ooap`) | new | as [its emulator spec](expansion/ooap-emulator-spec.md) has it, on the base: the scalar registers, JOB, UCLOAD, vector memory as handles; its milestones are its own | the base; DMA |
 | **SD** (`sd`, `rev=2`) | change | ID `$72`; DATAW at `$14-$15`; a WIDE grant moves a word through DATA; IDENTIFY's flag bit 2. Carried: the commands, the buffers, FAT mounting, the timing | DMA |
