@@ -42,10 +42,11 @@
 ; started again from 000000; the owner, 2026-12-07), is oo2/0.12; BIOS 0.13's, the same code with the OO-AP's line in
 ; the machine file (fitted only with the emulator's OO-AP switch on; ooap's plan, APO2), is oo2/0.13; BIOS 0.14's,
 ; the same code with the USB card's firmware 1.2 in the machine file (no Caps Lock in the card; the owner,
-; 2026-12-20, oo-2 issue 34), is oo2/0.14.
+; 2026-12-20, oo-2 issue 34), is oo2/0.14; BIOS 0.15's, the same code with the video card's firmware 1.1 in the
+; machine file (bitmap 256's WIDE and BANK surfaces; the owner, 2026-12-20 and 21, oo-2 issue 36), is oo2/0.15.
 BIOS_MAJOR      = 0
-BIOS_MINOR      = 14
-.define BIOS_TITLE "OO-2 BIOS 0.14"
+BIOS_MINOR      = 15
+.define BIOS_TITLE "OO-2 BIOS 0.15"
 
 ; --- bank 0's system area, as the BIOS uses it (hw/design.md, "Bank 0"; BANK0_SYS) --------------------------------
 ; The ROM's page 0 holds the whole 2 KB image at $FFF800-$FFFFFF, at the same offsets (bios.cfg), and the boot copies
