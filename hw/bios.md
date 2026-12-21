@@ -208,8 +208,9 @@ computer's, not the USB card's"):
 picture doubled to fill the screen):
 
 45. **The video card's firmware 1.1 in the machine file:** the `dpvideo` line is `fw=1.1`, the firmware with bitmap
-    256's WIDE (CONFIG bit 3 on TYPE 3: 320 pixels across, doubled to 640) and DP_FEATURES's WIDE256
-    ([design.md](design.md#bitmap-256-wide)). The ROM never sets CONFIG bit 3 on a bitmap layer, so its code is
+    256's WIDE (CONFIG bit 3 on TYPE 3: 320 pixels across, doubled to 640; [design.md](design.md#bitmap-256-wide))
+    and BANK surfaces (flags bit 2: held at a 64 KB bank's start; [design.md](design.md#bank-surfaces)), with
+    DP_FEATURES's WIDE256 and BANK. The ROM never sets CONFIG bit 3 on a bitmap layer, so its code is
     0.14's; only the version moves, so the kit, `oo2/0.15`, has a version of its own. The banner says "OO-2 BIOS 0.15".
     `oo2/0.1` to `oo2/0.14` stay as they are.
 

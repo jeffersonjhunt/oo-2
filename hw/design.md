@@ -1607,7 +1607,7 @@ block `IO_BLOCK` bytes. The values: `DP_MAGIC_V`, `DP_VERSION_1`, `DP_VENDOR_OO`
 `DP_REC_MAX`, `DP_WRAP`, `DP_CF_QUIET`, `DP_CF_FENCE`; the commands `DP_NOP`, `DP_IDENTIFY`, `DP_STOP`,
 `DP_FREEALL`, `DP_EVENTS`, `DP_SELFTEST`, `DP_CHECKSUM`, `DP_FW_BEGIN`, `DP_FW_COMMIT`, `DP_MEM_ALLOC`, `DP_MEM_FREE`,
 `DP_MEM_INFO`, `DP_MEM_WRITE`, `DP_MEM_READ`, `DP_MEM_COPY`, `DP_MEM_FILL`, `DP_MEM_HOST`, `DP_MEM_UNMAP`, with
-`DP_MA_CLEAR`, `DP_MA_MAPPABLE` and `DP_IDENT_LEN`; the events `DP_EV_REPLY`, `DP_EV_XFERDONE`, `DP_EV_FWRESULT`,
+`DP_MA_CLEAR`, `DP_MA_MAPPABLE`, `DP_MA_BANK` and `DP_IDENT_LEN`; the events `DP_EV_REPLY`, `DP_EV_XFERDONE`, `DP_EV_FWRESULT`,
 `DP_EV_LOST`; the errors, each `DP_` and its name below: `DP_E_UNKNOWN`, `DP_E_PARAM`, `DP_E_HANDLE`,
 `DP_E_MEMORY`, `DP_E_BUSY`, `DP_E_DATA`, `DP_E_XFER`, `DP_E_STATE`, `DP_E_NOTREADY`, `DP_E_FIRMWARE`, `DP_E_LENGTH`,
 `DP_E_RANGE`, `DP_E_APERTURE`, `DP_E_RING`, `DP_E_ABORTED`; the features `DP_F_FWUPDATE`,
@@ -1646,7 +1646,7 @@ numbers them, grouped by feature in the high nibble, as sound revision 3's were)
 | `$06` | CHECKSUM | +0-1 a handle, +2-5 an offset, +6-9 a length (0: to the end) | +0-3 the CRC-32 of those bytes, +4-7 the bytes it covers |
 | `$08` | FW_BEGIN | +0-3 the image's length | none; a transfer to the card opens ([firmware](#firmware)) |
 | `$09` | FW_COMMIT | none | none; an FWRESULT event follows |
-| `$10` | MEM_ALLOC | +0-1 a handle, the host's choice, 1-65,535; +2-5 the size in bytes; +6 flags: bit 0 CLEAR (zeroed), bit 1 MAPPABLE (it may be given an aperture address); +7 reserved, 0 | +0-3 the size given (the request rounded up to the card's unit) |
+| `$10` | MEM_ALLOC | +0-1 a handle, the host's choice, 1-65,535; +2-5 the size in bytes; +6 flags: bit 0 CLEAR (zeroed), bit 1 MAPPABLE (it may be given an aperture address), bit 2 BANK on a card whose class has it (the video card's firmware 1.1, [BANK](#bank-surfaces); elsewhere reserved, 0); +7 reserved, 0 | +0-3 the size given (the request rounded up to the card's unit) |
 | `$11` | MEM_FREE | +0-1 a handle | none |
 | `$12` | MEM_INFO | none | +0-3 the bytes allocatable in all, +4-7 those free, +8-11 the largest free run, +12-13 the handles in use, +14-15 the most the card can hold |
 | `$13` | MEM_WRITE | +0-1 a handle, +2-5 an offset into it, +6-9 a length | none; a transfer to the card opens |
@@ -2115,6 +2115,15 @@ dispositions):** what the card does behind it.
 - **The display and a held surface.** A register naming a handle doesn't hand it back to the card: a program may
   hold the surface it shows and store into it while it is shown (the console's text layer, a frame buffer), as on the
   OO-1. Tearing is the program's to avoid, by VSYNC or the vertical blank interrupt.
+- <a id="bank-surfaces"></a>**BANK: a surface in one 65816 bank** (*decided by the owner, 2026-12-21, oo-2 issue 36;*
+  the video firmware 1.1's feature BANK, [the features](#commands-1)). MEM_ALLOC's and SURF_ALLOC's flags bit 2, BANK,
+  asks that whenever the host holds the surface its aperture address start on a 64 KB boundary of the aperture's run,
+  which at `$F00000` is a bank of the CPU's: a surface of up to 64 KB then lies in one bank, so a program reaches all
+  of it with 16-bit addresses and one data bank. BANK implies MAPPABLE. The card allocates it there when it can;
+  MEM_HOST keeps it at a bank's start or moves it to one; **if no bank's start has room for it, MEM_HOST fails with
+  `E_APERTURE`** and never places it elsewhere (MEM_UNMAP of another surface makes room). A surface without BANK is
+  placed as before. On a card without the feature, bit 2 is reserved, and software sets it only when DP_FEATURES's
+  BANK is set.
 - **Bus masters.** DMA reaches the aperture by its address, with /TOPRAM high ([the bus](#the-ram-under-the-top-megabyte-topram));
   the Console card and the bus spy reach it as memory, so "the monitor sees video memory" through any surface held,
   or by MEM_READ for the rest.
@@ -3016,7 +3025,7 @@ grouped by the high nibble. Arguments are little-endian; x and y are pixels, fro
 
 | Op | Name | Arguments | The reply's results |
 |---|---|---|---|
-| `$20` | SURF_ALLOC | +0-1 a handle, the host's choice; +2-3 the width, 1-65,535; +4-5 the height, 1-65,535; +6 the format (1-4); +7 flags, MEM_ALLOC's: bit 0 CLEAR, bit 1 MAPPABLE | +0-1 the pitch, +2-5 the size in bytes |
+| `$20` | SURF_ALLOC | +0-1 a handle, the host's choice; +2-3 the width, 1-65,535; +4-5 the height, 1-65,535; +6 the format (1-4); +7 flags, MEM_ALLOC's: bit 0 CLEAR, bit 1 MAPPABLE, bit 2 [BANK](#bank-surfaces) (firmware 1.1) | +0-1 the pitch, **always the width × the format's bits rounded up to 16 bits, in bytes: the rows are never padded** ([the pitch](#card-memory-and-surfaces)); +2-5 the size in bytes, the pitch × the height |
 | `$21` | SURF_INFO | +0-1 a handle | +0-1 the width, +2-3 the height (a plain handle: its size as the width, and 1), +4 the format (0 a plain handle), +5 bit 0 MAPPABLE, bit 1 the host holds it, +6-7 the pitch, +8-11 the size, +12-14 its aperture address while the host holds it, else 0 |
 | `$30` | RECT_WRITE | +0-1 a surface; +2-3 x; +4-5 y; +6-7 the width; +8-9 the height | none; a transfer to the card opens: the rectangle's rows, top first, each its width's bytes |
 | `$31` | RECT_READ | the same | none; a transfer from the card opens, the rows as RECT_WRITE takes them: **the read-back** |
@@ -3080,6 +3089,7 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 4 | CURSOR | [the text cursor](#the-text-cursor) (oo-2 issue 23): CURCTL, CURBLINK, CURTOP, CURBOT, CURX, CURY and CURCOL |
 | 5 | POINTER | [the mouse pointer](#the-mouse-pointer) (oo-2 issue 29): PTRCTL, PTRPAL, PTRX, PTRY, PTRHOTX, PTRHOTY and PTRIMG |
 | 6 | WIDE256 | [bitmap 256's WIDE](#bitmap-256-wide) (oo-2 issue 36): CONFIG bit 3 on bitmap 256 shows 320 pixels across, doubled to 640. Firmware 1.1 on. (Not byte 0's WIDE, which is DP_DATA's words) |
+| 7 | BANK | [BANK surfaces](#bank-surfaces) (oo-2 issue 36): MEM_ALLOC's and SURF_ALLOC's flags bit 2, the surface held at a 64 KB bank's start of the aperture. Firmware 1.1 on |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
@@ -3091,14 +3101,14 @@ the version:
 | Firmware | DP_FWVER | Byte 2 | What it adds |
 |---|---|---|---|
 | **1.0** | `$01 $00` | `$3B` | the card as the kits `oo2/0.1`-`oo2/0.14` model it (their `dpvideo` line has no `fw=`): DRAW, APPLE, MODES, CURSOR and POINTER |
-| **1.1** | `$01 $01` | `$7B` | **WIDE256**, [bitmap 256's WIDE](#bitmap-256-wide) (the owner, 2026-12-20, oo-2 issue 36); kit `oo2/0.15` on |
+| **1.1** | `$01 $01` | `$FB` | **WIDE256**, [bitmap 256's WIDE](#bitmap-256-wide) (the owner, 2026-12-20), and **BANK**, [BANK surfaces](#bank-surfaces) (2026-12-21), oo-2 issue 36; kit `oo2/0.15` on |
 
 **backplane.inc:** the commands `VIDEO_SURF_ALLOC`, `VIDEO_SURF_INFO`, `VIDEO_RECT_WRITE`, `VIDEO_RECT_READ`,
 `VIDEO_FILL`, `VIDEO_COPY`, `VIDEO_BLIT`, `VIDEO_DRAWLINE`, `VIDEO_DRAWTEXT`, `VIDEO_VSYNC`, `VIDEO_APPLE_CHARS`;
 BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VIDEO_BL_EXPAND`; DRAWTEXT's
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
 `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
-`VIDEO_F_MODES`, `VIDEO_F_CURSOR`, `VIDEO_F_POINTER`, `VIDEO_F_WIDE256` (DP_FEATURES's byte 2).
+`VIDEO_F_MODES`, `VIDEO_F_CURSOR`, `VIDEO_F_POINTER`, `VIDEO_F_WIDE256`, `VIDEO_F_BANK` (DP_FEATURES's byte 2).
 
 ### Apple II modes ###
 
@@ -5237,7 +5247,7 @@ ram    E00000-FFFFFF  name=ram7  topram
 flash  000000-1FFFFF  space=rom  name=flash  bios.rom
 
 dma       8000-807F  space=io  name=dma  irq  rev=4            # ID $84; ASPACE, DSPACE, /TOPRAM
-dpvideo   9000-9FFF  space=io  name=video  irq  drq  fw=1.1    # ID $93: the device protocol, 8 MB; firmware 1.1, bitmap 256's WIDE
+dpvideo   9000-9FFF  space=io  name=video  irq  drq  fw=1.1    # ID $93: the device protocol, 8 MB; firmware 1.1, WIDE and BANK
 aperture  F00000-F7FFFF  name=aperture  video=video            # 512 KB, one wait state on a read
 dpsound   A000-AFFF  space=io  name=sound  irq  drq            # ID $A3: the device protocol, 8 MB
 sd        7000-707F  space=io  name=sd  irq  drq  rev=2        # ID $72: DATAW and word grants
@@ -5264,7 +5274,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 | `space=io` | the OO-1's I/O hole: `000-7FF`, 128-byte blocks, module = offset ÷ `$80` | **a changed space:** with `northbridge oo2`, `0000-FFFF`, 4 KB blocks, module = offset ÷ `$1000`; the decoder takes the geometry from the bridge, and the OO-1 kit's file keeps today's |
 | `flash`, `space=rom` | `space=flash` is a name for memory `$F00000-$FFFFFF` (ROM A then ROM B); a chip is 256 KB | **a new space:** `rom`, the CPU card's flash, 21-bit offsets, reached only through the bridge's pages and DMA's FLASH; the flash model's size from its line (two 1 MB halves, even and odd bytes) |
 | `dma ... rev=4` | revision 3, ID `$83` | **a changed model** (an option, so the OO-1 kit keeps revision 3) |
-| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit. `dpvideo`'s `fw=1.1` is [the video firmware](#the-video-cards-firmware) with bitmap 256's WIDE (from `oo2/0.15`); without `fw=`, firmware 1.0 |
+| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit. `dpvideo`'s `fw=1.1` is [the video firmware](#the-video-cards-firmware) with bitmap 256's WIDE and BANK surfaces (from `oo2/0.15`); without `fw=`, firmware 1.0 |
 | `aperture ... video=` | 64 KB, forwarding to the card's four slots | **changed:** 512 KB flat, on `APBASE`'s run of card memory, a read one wait state |
 | `sd`, `usb`, `console` with `rev=2`; `usb` with `fw=` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs; `usb`'s `fw=1.0`, `fw=1.1` or `fw=1.2` the firmware (without it, the unversioned card of the kits before `oo2/0.11`; `fw=1.2` from `oo2/0.14`) |
 | `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
@@ -5334,7 +5344,7 @@ behaviour kept by an option or a type of its own. Carry: as it is, at its new ad
 | **The RAM** | carry | `ram` lines; the `topram` option on the part under the top megabyte | the decoder's /TOPRAM |
 | **DMA** (`dma_controller.h`, `rev=4`) | change | ID `$84`, its block at `$F88000`; ASPACE and DSPACE (`$n3`, `$nB`): the RAM bit pulls /TOPRAM in that side's top-megabyte cycles, FLASH makes ADDR a 21-bit offset into the flash, read with one wait state, a fly-by from it to a card included (the splash's image, the IIe images); starts no take from the external grant until RDY is released. Carried: the eight channels, the poll, fly-by, WIDE, BURST, AUTO, the mirror on channel 7 | the decoder; the flash |
 | **The device protocol's base** | new | once, for every protocol card ([the device protocol](#the-device-protocol)): the ID byte and the protocol's registers at `+$080-$0BF`; the command ring and its doorbell (DP_CMDHEAD's high byte), the event ring and DP_EVTTAIL, the 16-bit registers' latches; one REPLY a command in order, room kept for it, QUIET and FENCE, LOST; one transfer open at a time through DP_DATA, by the CPU or a DMA grant (bytes, words with WIDE), its /DREQ; DP_ISR and DP_IEN and the card's line; handles chosen by the host and the allocator over the card's memory (DP_MEMSIZE); MEM_HOST and the aperture's surfaces; the common commands (`$00-$1F`) and errors (`$01-$3F`); two firmware slots, FW_BEGIN and FW_COMMIT, the on-trial boot and FELLBACK, the slots kept across a session's power cycle; RESET, FWRESTART and READY (within 250 ms), the front end answering through a restart. A class adds its commands (`$20-$EF`), events, errors (`$40-$7F`), features and its own 128 bytes. Built from `sound_card3`'s front end, which is most of it, with `sound_fw`'s record handling split into a portable part the classes share | the decoder |
-| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now; (firmware 1.1, 2026-12-20, oo-2 issue 36, `fw=1.1`) bitmap 256's WIDE and DP_FEATURES's WIDE256. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
+| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now; (firmware 1.1, 2026-12-20 and 21, oo-2 issue 36, `fw=1.1`) bitmap 256's WIDE and BANK surfaces, DP_FEATURES's WIDE256 and BANK. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
 | **Sound** (`dpsound`) | change | revision 3 moved onto the base: `sound_card3`'s front end becomes the base with ID `$A3`; `sound_fw` keeps the parser, the store's allocator (by handle now), the voice manager, the players, the sequencers, the streams and their decoders, the tone generator and the digital path, and gains **MOD**'s player and mixer (MOD_PLAY, MOD_POSITION, MOD_ENDED); its numbers into the class's ranges, INFO and BOOTSOUND among them; the 6510, the SIDs and the ES5503 unchanged; `memsize=` goes (8 MB) | the base |
 | **The OO-AP** (`ooap`) | new | as [its emulator spec](expansion/ooap-emulator-spec.md) has it, on the base: the scalar registers, JOB, UCLOAD, vector memory as handles; its milestones are its own | the base; DMA |
 | **SD** (`sd`, `rev=2`) | change | ID `$72`; DATAW at `$14-$15`; a WIDE grant moves a word through DATA; IDENTIFY's flag bit 2. Carried: the commands, the buffers, FAT mounting, the timing | DMA |

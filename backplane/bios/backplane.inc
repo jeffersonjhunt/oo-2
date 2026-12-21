@@ -317,6 +317,7 @@ DP_MEM_HOST     = $17                  ;   reply: the handle's aperture address 
 DP_MEM_UNMAP    = $18
 DP_MA_CLEAR     = $01                  ; MEM_ALLOC: zeroed
 DP_MA_MAPPABLE  = $02                  ; MEM_ALLOC: it may be given an aperture address (a surface)
+DP_MA_BANK      = $04                  ; MEM_ALLOC, SURF_ALLOC: held at a 64 KB bank's start (VIDEO_F_BANK); oo-2 issue 36
 DP_IDENT_LEN    = 64
 DP_EV_REPLY     = $01                  ; the protocol's events, $00-$1F ($20-$EF the class's)
 DP_EV_XFERDONE  = $10
@@ -630,6 +631,7 @@ VIDEO_F_MODES   = $08                  ;   the list of modes, SCREEN, and 16-bit
 VIDEO_F_CURSOR  = $10                  ;   the text cursor, VIDEO_CURCTL-VIDEO_CURCOL; oo-2 issue 23
 VIDEO_F_POINTER = $20                  ;   the mouse pointer, VIDEO_PTRCTL-VIDEO_PTRIMG; oo-2 issue 29
 VIDEO_F_WIDE256 = $40                  ;   bitmap 256's WIDE, CONFIG's VIDEO_WIDE (firmware 1.1); oo-2 issue 36
+VIDEO_F_BANK    = $80                  ;   BANK surfaces, DP_MA_BANK (firmware 1.1); oo-2 issue 36
 
 ; Bank 0's low RAM and system area, and who has them: the OO-2 BIOS keeps all of its RAM in the system area
 ; ($00F800-$00FFFF, BANK0_SYS): its direct page at $00F800, its code, buffers and stack, the IRQ table at IVBASE
