@@ -28,14 +28,21 @@ the repositories.
 ## How work is run
 
 - This repository follows the rules across the OOCS repositories in the oocs repository's `AGENTS.md`, and the
-  **sdlc skill** (code-monkeys, 1.4.1 or later) with these settings:
+  **sdlc skill** (code-monkeys, 1.6.0 or later) with these settings:
 
   <!-- sdlc:begin -->
   tracker: gitea
   release.model: train
   roles.coordinator: claude-coord
   roles.builder: claude-builder
+  skill.min_version: 1.6.0
+  setup.roles: coordinated
+  setup.hub: oocs
+  setup.model: none
   <!-- sdlc:end -->
+
+  `setup.hub: oocs`: what OOCS is, how its work reaches the owner and what it uses of the machine are in the
+  oocs repository's `AGENTS.md`, and are not repeated here.
 
 - **Work is tracked on the OOCS project board in Gitea:** each piece of work is an issue in the repository whose
   code it changes, a long design is a page in the oocs wiki, and the owner's decisions are quoted on the issue.
@@ -43,6 +50,18 @@ the repositories.
 - **This repository keeps what belongs with the code:** the code and its tests, the README and CHANGELOG, the
   guides and references, the specs and frozen interfaces, and this file.
 - New issues use the templates in `.gitea/ISSUE_TEMPLATE/`.
+
+## Testing: in proportion to the change
+
+The rule is the first of *The rules* above. What it means here:
+
+- **The gate, once, at a branch's end:** `make -C backplane/bios check`, for a change under `backplane/`. It builds
+  the BIOS with any ca65 or ld65 warning an error, then runs `romcheck.py` on the image
+  ([hw/bios.md](hw/bios.md), "The build"). It takes seconds.
+- **A change to what the BIOS does** also runs ooe-6502's kit tests (`test_oo2_kit`, `test_oo2_diag`) against a kit
+  written from the branch by [`tools/make_kit.py`](tools/make_kit.py), before it merges: the tests of the BIOS
+  running live there, not here, and oocs's `AGENTS.md` has shared code run its dependants' suites.
+- **The design documents, a README, a doc line:** content. Read your own diff; nothing to run.
 
 ## This repository
 
