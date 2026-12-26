@@ -9,6 +9,11 @@
 > the read budget, which [design.md, "CPU and clocks"](design.md#cpu-and-clocks) states as decisions; and the three
 > parts of the OO-1's design that carry over (the 3.3 V RAM card, the video card's aperture cache, the backplane at
 > speed), for the batches that rewrite them.
+>
+> **The dual-816 CPU card (2026-12-26, oo-2 issue 55; the design is the oocs wiki's page "Dual-816 CPU card"):** the
+> RAM moves onto the CPU card, behind one FPGA that gives two W65C816S and DMA their time slots
+> ([below](#the-dual-816-card-ram-slots)). The 3.3 V RAM card's section stays, superseded for the hardware, as the card
+> the frozen kits `oo2/0.1` to `oo2/0.15` model.
 
 The timing figures are estimates, made with design.md's assumed delays ([wait states and the read
 budget](design.md#wait-states-and-the-read-budget)): tADS 30 ns, tDSR 10 ns, the north bridge 10 ns, 5 ns a
@@ -25,6 +30,8 @@ about 9 ns. Each part's datasheet and the bench are to check them.
 - **No wait states on memory;** one on an I/O register's cycle and one on the ROM's, which the north bridge inserts.
 - **The parts the OO-1 chose carry over:** the Si5351A, the 4:3 PHI2 shape and the early write strobe, the 3.3 V RAM
   card at 8 ns, the 5 ns decode, and the video card's aperture cache with /WAIT.
+- **Dual-816 (decided 2026-12-26, the owner's D1 and D2):** two W65C816S at 10.23 MHz and 5 V share the RAM by time
+  slots, on the CPU card, with no wait states on it for either.
 
 <a id="later-1023-mhz-and-the-65816"></a>
 
@@ -99,8 +106,46 @@ sheet).
 - **The ROM:** one wait state, on a 55 ns flash. The ROM runs at boot and in the modes and from the slots
   that call it ([design.md](design.md#the-banked-rom)); the system runs from RAM.
 - **Only real cycles wait:** an internal cycle (VDA and VPA 0) never does.
+- **Dual-816 (2026-12-26):** the memory row is the RAM card's, the frozen kits' machine. On the dual-816 card the RAM
+  is on the CPU card ([below](#the-dual-816-card-ram-slots)), and what a backplane cycle costs each CPU is
+  [design.md's](design.md#the-backplane-on-the-dual-816-card).
+
+## The dual-816 card: RAM slots ##
+
+**Dual-816 (decided 2026-12-26, the owner's D1, D2 and D5; the slots are the design's; the timing is estimated, not
+built).**
+
+- **The FPGA,** a Lattice LFE5U-45F at 3.3 V, takes the Si5351A's 71.59 MHz master, as the north bridge did, and works
+  in **half-ticks** of 6.98 ns, half a tick of that 71.59 MHz master: 14 to a CPU cycle of 97.8 ns.
+- **CPU 0's PHI2** is the divider's as before, ÷7 and 4:3. **CPU 1's** is the same, started 8 half-ticks later: 55.9 ns,
+  4 ticks of the card's 71.59 MHz master, 16 of ooe-6502's 286.36 MHz master ticks. The backplane's PHI2 is CPU 0's.
+- **The CPUs** stay 5 V parts, each behind level shifters into the FPGA, on its own pins.
+- **The RAM** is the RAM card's parts, eight 1M × 16 SRAMs at 3.3 V and 8 ns, on the FPGA's pins alone. A RAM slot is
+  four half-ticks, 27.9 ns.
+
+| | Half-ticks | ooe-6502 master ticks (286.36 MHz) |
+|---|---|---|
+| One CPU cycle | 14 | 28 |
+| CPU 1's cycle starts after CPU 0's by | 8 | **16** |
+| Slot A, CPU 0's read | 7-10 | 14-21 |
+| Slot D, usually DMA | 11-14 | 22-29 |
+| Slot B, CPU 1's read | 15-18, which is 1-4 of the next cycle | 30-37 |
+
+An 816 puts out its write data too late for its own read slot, so a write goes in a later slot; who takes slots A and
+D in each case, and the order this gives, are [design.md's](design.md#the-ram-on-the-dual-816-card).
+
+- **The estimate:** the FPGA meets the timing, and CPU 0's write path has about 3 ns to spare. Nothing is built: the
+  FPGA's timing report and the bench decide it ([question 11](#open-questions)). If the FPGA's work changes the slot
+  timing, the slots and design.md's reference model may change; the registers, the lock's rules and the ordering
+  guarantee are what software depends on, and they should hold.
+- **Why 10.23 MHz still:** the W65C816S is rated for 14 MHz at 5 V, but the RAM's slots leave no room at that speed.
+- **The backplane** stays 5 V, behind the FPGA's transceivers on its local bus, at CPU 0's clock, with the figures
+  [below](#the-backplane-at-818-mhz).
 
 ## The RAM card: 3.3 V SRAM ##
+
+**Superseded 2026-12-26** for the hardware (the owner's D2): the same parts go on the CPU card
+([above](#the-dual-816-card-ram-slots)). Kept as the RAM card the frozen kits `oo2/0.1` to `oo2/0.15` model.
 
 **Decided for the OO-1 (2026-11-27); carried to the OO-2,** whose 10.23 MHz needs the 8 ns grade it was laid out
 for. **Batch 2 (decided 2026-12-02):** the card is eight 1M × 16 parts, since no 8 ns 2M × 16 was found; the
@@ -174,7 +219,8 @@ which other documents cite.
 
 1. **Who programs the Si5351A at power-on?** *Carried:* **nothing.** It is ordered NVM-programmed, now with the
    10.23 MHz settings (and the SNES's PLL B with output 2 off, if the NVM can hold it so: to check).
-2. **The RAM card's part.** *Carried:* **1M × 16, 8 ns grade.** How many, for 16 MB, is question 10.
+2. **The RAM card's part.** *Carried:* **1M × 16, 8 ns grade.** How many, for 16 MB, is question 10. (Dual-816,
+   2026-12-26: the same part, on the CPU card.)
 3. **Does the emulator model the aperture cache's misses?** *Carried:* **not until the video card's RTL exists.**
 4. **The decode CPLD on the RAM card (and the cards with registers).** *Carried:* **an XC9500XL-class part**, 3.3 V
    with 5 V-tolerant inputs, about 5 ns.
@@ -194,3 +240,6 @@ which other documents cite.
     **Decided (the owner, 2026-12-02):** check the 2M × 16 parts' speed grades and packages; take eight 1M × 16 if
     no 8 ns 2M × 16 is plentiful. **Checked by batch 2 (2026-12-02):** the 2M × 16 parts found are 10 and 12 ns, so
     eight 1M × 16 (decided 2026-12-02, batch 2's 17; [design.md](design.md#the-ram-card)).
+11. **The dual-816 card's FPGA timing (2026-12-26).** *Open, for the FPGA's work and the bench:* the slots at 6.98 ns
+    half-ticks, and CPU 0's write path's about 3 ns to spare, are estimated, not built
+    ([the dual-816 card](#the-dual-816-card-ram-slots)).

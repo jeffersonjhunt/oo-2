@@ -18,11 +18,20 @@
 > **external grant,** a cycle with /DMA and /IACK low and PS0-PS3 `0xE`, before they pull BE
 > ([design.md, "Taking the bus"](design.md#taking-the-bus-the-cpu-cards-grant), batch 5's point 14). No contact is
 > added: RSV1 stays spare.
+>
+> **The dual-816 CPU card (2026-12-26, oo-2 issue 55):** the RAM moves onto the CPU card, so the chain has no RAM card;
+> module ID `0x0` is reserved for the inter-processor interrupt (the owner's D6); the north bridge is revision 6
+> (`$D6`) and the DMA controller revision 5 (`$85`), in the card's FPGA ([design.md](design.md#the-dual-816-cpu-card)).
+> The backplane's contacts don't change. The RAM card's rows stay, for the frozen kits `oo2/0.1` to `oo2/0.15`.
 
 ## Chain ##
 
 CPU card (CPU, north bridge, clock, DS3231, DMA controller, the flash) -> RAM card -> the cards (serial, SD, video,
 sound, USB, Disk II, Console, the OO-AP, later Ethernet) -> the bus spy
+
+*(Dual-816, 2026-12-26: the CPU card (CPU 0 and CPU 1, the chipset FPGA with the north bridge and the DMA controller,
+the RAM, the clock, the DS3231, the flash) -> the cards -> the bus spy. The chain above, with its RAM card, is the
+frozen kits' machine.)*
 
 *(2026-11-17, B6: the "LSD (Level Shift Driver)" element is dropped. The bus is 5 V only and every card meets it at
 5 V, so no level shifting is needed between cards; a card with 3.3 V parts, such as the bus spy (an ESP32 in the OO-1's design) or an
@@ -185,24 +194,26 @@ and 3).
 
 | ID | Module | Where |
 | --- | --- | --- |
-| 0x0-0x4 | free (once RAM A-D and ROM A; memory is selected by its address on the new bus); Ethernet takes one when its card is designed | |
+| 0x0 | **reserved: the inter-processor interrupt** (IPI), the dual-816 card's (the owner's D6, 2026-12-26: [design.md](design.md#interrupts-on-the-dual-816-card)); no card takes it | the CPU card |
+| 0x1-0x4 | free (with 0x0, once RAM A-D and ROM A; memory is selected by its address on the new bus); Ethernet takes one when its card is designed | |
 | 0x5 | the OO-AP, the math coprocessor: ID byte `$51`, the device protocol's class 4 (the kickoff's 17; batch 5): [design.md](design.md#the-oo-ap), [expansion/ooap-design.md](expansion/ooap-design.md) | a slot |
 | 0x6 | serial: COM1/COM2, LPT, the VIA; ID byte `$61` | a slot |
 | 0x7 | mass storage (SD); ID byte `$72` (batch 5: the word port) | a slot |
-| 0x8 | the DMA controller, ID byte `$84` (batch 2) | the CPU card |
+| 0x8 | the DMA controller, ID byte `$84` (batch 2); `$85` on the dual-816 card, revision 5 (2026-12-26) | the CPU card |
 | 0x9 | video (the device protocol; batch 4's) | a slot |
 | 0xA | sound, revision 3 (the device protocol; batch 4's) | a slot |
 | 0xB | USB, gamepads, game port and speaker; ID byte `$B2` (batch 5: the gamepads) | a slot |
 | 0xC | Disk II controller; ID byte `$C1` | a slot |
-| 0xD | the north bridge (registers); ID byte `$D5` (batch 2) | the CPU card |
+| 0xD | the north bridge (registers); ID byte `$D5` (batch 2); `$D6` on the dual-816 card, revision 6 (2026-12-26) | the CPU card |
 | 0xE | Console (the front panel); ID byte `$E2` (batch 5: 24-bit addresses) | a slot |
 | 0xF | reserved: the idle bus's ID, the value PS0-PS3's pull-ups give a cycle no master drives; never a card's (B6). Once the clock's, which moved onto the CPU card, 2026-10-30 | |
-| none | the RAM card, 16 MB, by address: `$000000-$EFFFFF` for the CPU, the top megabyte by /TOPRAM; eight 1M × 16 3.3 V SRAMs, 8 ns, behind translators on the 5 V bus ([design.md](design.md#the-ram-card)) | a slot |
+| none | the RAM card, 16 MB, by address: `$000000-$EFFFFF` for the CPU, the top megabyte by /TOPRAM; eight 1M × 16 3.3 V SRAMs, 8 ns, behind translators on the 5 V bus ([design.md](design.md#the-ram-card)). **Superseded 2026-12-26:** on the dual-816 card the same parts are on the CPU card ([design.md](design.md#the-ram-on-the-dual-816-card)); the row stays for the frozen kits | a slot |
 | none | the flash, 2 MB in 32 pages of 64 KB, 16 bits wide: page 0 at `$FF0000`, three slots at `$FC0000-$FEFFFF` ([design.md](design.md#the-roms-page-registers)) | the CPU card |
 | none | the bus spy (a bus master, no registers; ESP32) | a slot |
 
 - **The new bus (98 pins, 2026-11-14):** memory is selected by its address, so IDs 0x0-0x5 (once RAM A-D, ROM A
-  and B) were freed; 0x5 is the OO-AP's, 0x0-0x4 stay free (Ethernet's among them); 0xF is the idle bus's, never a
+  and B) were freed; 0x5 is the OO-AP's, 0x0 the IPI's on the dual-816 card (2026-12-26), 0x1-0x4 stay free
+  (Ethernet's among them); 0xF is the idle bus's, never a
   card's (B6): [design.md](design.md#the-new-bus-memory-by-address-dma-by-module-id-one-backplane).
 - **On the OO-2** each card's registers are the first 128 bytes of its 4 KB block at `$F80000` + ID × `$1000`, its ID
   byte at +`$7F`; a protocol card (video, sound, the OO-AP, Ethernet) has the device protocol above them
