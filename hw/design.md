@@ -82,6 +82,10 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > recommended): an I/O read makes a poll due as a write does; the /IRQ hold covers only the backplane's cards, until
 > the poll after the CPU's last I/O access; DMA keeps the design's BURST rule; MONSEL copies the flash's cycles too, its
 > copies taking queue entries; and clearing RUN1 waits for CPU 1's cycle boundary. Each is marked "review round 2".
+**The poll only while /IRQ is low** (the owner, 2026-12-26, from the emulator's E2 measurement, where a poll after
+every I/O access made an I/O read cost 4 cycles, revision 5's 2): the poll after an I/O access is made only while the
+backplane's /IRQ is low, in one backplane cycle with no wait state, and the /IRQ hold with it. Marked "the poll only
+while /IRQ is low" where it stands.
 
 
 ## Goals ##
@@ -4525,7 +4529,13 @@ still happens), so such a guard drops the strobe first.
 
 - **The FPGA keeps the poll live** (the owner, review rounds 1 and 2): it polls the cards again whenever /IRQ changes,
   and after any backplane I/O access, a read as well as a write, since some cards clear an interrupt when a register is
-  read (the serial chip's RBR and IIR, the VIA's T1C-L). The CPU card's own sources (the IPI `0x0`, DMA `0x8`, the tick
+  read (the serial chip's RBR and IIR, the VIA's T1C-L). **The poll only while /IRQ is low** (the owner, 2026-12-26,
+  from E2's measurement): the poll after an I/O access is made only while the backplane's /IRQ is low at the access's
+  end, some card asserting it. With /IRQ high no card was interrupting, so the access can't have cleared one: the live
+  state is already right and no poll is due. A card that asks afterwards pulls /IRQ low, and that change makes a poll,
+  as above. **The poll is one backplane cycle with no wait state** on revision 6, the cycle "A card's interrupt on the
+  bus" defines (/IACK low, PS0-PS3 `0xD`, each card on its own data line); the FPGA samples it at the cycle's end, so
+  revision 5's I/O wait state, a CPU's register read's, isn't needed. The CPU card's own sources (the IPI `0x0`, DMA `0x8`, the tick
   `0xD`) are always current. It raises /IRQ on the CPU that ROUTE names. An ID goes to one CPU, never both. ROUTE's
   reset sends every ID to CPU 0, so with ROUTE 0 every card's interrupt reaches CPU 0, as on revision 5.
 - **The IPI is ID `0x0`, the highest priority,** its entry the first in the reader's vector table (IVBASE + 0).
@@ -4547,13 +4557,16 @@ still happens), so such a guard drops the strobe first.
   ([the queue](#the-backplanes-write-queue)) or not, the interrupts of the cards on the backplane are held off that
   CPU's /IRQ until the poll due after its last I/O access has been made. So a handler that clears a card, by a write
   or a read, and returns can't take a false interrupt from the stale line. Aperture writes don't start or extend the
-  hold, and the CPU card's own sources (the IPI, DMA, the tick) are never held.
+  hold, and the CPU card's own sources (the IPI, DMA, the tick) are never held. **The poll only while /IRQ is low**
+  (the owner, 2026-12-26): an access made while /IRQ is high makes no poll due, so it starts no hold and doesn't
+  extend one; there is no stale line to hold off.
 
 **Proposed (S1, round 1),** for the owner to confirm, the details E2 needs:
 
 - **A CPU's /IRQ** is low while its IPI, its tick or DMA's ID (if ROUTE sends DMA to it) is pending, or while the
   live state shows a backplane card's ID sent to it and no hold is on.
-- **The poll after an I/O access** goes on the backplane right after that access, ahead of anything asked later.
+- **The poll after an I/O access** goes on the backplane right after that access, ahead of anything asked later
+  (only while /IRQ is low: one cycle, no wait state, as above).
 - **While /IRQ stays low,** the FPGA also polls in each backplane cycle left free, so a card that asks while another
   holds the line is seen without waiting for the other card's handler to write.
 - **The native IRQ vector fetch** answers from the live state, as IRQWHO does: no wait, unless a poll is due.
@@ -5360,7 +5373,10 @@ the queue, not the CPU.
 backplane, which both CPUs' aperture and I/O writes join in the order they were made; it joins two neighbouring bytes
 into one word cycle; every backplane read and every DMA take goes after what is queued; I/O writes are posted through it
 with no wait until it fills; and a CPU's I/O accesses hold off the backplane cards' interrupts until the poll after them
-([interrupts](#interrupts-on-the-dual-816-card)); MONSEL's copies take entries too (review round 2). **Proposed (S1),
+([interrupts](#interrupts-on-the-dual-816-card)); MONSEL's copies take entries too (review round 2). **The poll only
+while /IRQ is low** (the owner, 2026-12-26, from E2's measurement): an I/O access is followed by the poll, one backplane
+cycle with no wait state, only while /IRQ is low; with /IRQ high it is followed by nothing, so back-to-back I/O reads
+cost 2 cycles each, as on revision 5. **Proposed (S1),
 kept from the first round: four entries.**
 
 - **Four entries,** first in, first out, never reordered. An entry is one write cycle, to the aperture or to a card's
