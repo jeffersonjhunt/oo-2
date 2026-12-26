@@ -82,6 +82,14 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > recommended): an I/O read makes a poll due as a write does; the /IRQ hold covers only the backplane's cards, until
 > the poll after the CPU's last I/O access; DMA keeps the design's BURST rule; MONSEL copies the flash's cycles too, its
 > copies taking queue entries; and clearing RUN1 waits for CPU 1's cycle boundary. Each is marked "review round 2".
+>
+> **The poll only while /IRQ is low** (the owner, 2026-12-26, from the emulator's E2 measurement, where a poll after
+> every I/O access made an I/O read cost 4 cycles, revision 5's 2): the poll after an I/O access is made only while the
+> backplane's /IRQ is low, in one backplane cycle with no wait state, and the /IRQ hold with it. Marked "the poll only
+> while /IRQ is low" where it stands. **The E2 review** (the owner, the same day, as recommended): a poll still due
+> counts as /IRQ low; IRQL, IRQH, IRQWHO and the vector fetch wait for what is queued, as a backplane read does, and
+> so read as revision 5's fresh poll; the queue's bound counts the polls; and MONSEL survives the /RESET pulse into
+> Apple IIe mode. Each is marked "the E2 review".
 
 
 ## Goals ##
@@ -743,7 +751,7 @@ offsets from `NB` (`$F8D000`):
 | `$46`-`$47` | ROUTEL, ROUTEH | read/write | bit n sends module ID n's interrupt to CPU 1 instead of CPU 0. Bits 0 and 13 do nothing | `$0000` |
 | `$48`-`$4B` | LOCK0-LOCK3 | read/write | a read takes the lock: 0 means the reader now has it, 1 that it was held (by the other CPU, or by the reader: a holder's second read returns 1 and the lock stays held). Any write, by either CPU, drops it | free |
 | `$4C` | MEMMODEL | read | 1: one uncached store, coherent, no flush or barrier ([the RAM's order](#the-ram-on-the-dual-816-card)) | 1 |
-| `$4D` | MONSEL | read/write | whose RAM and flash cycles the backplane shows as copies: 0 nothing, 1 CPU 0, 2 CPU 1; exact, the watched CPU waiting for each copy (the owner, review round 1: [the copies](#monsel-the-copies-on-the-backplane)) | 0 |
+| `$4D` | MONSEL | read/write | whose RAM and flash cycles the backplane shows as copies: 0 nothing, 1 CPU 0, 2 CPU 1; exact, the watched CPU waiting for each copy (the owner, review round 1: [the copies](#monsel-the-copies-on-the-backplane)) | 0 after a hard reset; the Apple IIe pulse keeps it |
 | `$4E`-`$4F` | PRIVPGL, PRIVPGH | read/write | the private page: bit 0 ON; bits 15-1 the page ([below](#the-private-page)) | `$0000`: off |
 
 **A copy for each CPU at the same address.** These existing registers have one for each CPU, and each CPU reads and
@@ -1545,7 +1553,8 @@ the registers are [revision 6's](#revision-6-the-dual-816-cards-registers)):
 3. CPU 1 fetches its reset vector. The FPGA answers with START1 and sets SEEN.
 4. CPU 1 runs from START1 in emulation mode, bank 0. It enters native mode, then sets its stack and IVBASE.
 
-**With no CPU 1:** SEEN stays 0. After about 1 ms, OODOS clears RUN1 and carries on with one CPU. An empty socket and
+**With no CPU 1:** SEEN stays 0, and PARKED reads 1 whenever RUN1 and PARK1 are both set, as it does when CPU 1 has
+stopped, so PARKED alone doesn't say a CPU 1 is there. After about 1 ms, OODOS clears RUN1 and carries on with one CPU. An empty socket and
 the emulator's switch look the same to software ([the dual-816 card in the
 emulator](#the-dual-816-card-in-the-emulator)).
 
@@ -4464,7 +4473,8 @@ it asks.
   cards answered on D(ID mod 8), A0 choosing the half: on a 16-bit bus the interrupt poll answers as the DMA request
   poll already does, which is one rule for both polls and one cycle for both halves.
 - **IRQL and IRQH** read the poll's low and high bytes; each read makes a poll cycle. The poll is a card's register
-  read, so it takes the I/O wait state.
+  read, so it takes the I/O wait state. **Revision 6** (the E2 review): IRQL and IRQH read the live poll and make no
+  cycle, and the poll takes no wait state ([interrupts on the dual-816 card](#interrupts-on-the-dual-816-card)).
 - **The bits** are the OO-1's: IRQL bit n is ID n, IRQH bit n is ID 8 + n. backplane.inc keeps `NB_IRQ_VIA`,
   `NB_IRQ_VIDEO`, `NB_IRQ_USB`, `NB_IRQ_DMA`, `NB_IRQ_SOUND` and `NB_IRQ_NB` at their values, and adds `NB_IRQ_OOAP`,
   `NB_IRQ_SD` and `NB_IRQ_CONSOLE` (batch 5's 25).
@@ -4480,7 +4490,9 @@ that fetch itself:
    and takes the interrupting ID of highest priority.
 2. It gives the CPU, as the vector, **IVBASE + 4 × ID**: an entry in a table of 16 four-byte entries in bank 0,
    which IVBASE (IVBASEL, IVBASEH) places on a 64-byte boundary. The fetch's first cycle takes the I/O wait state, for
-   the poll; its second (`$00FFEF`) takes none (**decided 2026-12-03, the emulator's M2, point 2**). An entry holds a long jump (`JML`, 4 bytes) to that
+   the poll; its second (`$00FFEF`) takes none (**decided 2026-12-03, the emulator's M2, point 2**). **Revision 6**
+   (the E2 review): the fetch answers from the live poll with no wait state and no poll cycle
+   ([interrupts on the dual-816 card](#interrupts-on-the-dual-816-card)). An entry holds a long jump (`JML`, 4 bytes) to that
    ID's handler anywhere in the 16 MB, or a short jump to a common one.
 3. **No card interrupting** (one let go between /IRQ and the fetch) gives **entry 15,** ID `0xF`'s, which no card
    has: the spurious entry, which returns.
@@ -4490,7 +4502,8 @@ that fetch itself:
   handler that returns with another card still interrupting is entered again at once, for that card.
 - **Masking stays in the cards:** each card's IEN turns its interrupt off, as on the OO-1. The bridge has no mask
   register; the processor's I flag masks all.
-- **The cost:** one wait state on the vector fetch (the poll is an I/O cycle), and no poll or dispatch in software:
+- **The cost:** one wait state on the vector fetch (the poll is an I/O cycle; none on revision 6), and no poll or
+  dispatch in software:
   the dispatcher the OO-1 needed (read IRQL and IRQH, find the bit, jump) is gone.
 - **IVBASE's reset value** is `$FF80`, in the system area; with the boot shadow on, the table is the ROM fixed
   page's own. The ROM copies its table into RAM with the vectors.
@@ -4525,7 +4538,15 @@ still happens), so such a guard drops the strobe first.
 
 - **The FPGA keeps the poll live** (the owner, review rounds 1 and 2): it polls the cards again whenever /IRQ changes,
   and after any backplane I/O access, a read as well as a write, since some cards clear an interrupt when a register is
-  read (the serial chip's RBR and IIR, the VIA's T1C-L). The CPU card's own sources (the IPI `0x0`, DMA `0x8`, the tick
+  read (the serial chip's RBR and IIR, the VIA's T1C-L). **The poll only while /IRQ is low** (the owner, 2026-12-26,
+  from E2's measurement): the poll after an I/O access is made only while the backplane's /IRQ is low during the
+  access, some card asserting it, **or while a poll is still due** after an earlier access (the E2 review): the write
+  that clears a card may not have reached it yet, so /IRQ is low still. With /IRQ high and no poll due no card was
+  interrupting, so the access can't have cleared one: the live
+  state is already right and no poll is due. A card that asks afterwards pulls /IRQ low, and that change makes a poll,
+  as above. **The poll is one backplane cycle with no wait state** on revision 6, the cycle "A card's interrupt on the
+  bus" defines (/IACK low, PS0-PS3 `0xD`, each card on its own data line); the FPGA samples it at the cycle's end, so
+  revision 5's I/O wait state, a CPU's register read's, isn't needed. The CPU card's own sources (the IPI `0x0`, DMA `0x8`, the tick
   `0xD`) are always current. It raises /IRQ on the CPU that ROUTE names. An ID goes to one CPU, never both. ROUTE's
   reset sends every ID to CPU 0, so with ROUTE 0 every card's interrupt reaches CPU 0, as on revision 5.
 - **The IPI is ID `0x0`, the highest priority,** its entry the first in the reader's vector table (IVBASE + 0).
@@ -4540,23 +4561,30 @@ still happens), so such a guard drops the strobe first.
 - **The vector** is the CPU's own IVBASE + 4 × ID, as [above](#vectored-irqs).
 
 - **Reading the poll** (the owner, review rounds 1 and 2): IRQL, IRQH and IRQWHO answer with no wait from the live
-  state, unless a poll is due after an I/O access; then the read waits for that poll. The result reads exactly as
-  revision 5's fresh poll does, so the BIOS's NB3 test and OODOS's `k_polled` run unchanged. A read makes no poll cycle
+  state, unless a poll is due after an I/O access; then the read waits for that poll. **They wait for what is queued,
+  as a backplane read does** (the E2 review): a read of the poll made while writes are still queued waits for the
+  entries queued before it, so a write that raises or clears an interrupt has reached its card, and then for the poll
+  that is due. With nothing queued and no poll due they cost nothing. The result reads exactly as revision 5's fresh
+  poll does, so the BIOS's NB3 test and OODOS's `k_polled` run unchanged. A read makes no poll cycle
   of its own.
 - **The /IRQ hold** (the owner, review rounds 1 and 2): after a CPU's backplane I/O access, read or write, posted
   ([the queue](#the-backplanes-write-queue)) or not, the interrupts of the cards on the backplane are held off that
   CPU's /IRQ until the poll due after its last I/O access has been made. So a handler that clears a card, by a write
   or a read, and returns can't take a false interrupt from the stale line. Aperture writes don't start or extend the
-  hold, and the CPU card's own sources (the IPI, DMA, the tick) are never held.
+  hold, and the CPU card's own sources (the IPI, DMA, the tick) are never held. **The poll only while /IRQ is low**
+  (the owner, 2026-12-26): an access made while /IRQ is high, with no poll due, makes no poll due, so it starts no
+  hold; there is no stale line to hold off. One made while a poll is still due extends the hold (the E2 review).
 
 **Proposed (S1, round 1),** for the owner to confirm, the details E2 needs:
 
 - **A CPU's /IRQ** is low while its IPI, its tick or DMA's ID (if ROUTE sends DMA to it) is pending, or while the
   live state shows a backplane card's ID sent to it and no hold is on.
-- **The poll after an I/O access** goes on the backplane right after that access, ahead of anything asked later.
+- **The poll after an I/O access** goes on the backplane right after that access, ahead of anything asked later
+  (only while /IRQ is low: one cycle, no wait state, as above).
 - **While /IRQ stays low,** the FPGA also polls in each backplane cycle left free, so a card that asks while another
   holds the line is seen without waiting for the other card's handler to write.
-- **The native IRQ vector fetch** answers from the live state, as IRQWHO does: no wait, unless a poll is due.
+- **The native IRQ vector fetch** answers from the live state, as IRQWHO does: no wait, unless writes are queued or a
+  poll is due (the E2 review: it waits for them as IRQWHO does).
 - **IRQH's bit 5** (ID `0xD`) is the reader's own tick.
 
 ### Two CPUs, reserved ###
@@ -5360,7 +5388,10 @@ the queue, not the CPU.
 backplane, which both CPUs' aperture and I/O writes join in the order they were made; it joins two neighbouring bytes
 into one word cycle; every backplane read and every DMA take goes after what is queued; I/O writes are posted through it
 with no wait until it fills; and a CPU's I/O accesses hold off the backplane cards' interrupts until the poll after them
-([interrupts](#interrupts-on-the-dual-816-card)); MONSEL's copies take entries too (review round 2). **Proposed (S1),
+([interrupts](#interrupts-on-the-dual-816-card)); MONSEL's copies take entries too (review round 2). **The poll only
+while /IRQ is low** (the owner, 2026-12-26, from E2's measurement): an I/O access is followed by the poll, one backplane
+cycle with no wait state, only while /IRQ is low; with /IRQ high it is followed by nothing, so back-to-back I/O reads
+cost 2 cycles each, as on revision 5. **Proposed (S1),
 kept from the first round: four entries.**
 
 - **Four entries,** first in, first out, never reordered. An entry is one write cycle, to the aperture or to a card's
@@ -5379,7 +5410,8 @@ kept from the first round: four entries.**
 - **Why four:** the two CPUs together make about one entry a cycle at most, each at most one word in two cycles, which
   the free backplane drains as fast. Four entries cover the backplane held for a while: one of CPU 1's reads (4
   cycles), or a DMA burst up to BURST 2's four transfers. A deeper queue would lengthen what a read waits for, which
-  with four is at most four entries, eight backplane cycles if all are I/O writes.
+  with four is at most four entries: eight backplane cycles if all are I/O writes with /IRQ high, twelve with /IRQ low,
+  each write's poll after it (the E2 review), and more only by a card's /WAIT.
 
 #### MONSEL: the copies on the backplane ####
 
@@ -5411,7 +5443,9 @@ the lines.**
   backplane cycle has ended and the backplane's RDY has been sampled in it. What that costs the watched CPU and the
   backplane's other users is E4's and the bench's to measure and report.
 - **Apple IIe mode** copies CPU 0's RAM writes whatever MONSEL says, in the write's own cycle (above), so they cost
-  nothing; with MONSEL 1, its reads too.
+  nothing; with MONSEL 1, its reads too. **MONSEL survives the /RESET pulse** that enters Apple IIe mode, and every
+  Ctrl-Reset in it, as APPLE does (the E2 review): the mode can't reach the bridge's registers to set it again, so only
+  a hard reset clears it. The pulse resets revision 6's other registers.
 - **Why this shape:** the Console card's lights, latch and breakpoint, the bus spy's trace and the video card's Apple
   II snoop read it as they read revision 5's cycle, so no card changes. Nothing else on the dual-816 machine answers a
   /MEM-low cycle below `TOPMB`, so a copy selects nothing; a write's copy is taken only by the snoop, in its Apple II
@@ -5438,7 +5472,7 @@ aperture's read wait state, and /WAIT's timing below.
 | Cycle | Built in | More by /WAIT | Why |
 |---|---|---|---|
 | RAM | 0 | no | 8 ns SRAM: about 6 ns to spare ([clock-8mhz.md](clock-8mhz.md#the-read-budget-at-1023-mhz)) |
-| I/O: every card's registers, the bridge's and DMA's own, the interrupt poll | **1** | yes | a CPLD's register read is about 6 ns short in one cycle; with one wait state about 92 ns to spare |
+| I/O: every card's registers, the bridge's and DMA's own, the interrupt poll | **1** | yes | a CPLD's register read is about 6 ns short in one cycle; with one wait state about 92 ns to spare. Revision 6 (the E2 review): the bridge's and DMA's own and the poll none ([interrupts on the dual-816 card](#interrupts-on-the-dual-816-card)) |
 | The ROM (the CPU's) | **1** | no | 55 ns flash: about 39 ns fits in one cycle |
 | The aperture: a read | **1** | yes, a cache miss | below |
 | The aperture: a write | 0 | yes, the card's write FIFO full | the card holds /WAIT low while its FIFO is full, a level known before the cycle |
