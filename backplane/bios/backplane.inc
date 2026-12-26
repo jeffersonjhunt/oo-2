@@ -155,7 +155,7 @@ NB_LOCK1        = NB + $49
 NB_LOCK2        = NB + $4A
 NB_LOCK3        = NB + $4B
 NB_MEMMODEL     = NB + $4C             ; read: the memory model (NB_MEMMODEL_COHERENT)
-NB_MONSEL       = NB + $4D             ; whose RAM cycles idle backplane cycles show: NB_MONSEL_NONE, _CPU0, _CPU1
+NB_MONSEL       = NB + $4D             ; whose RAM and flash cycles the backplane shows as exact copies
 NB_PRIVPGL      = NB + $4E             ; the private page: bit 0 NB_PRIVPG_ON, bits 7-1 A9-A15 of an even page
 NB_PRIVPGH      = NB + $4F             ;   and A16-A23; CPU 1's cycles to it go to the next page; reset $0000, off
 NB_ID_V6        = $D6                  ; module D, revision 6: the dual-816 CPU card's north bridge
@@ -166,9 +166,9 @@ NB_CPU_PARKED   = $80                  ; CPUCTL read: CPU 1 has stopped
 NB_LOCK_TAKEN   = $00                  ; LOCK0-LOCK3 read: the reader now holds the lock
 NB_LOCK_HELD    = $01                  ; LOCK0-LOCK3 read: it was held already
 NB_MEMMODEL_COHERENT = $01             ; MEMMODEL: one uncached store, coherent; no flush or barrier
-NB_MONSEL_NONE  = $00                  ; MONSEL: idle backplane cycles show nothing
-NB_MONSEL_CPU0  = $01                  ; MONSEL: they show CPU 0's RAM cycles
-NB_MONSEL_CPU1  = $02                  ; MONSEL: they show CPU 1's
+NB_MONSEL_NONE  = $00                  ; MONSEL: no copies; both CPUs at full speed
+NB_MONSEL_CPU0  = $01                  ; MONSEL: exact copies of CPU 0's RAM and flash cycles, CPU 0 waiting for each
+NB_MONSEL_CPU1  = $02                  ; MONSEL: the same, of CPU 1's
 NB_PRIVPG_ON    = $01                  ; PRIVPGL: the private page is on
 
 ; OO-2 (batch 2, decided 2026-12-02): the interrupt poll's bits (hw/design.md, "Interrupts"). Each card answers on D(ID):
