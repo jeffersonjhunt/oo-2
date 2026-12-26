@@ -74,7 +74,11 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > to `oo2/0.15` don't change:** they keep the north bridge's revision 5, the DMA controller's revision 4 and the RAM
 > card, so the text they depend on stays, marked. *New* marks what the design itself calls new, worked out with it and
 > not yet reviewed by the owner; **proposed (S1)** marks a point the design left open, settled here for the owner to
-> confirm.
+> confirm. **Review round 1** (the owner's triage, 2026-12-26: "I want to make sure we are getting the most out of new
+> design"): the chip keeps the interrupt poll live; the backplane has one write queue in issue order, which I/O writes
+> are posted through, with a CPU's /IRQ held off while its writes are queued; the mirror's back-to-back rule is
+> dropped, software reading the bridge's MS0-MS3; the chip does the front panel's step, and MONSEL is exact; and the
+> locks' edge rules. Each is marked "the owner, review round 1" where it stands.
 
 
 ## Goals ##
@@ -288,7 +292,8 @@ short pulse and no clock multiplexer:
 - **Other cards keep their own clocks,** as on the OO-1: the video card's dot clock, the sound card's crystal, the
   UARTs'. None needs to be in step with the CPU.
 - **Dual-816 (decided 2026-12-26, the design): CPU 1's PHI2** is made the same way, ÷7 and 4:3, and starts 8
-  half-ticks (55.9 ns; 16 of the emulator's master ticks) after CPU 0's. The FPGA works in half-ticks of 6.98 ns, 14
+  half-ticks (55.9 ns: 4 ticks of the card's 71.59 MHz master, 16 of ooe-6502's 286.36 MHz master ticks) after
+  CPU 0's. The FPGA works in half-ticks of 6.98 ns, 14
   a CPU cycle ([clock-8mhz.md](clock-8mhz.md#the-dual-816-card-ram-slots)). The backplane's PHI2 is CPU 0's.
 
 ### The SNES domain, reserved ###
@@ -721,19 +726,21 @@ happens too.
 **Dual-816 (decided 2026-12-26, the owner's D1, D6 and Q1 (a); the registers are the design's section 7).** The
 north bridge becomes **revision 6,** ID **`$D6`**, STATUS's bits 7-4 reading 6, in the dual-816 card's FPGA.
 Revision 5 (`$D5`) stays as above for the frozen kits, and reads `$FF` at `$40`, so software tells the two apart by
-NB_ID. Revision 6 keeps every register of revision 5 with its meaning, and adds these, offsets from `NB` (`$F8D000`):
+NB_ID. Revision 6 keeps every register of revision 5 with its meaning (IRQL, IRQH and IRQWHO read as revision 5's
+fresh poll, but make no poll cycle of their own: [interrupts](#interrupts-on-the-dual-816-card)), and adds these,
+offsets from `NB` (`$F8D000`):
 
 | Offset | Name | Access | Purpose | Reset |
 |---|---|---|---|---|
 | `$40` | CPUID | read | the reading CPU's number, 0 or 1; no side effect | |
-| `$41` | CPUCTL | read/write | **bit 0 RUN1:** CPU 1 out of reset. **Bit 1 PARK1:** stop CPU 1 at a cycle boundary, outside a lock. **Bit 6 SEEN** (read): CPU 1 has fetched its reset vector since RUN1 was set. **Bit 7 PARKED** (read): it has stopped. Bits 5-2 read 0 | `$00` |
+| `$41` | CPUCTL | read/write | **bit 0 RUN1:** CPU 1 out of reset. **Bit 1 PARK1:** stop CPU 1 at a cycle boundary, outside a lock. **Bit 6 SEEN** (read): CPU 1 has fetched its reset vector since RUN1 was set. **Bit 7 PARKED** (read): it has stopped. Bits 5-2 read 0. Clearing RUN1 frees CPU 1's memory lock and any LOCKn it holds ([below](#cpu-1s-stop-and-the-locks)) | `$00` |
 | `$42`-`$43` | START1L, START1H | read/write | CPU 1's start address in bank 0, given as its reset vector ([starting CPU 1](#starting-cpu-1)) | `$0000` |
 | `$44` | IPI | read/write | write: bit n interrupts CPU n. Read: bit 0 is the reader's own pending IPI ([interrupts](#interrupts-on-the-dual-816-card)) | `$00` |
 | `$45` | IPIACK | write | any write clears the reader's own IPI | |
 | `$46`-`$47` | ROUTEL, ROUTEH | read/write | bit n sends module ID n's interrupt to CPU 1 instead of CPU 0. Bits 0 and 13 do nothing | `$0000` |
-| `$48`-`$4B` | LOCK0-LOCK3 | read/write | a read takes the lock: 0 means the reader now has it, 1 that it was held. Any write drops it | free |
+| `$48`-`$4B` | LOCK0-LOCK3 | read/write | a read takes the lock: 0 means the reader now has it, 1 that it was held (by the other CPU, or by the reader: a holder's second read returns 1 and the lock stays held). Any write, by either CPU, drops it | free |
 | `$4C` | MEMMODEL | read | 1: one uncached store, coherent, no flush or barrier ([the RAM's order](#the-ram-on-the-dual-816-card)) | 1 |
-| `$4D` | MONSEL | read/write | idle backplane cycles show: 0 nothing, 1 CPU 0, 2 CPU 1 ([the copies](#monsel-the-copies-on-the-backplane)) | 0 |
+| `$4D` | MONSEL | read/write | whose RAM cycles the backplane shows as copies: 0 nothing, 1 CPU 0, 2 CPU 1; exact, the watched CPU waiting for each copy (the owner, review round 1: [the copies](#monsel-the-copies-on-the-backplane)) | 0 |
 | `$4E`-`$4F` | PRIVPGL, PRIVPGH | read/write | the private page: bit 0 ON; bits 15-1 the page ([below](#the-private-page)) | `$0000`: off |
 
 **A copy for each CPU at the same address.** These existing registers have one for each CPU, and each CPU reads and
@@ -747,7 +754,16 @@ writes its own:
 Both copies reset to the register's value. Every other register is one that both CPUs share.
 
 **Read side effects,** as above: SEC and MS0 latch the reader's own copy, and each of LOCK0-LOCK3 takes its lock when
-read. Read them with an 8-bit load, never a read-modify-write or a 16-bit read. CPUID has none.
+read. Read them with an 8-bit load, never a read-modify-write or a 16-bit read. CPUID has none. IRQL, IRQH and
+IRQWHO no longer make a poll cycle when read: they read the chip's live poll
+([interrupts](#interrupts-on-the-dual-816-card)).
+
+<a id="cpu-1s-stop-and-the-locks"></a>**CPU 1's stop and the locks** (the owner, review round 1). Clearing RUN1 puts
+CPU 1 in reset at once, and frees the memory lock (MLB's) and any of LOCK0-LOCK3 it holds, so CPU 0 and DMA never wait
+on a CPU that has stopped. The ROM going to the monitor (R1) and OODOS's fault path (K2) can stop CPU 1 by clearing
+RUN1 at any moment; PARK1 is for stopping it to start again. A LOCKn read by the CPU already holding it returns 1 and
+leaves it held, and a write by either CPU drops it, as the design says: the lock is software's to keep, the chip
+doesn't check who drops it.
 
 **No wait states** on the bridge's registers or the DMA controller's: on revision 6 they never reach the backplane
 ([the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)). How IRQL, IRQH and IRQWHO answer is
@@ -944,8 +960,8 @@ revision 3 on.
 card (not /DREQ), to write MS0-MS3 to memory: four fly-by bytes from a latch of the mirror's own, in a take of 5
 cycles a millisecond. A tick while a request waits sets MLATE (write 1 to clear). Channel 7 is programmed as any
 channel, with CARD's module `0xD` ([DMA](#dma)); with the OO-2's 24-bit ADDR the copy goes anywhere in 16 MB, or to
-the hidden RAM. On DMA's revision 5 (2026-12-26, *New* in the design) the four bytes go as two word writes in
-back-to-back DMA slots ([revision 5](#revision-5-alongside-the-cpus)).
+the hidden RAM. On DMA's revision 5 the four bytes go as two word writes that may not land together, so software on
+the dual-816 card reads MS0-MS3 instead (the owner, review round 1: [revision 5](#revision-5-alongside-the-cpus)).
 
 <a id="the-tick-hooks-divider"></a>
 
@@ -1660,7 +1676,7 @@ external master holds the grant, the controller starts no take.
 
 **Dual-816 (decided 2026-12-26, the owner's D7, confirmed by Q4):** RAM-to-RAM copies always run alongside the CPUs,
 with no compatibility bit (only OODOS and the BIOS drive the controller: searched 2026-12-26). *New* in the design:
-the controller becomes **revision 5, ID `$85`,** because its behaviour changes, and the mirror's rule below. Revision
+the controller becomes **revision 5, ID `$85`,** because its behaviour changes. Revision
 5 keeps every register and value of revision 4; its change of behaviour is the owner's decision, which the ID byte's
 rule leaves to the owner ([module decode](#module-decode)). Revision 4 stays for the frozen kits.
 
@@ -1679,11 +1695,16 @@ rule leaves to the owner ([module decode](#module-decode)). Revision 4 stays for
 - **BURST** now limits how long a CPU waits for the **backplane.**
 - **Software must wait for terminal count** (STATUS or its interrupt) before using a RAM-to-RAM copy's result.
   OODOS's `k_copy` (`oodos2/kernel/blk.s`) and the BIOS's copies (`backplane/bios/cards.s`) already poll STATUS.
-- *New:* **the millisecond mirror** (channel 7) must write its four bytes as two word writes in back-to-back DMA
-  slots, with no lock wait or other channel between them. On revision 4 the CPU is stopped while it is written.
-  Without this rule, OODOS's `k_ms_read` could pair a new low word with an old high word once every 65.5 seconds.
-  **Proposed (S1):** with channel 7's ADDR odd, the bytes go as WIDE's rule has it, a byte, a word and a byte, in
-  back-to-back slots under the same rule.
+- **The millisecond mirror** (channel 7) is written as two word writes, with no promise that they land together
+  (the owner, review round 1, dropping the design's back-to-back rule). Software on the dual-816 card reads the
+  bridge's MS0-MS3 instead, which answer with no wait and have a read latch for each CPU: read MS0 first
+  ([the timebase](#the-timebase)). The frozen kits keep the mirror as now. **Proposed (S1):** with channel 7's ADDR
+  odd, the bytes go as WIDE's rule has it, a byte, a word and a byte. **Proposed (S1, round 1), for OODOS's K1:**
+  `k_ms_read` reads MS0-MS3 when NB_ID is revision 6 or later, and the mirror on revision 5.
+- **A take's backplane cycles** go in the backplane's one order, each after what is queued when it asks (the owner,
+  review round 1: [the queue](#the-backplanes-write-queue)), so a channel started after a CPU's aperture or I/O
+  writes sees them. **Proposed (S1, round 1):** a CPU's backplane cycle asked during a take goes between two of its
+  transfers, so BURST's limit is a bound a CPU never reaches.
 - **Apple IIe mode** holds the controller idle, as now.
 
 
@@ -4496,8 +4517,9 @@ still happens), so such a guard drops the strobe first.
 
 **Dual-816 (decided 2026-12-26, the owner's D6; the design's section 7).** On revision 6:
 
-- **The FPGA polls the cards when /IRQ goes low,** then raises /IRQ on the CPU that ROUTE names. An ID goes to one
-  CPU, never both. ROUTE's reset sends every ID to CPU 0, so with ROUTE 0 every card's interrupt reaches CPU 0, as
+- **The FPGA keeps the poll live** (the owner, review round 1): it polls the cards again whenever /IRQ changes, and
+  after any I/O write. The CPU card's own sources (the IPI `0x0`, DMA `0x8`, the tick `0xD`) are always current. It
+  raises /IRQ on the CPU that ROUTE names. An ID goes to one CPU, never both. ROUTE's reset sends every ID to CPU 0, so with ROUTE 0 every card's interrupt reaches CPU 0, as
   on revision 5.
 - **The IPI is ID `0x0`, the highest priority,** its entry the first in the reader's vector table (IVBASE + 0).
   Writing IPI's bit n makes CPU n's pending, and it stays pending until that CPU writes IPIACK, so a wake-up can't be
@@ -4510,14 +4532,22 @@ still happens), so such a guard drops the strobe first.
   whole poll,** with bit 0 the reader's own IPI (0 while pending, as for a card, `NB_IRQ_IPI`).
 - **The vector** is the CPU's own IVBASE + 4 × ID, as [above](#vectored-irqs).
 
-**Proposed (S1),** for the owner to confirm, where the design is silent:
+- **Reading the poll** (the owner, review round 1): IRQL, IRQH and IRQWHO answer with no wait from the live state,
+  unless a poll is due after an I/O write; then the read waits for that poll. The result reads exactly as revision
+  5's fresh poll does, so the BIOS's NB3 test and OODOS's `k_polled` run unchanged. A read makes no poll cycle of its
+  own.
+- **Posted writes and /IRQ** (the owner, review round 1): while a CPU has writes in the backplane's queue
+  ([the queue](#the-backplanes-write-queue)), its /IRQ input is held off until they land, so a handler that clears a
+  card and returns can't take a false interrupt from the stale line.
 
-- **While /IRQ stays low,** the FPGA polls again in each backplane cycle left free, so an ID that asks while another
-  holds the line is seen; a CPU's /IRQ stays low while the last poll shows an ID sent to it, or its IPI or tick is
-  pending.
-- **IRQL, IRQH and IRQWHO answer from the last poll,** with no wait state and no backplane cycle of their own, as
-  revision 6's registers do. **The native IRQ vector fetch makes a poll of its own** in its first cycle, as revision
-  5's does, costing as that CPU's I/O read, so the entry is never a stale poll's.
+**Proposed (S1, round 1),** for the owner to confirm, the details E2 needs:
+
+- **A CPU's /IRQ** is low while the live state shows an ID sent to it, or its IPI or tick pending, and it has no
+  writes queued. Its hold ends when its last queued write has landed and the poll that write made due has been made.
+- **The poll after an I/O write** goes on the backplane right after that write, ahead of anything asked later.
+- **While /IRQ stays low,** the FPGA also polls in each backplane cycle left free, so a card that asks while another
+  holds the line is seen without waiting for the other card's handler to write.
+- **The native IRQ vector fetch** answers from the live state, as IRQWHO does: no wait, unless a poll is due.
 - **IRQH's bit 5** (ID `0xD`) is the reader's own tick.
 
 ### Two CPUs, reserved ###
@@ -5237,7 +5267,7 @@ for each CPU 0 cycle n:
     if CPU 1 has a pending write:      do it, and clear it
     if a is a RAM write and allowed:   do it
 
-    b = CPU 1's cycle n                       # starts 16 master ticks after CPU 0's
+    b = CPU 1's cycle n                       # starts 16 of ooe-6502's master ticks (286.36 MHz) after CPU 0's
     if b is a RAM read and allowed:    do it
     if b is a RAM write and allowed:   hold it as CPU 1's pending write
 
@@ -5271,89 +5301,106 @@ The design simulated the slots and the lock for 200 random runs of 5,000 cycles:
 changes the slot timing, the slots and the reference model may change; the registers, the lock's rules and the
 ordering guarantee are what software depends on, and they should hold.
 
-**MEMMODEL's promise is the RAM's.** **Proposed (S1):** the aperture's writes are buffered
-([below](#the-apertures-write-buffer)), and a CPU's own I/O cycles and aperture reads wait for its buffer, but its RAM
-writes don't. So a CPU that hands the other CPU something it wrote to the aperture, by a flag in RAM, first reads the
-aperture or a card's register.
+**MEMMODEL's promise covers the backplane too** (the owner, review round 1). Both CPUs' aperture and I/O writes go
+through one queue in the order they were made, and every backplane read and DMA backplane cycle goes after what is
+queued ([the queue](#the-backplanes-write-queue)). So what any CPU wrote to the aperture or to a card's registers is
+seen by every later read, by either CPU, and by every later DMA transfer. No barrier is needed anywhere: not in
+OODOS's lock macros, and not before a channel's GO.
 
 ### The backplane on the dual-816 card ###
 
-**Dual-816 (decided 2026-12-26, the design's section 6).** The backplane carries I/O, the aperture, the interrupt poll,
-DMA's grants and external masters. It follows CPU 0's clock and has one user at a time. Its lines and the shapes of
-its cycles don't change, so a card sees no difference.
+**Dual-816 (decided 2026-12-26, the design's section 6, and the owner's review round 1).** The backplane carries I/O,
+the aperture, the interrupt poll, DMA's grants and external masters. It follows CPU 0's clock and has one user at a
+time. Its lines and the shapes of its cycles don't change, so a card sees no difference.
 
 | Cycle | Cost |
 |---|---|
 | RAM, either CPU | no wait |
 | The bridge's and the DMA controller's own registers | no wait; they never reach the backplane |
-| CPU 0's I/O or aperture read | 2 cycles, as now, if the backplane is free |
-| CPU 1's I/O or aperture read | 4 cycles, if the backplane is free |
-| Aperture write | no wait until the write buffer fills |
-| **Proposed (S1):** an I/O write | as that CPU's I/O read, once its buffered aperture writes have gone |
+| CPU 0's I/O or aperture read | 2 cycles, as now, if the backplane is free and nothing is queued before it |
+| CPU 1's I/O or aperture read | 4 cycles, likewise |
+| An aperture or I/O write | no wait until the backplane's queue fills: posted (the owner, review round 1) |
 | **Proposed (S1):** a ROM read (the flash, on the FPGA's local bus) | 2 cycles, one wait state, as now, for either CPU; the flash has one user at a time, and a CPU that finds DMA or the other CPU reading it waits |
 
-A card's /WAIT stretches a backplane cycle as [above](#wait-states-and-the-read-budget).
+A card's /WAIT stretches a backplane cycle as [above](#wait-states-and-the-read-budget); a posted write's /WAIT holds
+the queue, not the CPU.
 
-- **Order of service:** a DMA burst up to its BURST limit, then the CPUs in turn. **Proposed (S1):** in a cycle left
-  free, the interrupt poll while /IRQ is low ([interrupts](#interrupts-on-the-dual-816-card)), then a MONSEL copy;
-  a free cycle with neither is an idle cycle, as now.
-- **The aperture's write buffer** joins two neighbouring bytes into one word cycle. A CPU's own I/O and aperture reads
-  wait until its buffered writes have gone ([below](#the-apertures-write-buffer)).
+- **One order, the order things were asked** (the owner, review round 1): both CPUs' aperture and I/O writes join one
+  queue as they are made, and every backplane read, either CPU's, and every DMA backplane cycle goes after what is
+  queued when it asks ([below](#the-backplanes-write-queue)). **Proposed (S1, round 1):** MONSEL's copies take their
+  place in the same order ([below](#monsel-the-copies-on-the-backplane)); each of a DMA take's transfers takes its
+  place as it asks, when the one before it ends, so a CPU's read or write asked during a take goes between two of its
+  transfers, and BURST's limit, which still holds, is a bound a CPU never reaches; the interrupt poll goes as
+  [Interrupts](#interrupts-on-the-dual-816-card) has it; a cycle with nothing to do is an idle cycle, as now.
 - **The Console card and the bus spy** ask by RDY as now ([taking the bus](#taking-the-bus-the-cpu-cards-grant)). The
   FPGA stops both CPUs, outside any lock, then answers their memory cycles in place of the RAM card: below `TOPMB`,
-  or with /TOPRAM low, from the CPU card's RAM; the aperture and a card's registers answer as now.
-- **RAM cycles no longer show on the backplane.** MONSEL picks a CPU whose accesses are copied to idle backplane
-  cycles, for the front panel's lights and the spy's trace ([below](#monsel-the-copies-on-the-backplane)).
+  or with /TOPRAM low, from the CPU card's RAM; the aperture and a card's registers answer as now. **Proposed (S1,
+  round 1):** the queue drains before the grant, so a master sees every write made before it took the bus.
+- **RAM cycles no longer show on the backplane.** MONSEL picks a CPU whose accesses are copied to the backplane, for
+  the front panel's lights and the spy's trace, exactly ([below](#monsel-the-copies-on-the-backplane)).
 - **Apple IIe mode** holds CPU 1 in reset, with DMA off. CPU 0's writes are copied to the backplane, so the video
-  card's snoop works.
+  card's snoop works. **Proposed (S1, round 1):** nothing is queued in Apple IIe mode. Each of CPU 0's backplane
+  cycles, its I/O and its writes' copies, goes in the CPU's own cycle, as on revision 5, so the mode stays cycle-exact
+  for the Disk II's code.
 
-#### The aperture's write buffer ####
+#### The backplane's write queue ####
 
-**Decided 2026-12-26 (the design):** the buffer joins two neighbouring bytes into one word cycle, and a CPU's own I/O
-and aperture reads wait until its buffered writes have gone. **Proposed (S1), for the owner to confirm: its depth,
-four entries for each CPU.**
+**Decided 2026-12-26 (the design, and the owner's review round 1, replacing a buffer for each CPU):** one queue for
+the backplane, which both CPUs' aperture and I/O writes join in the order they were made; it joins two neighbouring
+bytes into one word cycle; every backplane read and every DMA backplane cycle goes after what is queued; I/O writes
+are posted through it with no wait until it fills; and a CPU's /IRQ is held off while it has writes queued
+([interrupts](#interrupts-on-the-dual-816-card)). **Proposed (S1), kept from the first round: four entries.**
 
-- **One buffer for each CPU,** in the FPGA, first in, first out, of **four entries.** An entry is a word write (an
-  even byte and the odd byte above it, joined) or a byte write.
-- **Joining:** an even byte waits in its entry for its CPU's next cycle, and a write of the odd byte above it in that
-  cycle joins it, as a 16-bit store's two bytes come; otherwise it goes as a byte. Entries go in order, never
-  reordered.
-- **A write takes no wait** while its CPU's buffer has room; with it full, the CPU waits for the oldest entry to go.
-  An entry goes in the CPU's turn on the backplane as the word or byte write cycle a card sees now, and the card's
-  /WAIT (its write FIFO full) holds it as now.
-- **Why four:** a CPU writes at most one byte a cycle, so at most one word in two cycles, and the backplane takes an
-  entry a cycle when it is free. The buffer covers the backplane being busy: the other CPU's longest cycle there (4
-  cycles, in which at most two words come) and a short DMA burst, up to BURST 2's four transfers. A longer burst is
-  what BURST bounds, and a deeper buffer would lengthen the drain an I/O read waits for, which with four is at most
-  four backplane cycles. Four entries of an address, a word and its lanes fit in the FPGA's registers.
+- **Four entries,** first in, first out, never reordered. An entry is one write cycle, to the aperture or to a card's
+  register, and remembers which CPU made it, for that CPU's /IRQ hold.
+- **Between the CPUs** (proposed, round 1), the order is that of their write cycles. The two never start a cycle
+  together (CPU 1's starts 8 half-ticks after CPU 0's), so the order is always defined.
+- **Joining, the aperture's only** (proposed, round 1 for the aperture-only part): an even byte waits in its entry for
+  its CPU's next cycle, and a write of the odd byte above it in that cycle joins it, as a 16-bit store's two bytes
+  come; otherwise it goes as a byte. An I/O write always goes as the byte cycle a card's register sees now.
+- **A write takes no wait** while the queue has room; with it full, the writing CPU waits for the oldest entry to go.
+  An entry goes as the write cycle a card sees now: an aperture write one backplane cycle, an I/O write two (its
+  built-in wait state), each stretched by the card's /WAIT as now.
+- **Reads and DMA:** a backplane read, either CPU's, waits for the entries queued before it asked, and goes ahead of
+  any queued later; so does each of a DMA take's backplane cycles. So a card's register read sees every write made
+  before it, by either CPU, and a read's side effect happens after them.
+- **Why four:** the two CPUs together make about one entry a cycle at most, each at most one word in two cycles, which
+  the free backplane drains as fast. Four entries cover the backplane held for a while: one of CPU 1's reads (4
+  cycles), or a DMA transfer between them. A deeper queue would lengthen what a read waits for, which with four is at
+  most four entries, eight backplane cycles if all are I/O writes.
 
 #### MONSEL: the copies on the backplane ####
 
 **Decided 2026-12-26 (the design):** RAM cycles no longer show on the backplane; MONSEL picks a CPU whose accesses are
-copied to idle backplane cycles, for the front panel's lights and the spy's trace; in Apple IIe mode CPU 0's writes
-are copied, so the video card's snoop works. **Proposed (S1), for the owner to confirm: what a copy, and an idle
-MONSEL cycle, look like on the lines.**
+copied to the backplane, for the front panel's lights and the spy's trace; in Apple IIe mode CPU 0's writes are copied,
+so the video card's snoop works. **MONSEL is exact (the owner, review round 1):** when MONSEL names a CPU, that CPU
+waits for each RAM cycle's copy to reach the backplane, so the lights, the spy's trace and a RAM breakpoint are exact,
+with nothing dropped and no lag. Only the watched CPU slows; MONSEL 0 runs both at full speed. **Proposed (S1, the
+first round): what a copy, and an idle MONSEL cycle, look like on the lines.**
 
 - **A copy has the shape of revision 5's CPU RAM cycle** ([the cycles](#the-cycles)): A0-A23 the access's real
   address (after the private page), /MEM low, /DMA, /IACK and /TOPRAM high, PS0-PS3 `0xD`, RWB as the access (low for
   a write), /WORD high, and SYNC and VPB as the access had them, in a cycle of the backplane's PHI2. **D0-D7 carry the
   byte read or written, driven by the CPU card,** and **/OE stays high,** so nothing on the backplane drives the data
   lines.
-- **An idle MONSEL cycle,** a free cycle with nothing to copy (MONSEL 0, or the chosen CPU's last cycle internal, not
-  RAM, or copied already), is the plain idle cycle, as now: /MEM and /OE high, RWB a read, PS0-PS3 `0xF`.
-- **What is copied:** the chosen CPU's RAM cycles, reads and writes, opcode fetches and vector pulls included. Its I/O
-  and aperture cycles are on the backplane anyway, as themselves. MONSEL 3 copies nothing.
-- **When:** a copy goes in the next backplane cycle left free. One that hasn't gone by the chosen CPU's next RAM cycle
-  is dropped, so the lights and a trace may miss a cycle while the backplane is busy, but never show a wrong one. In
-  Apple IIe mode CPU 0 is the backplane's only user, with DMA off, so none of its copies is dropped.
-- **Apple IIe mode** copies CPU 0's RAM writes whatever MONSEL says; with MONSEL 1, its reads too.
+- **An idle cycle** with MONSEL 0, or with nothing to copy, is the plain idle cycle, as now: /MEM and /OE high, RWB a
+  read, PS0-PS3 `0xF`.
+- **What is copied:** every RAM cycle of the CPU MONSEL names, reads and writes, opcode fetches and vector pulls
+  included. Its I/O and aperture cycles are on the backplane anyway, as themselves. MONSEL 3 copies nothing.
+- **When** (proposed, round 1): a copy takes its place in the backplane's one order straight after its RAM cycle,
+  after whatever was queued before it, and the watched CPU's next cycle waits until the copy's backplane cycle has
+  ended and the backplane's RDY has been sampled in it. What that costs the watched CPU is E4's and the bench's to
+  measure and report.
+- **Apple IIe mode** copies CPU 0's RAM writes whatever MONSEL says, in the write's own cycle (above), so they cost
+  nothing; with MONSEL 1, its reads too.
 - **Why this shape:** the Console card's lights, latch and breakpoint, the bus spy's trace and the video card's Apple
   II snoop read it as they read revision 5's cycle, so no card changes. Nothing else on the dual-816 machine answers a
   /MEM-low cycle below `TOPMB`, so a copy selects nothing; a write's copy is taken only by the snoop, in its Apple II
   modes. /OE high keeps any stray memory card from driving against the CPU card.
-- **What it means for the panel:** its lights and breakpoint see the RAM cycles of the CPU MONSEL names only, and a
-  copy can come a few cycles after its access, so a breakpoint on a RAM address that halts by RDY stops the CPUs a few
-  cycles past it; LADDR, LDATA and LSTAT hold the copied cycle ([the Console card](#front-panel)).
+- **What it means for the panel:** its lights, latch and breakpoint see every RAM cycle of the CPU MONSEL names, in
+  order, and that CPU hasn't gone on past a copied cycle when the panel sees it, so a breakpoint on a RAM address halts
+  at that cycle, with LADDR, LDATA and LSTAT holding it. With MONSEL 0 the panel sees no RAM cycles, and a RAM
+  breakpoint can't fire. A step is the chip's ([the Front Panel](#front-panel)).
 
 ### Wait states and the read budget ###
 
@@ -5408,8 +5455,9 @@ aperture's read wait state, and /WAIT's timing below.
 
 **On the dual-816 card** (2026-12-26) the costs are
 [the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)'s: RAM with no wait for either CPU, the
-bridge's and DMA's registers with none, and a backplane cycle waiting for the backplane's other users; /WAIT works as
-above on the backplane's cycles.
+bridge's and DMA's registers with none, posted writes with none until the queue fills, and a backplane read waiting
+its turn in the backplane's one order ([the queue](#the-backplanes-write-queue)); /WAIT works as above on the
+backplane's cycles.
 
 
 ## Front Panel ##
@@ -5421,10 +5469,14 @@ the bus spy. **OO-2 (decided 2026-12-02, batch 2's dispositions):** it is a bus 
 lock (the kickoff's 19). **OO-2 (decided 2026-12-02, batch 5's dispositions):** the rest: 24 address switches and lights, the registers'
 widths, and how the CPU card grants the bus. This supersedes the switch list in [console.md](console.md).
 
-**Dual-816 (2026-12-26):** the card doesn't change. The CPU card stops both CPUs for a halt, outside any lock. The
-lights and the breakpoint see either CPU's I/O and aperture cycles as themselves, and RAM cycles only as
-[MONSEL's copies](#monsel-the-copies-on-the-backplane), of the CPU MONSEL names. **Proposed (S1):** a step (CONT while
-halted) runs the CPU MONSEL names, CPU 0 when MONSEL is 0, and the other stays stopped.
+**Dual-816 (2026-12-26; the owner's review round 1):** the card doesn't change. The CPU card stops both CPUs for a
+halt, outside any lock. The lights and the breakpoint see either CPU's I/O and aperture cycles as themselves, and
+every RAM cycle of the CPU MONSEL names as an [exact copy](#monsel-the-copies-on-the-backplane). **The chip does the
+step:** a step ends on the stepped CPU's own opcode fetch (VDA and VPA at its pins), whatever MONSEL says.
+**Proposed (S1, round 1):** the stepped CPU is the one MONSEL names, CPU 0 when MONSEL is 0, and the other stays
+stopped. The chip shows the fetch it stops on as a copy with SYNC high, even with MONSEL 0, so the Console card, which
+releases RDY until it sees SYNC, ends its step as now. An S BUS CYCLE step runs the stepped CPU for one cycle and shows
+that cycle the same way.
 
 **The controls,** after the PDP-11/70:
 
@@ -5727,6 +5779,11 @@ No card firmware is in the kit: the video and sound cards' firmware is the emula
 images are the user's, written into pages 4 and 5 by the emulator's options as the OO-1's ROM A's blocks 0-5 are.
 The emulator stays compatible with every kit it has, the OO-1's included.
 
+**Before the ROM exists,** ooe-6502 carries a proof machine of its own, as it does `machines/w65c816-proof`: a copy of
+`oo-2.machine` with a small test ROM of ooe-6502's (`test/host/roms/`, committed built with its sums), so the device
+models are built and tested before the OO-2's ROM is. The machine file's master copy is oo-2's, as the OO-1's was
+oo-1's.
+
 ### The dual-816 card in the emulator ###
 
 **Dual-816 (decided 2026-12-26: the owner's D4, Q2, Q3 and Q7, and the design's section 8).** ooe-6502 builds it under
@@ -5756,15 +5813,13 @@ dma       8000-807F  space=io  name=dma  irq  rev=5    # ID $85: alongside the C
 
 | Word | What it says | Why |
 |---|---|---|
-| `northbridge oo2 rev=6` | revision 6, ID `$D6`: its registers at `$40-$4F`, the copies for each CPU, the slots and the lock, MONSEL, the private page, the backplane's costs; without `rev=`, revision 5, so the frozen kits' files keep theirs | the option the other models already take for a revision (`dma rev=4`, `sd rev=2`) |
-| `dma ... rev=5` | revision 5, ID `$85`: alongside the CPUs, by the credit, the lock and the mirror's rule; `rev=4` stays | as above |
+| `northbridge oo2 rev=6` | revision 6, ID `$D6`: its registers at `$40-$4F`, the copies for each CPU, the slots and the lock, CPU 1's cycle 16 master ticks after CPU 0's, MONSEL, the private page, the backplane's queue and costs; without `rev=`, revision 5, so the frozen kits' files keep theirs | the option the other models already take for a revision (`dma rev=4`, `sd rev=2`) |
+| `dma ... rev=5` | revision 5, ID `$85`: alongside the CPUs, by the credit and the lock, its backplane cycles in the backplane's one order, and the mirror as two word writes; `rev=4` stays | as above |
 | a second `cpu w65c816s` line | CPU 1, named `cpu1` for the debugger: the second `cpu` line is CPU 1, allowed only behind `northbridge oo2 rev=6`, read and checked always, and fitted only with the switch on | one line a chip, as a machine file has it; the OO-AP's line already works so, in the kit and fitted by a switch; a frozen kit's file, with one `cpu` line, can never grow a CPU 1 |
 | the `ram` lines | as they are: eight parts, the last `topram` | the CPU card's RAM is the same parts at the same addresses |
 
-**Before the ROM exists,** ooe-6502 carries a proof machine of its own, as it does `machines/w65c816-proof`: a copy of
-`oo-2.machine` with a small test ROM of ooe-6502's (`test/host/roms/`, committed built with its sums), so the device
-models are built and tested before the OO-2's ROM is. The machine file's master copy is oo-2's, as the OO-1's was
-oo-1's.
+**CPU 1's clock** (the owner, review round 1): `rev=6` puts CPU 1's cycle 16 master ticks (ooe-6502's, at 286.36 MHz)
+after CPU 0's, on `clock cpu`'s 28 ticks. CPU 1 has no clock line of its own.
 
 ### The 65C816 core's remaining work ###
 
@@ -5980,8 +6035,9 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    lists its own modes, of any number, each with its size, timing and what it can show; positions and sizes are 16
    bits; this card lists 640×480, the default, and 800×600. The details (the registers, latching, the layers in a
    mode, the sprite wrap, the scrolls, the splash and the feature bit) were the coordinator's, settled in the spec.
-10. **The dual-816 card's S1 proposals** (oo-2 issue 55, 2026-12-26), for the owner to confirm: the aperture's write
-    buffer ([four entries a CPU](#the-apertures-write-buffer)), MONSEL's copies and its idle cycle on the lines
+10. **The dual-816 card's S1 proposals** (oo-2 issue 55, 2026-12-26), for the owner to confirm: the backplane queue's
+    depth ([four entries](#the-backplanes-write-queue)), MONSEL's copies and the idle cycle on the lines
     ([the copies](#monsel-the-copies-on-the-backplane)), the machine file's words
     ([the emulator](#the-dual-816-card-in-the-emulator)), the private page's register
-    ([the private page](#the-private-page)), and each other point marked **proposed (S1)**.
+    ([the private page](#the-private-page)), and each other point marked **proposed (S1)** or **proposed (S1, round
+    1)**, the details review round 1's decisions left to E2, E3, E4, R1 and K1.

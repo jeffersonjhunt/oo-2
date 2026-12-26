@@ -116,9 +116,9 @@ sheet).
 built).**
 
 - **The FPGA,** a Lattice LFE5U-45F at 3.3 V, takes the Si5351A's 71.59 MHz master, as the north bridge did, and works
-  in **half-ticks** of 6.98 ns, half a master tick: 14 to a CPU cycle of 97.8 ns.
-- **CPU 0's PHI2** is the divider's as before, ÷7 and 4:3. **CPU 1's** is the same, started 8 half-ticks (4 master
-  ticks, 55.9 ns) later. The backplane's PHI2 is CPU 0's.
+  in **half-ticks** of 6.98 ns, half a tick of that 71.59 MHz master: 14 to a CPU cycle of 97.8 ns.
+- **CPU 0's PHI2** is the divider's as before, ÷7 and 4:3. **CPU 1's** is the same, started 8 half-ticks later: 55.9 ns,
+  4 ticks of the card's 71.59 MHz master, 16 of ooe-6502's 286.36 MHz master ticks. The backplane's PHI2 is CPU 0's.
 - **The CPUs** stay 5 V parts, each behind level shifters into the FPGA, on its own pins.
 - **The RAM** is the RAM card's parts, eight 1M × 16 SRAMs at 3.3 V and 8 ns, on the FPGA's pins alone. A RAM slot is
   four half-ticks, 27.9 ns.
