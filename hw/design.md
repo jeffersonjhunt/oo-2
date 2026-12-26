@@ -4530,8 +4530,8 @@ still happens), so such a guard drops the strobe first.
 - **The FPGA keeps the poll live** (the owner, review rounds 1 and 2): it polls the cards again whenever /IRQ changes,
   and after any backplane I/O access, a read as well as a write, since some cards clear an interrupt when a register is
   read (the serial chip's RBR and IIR, the VIA's T1C-L). **The poll only while /IRQ is low** (the owner, 2026-12-26,
-  from E2's measurement): the poll after an I/O access is made only while the backplane's /IRQ is low at the access's
-  end, some card asserting it. With /IRQ high no card was interrupting, so the access can't have cleared one: the live
+  from E2's measurement): the poll after an I/O access is made only while the backplane's /IRQ is low during the
+  access, some card asserting it. With /IRQ high no card was interrupting, so the access can't have cleared one: the live
   state is already right and no poll is due. A card that asks afterwards pulls /IRQ low, and that change makes a poll,
   as above. **The poll is one backplane cycle with no wait state** on revision 6, the cycle "A card's interrupt on the
   bus" defines (/IACK low, PS0-PS3 `0xD`, each card on its own data line); the FPGA samples it at the cycle's end, so
