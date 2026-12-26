@@ -41,7 +41,8 @@
 
 Each section separates what is **decided** from what is **proposed** (a detail a named owner still holds: the ROM
 work, OODOS 2.x, the hardware, or a reserved design); open questions are collected at the end. The spec names what a
-part does, not which part, except the W65C816S, Si5351, DS3231, ES5503, ATECC608B, TL16C552A and W65C22S.
+part does, not which part, except the W65C816S, Si5351, DS3231, ES5503, ATECC608B, TL16C552A and W65C22S, and (the
+owner's D5, 2026-12-26) the dual-816 card's LFE5U-45F.
 Card pin-outs and the module ID list are in [modules.md](modules.md), the front panel in [console.md](console.md).
 The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
@@ -62,6 +63,18 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > SNES domains reserved), and [Open Questions](#open-questions) is closed: the OO-1's are answered, carried or
 > dropped, and the OO-2's own few listed. Its choices were its twenty open points, all decided as recommended. **The
 > spec's six batches are complete:** every section of this document is the OO-2's.
+>
+> **The dual-816 CPU card (2026-12-26, oo-2 issue 55; the design is the oocs wiki's page "Dual-816 CPU card", from the
+> owner's design session the same day):** the OO-2's only CPU card has two W65C816S at 10.23 MHz and 5 V sharing
+> time-sliced RAM, the RAM moved onto it, and one Lattice LFE5U-45F FPGA as its whole chipset: the north bridge's
+> revision 6 (`$D6`) and the DMA controller's revision 5 (`$85`). The owner's decisions D1-D7 and answers Q1-Q7 ("as
+> recommended") are cited where each is used, and the sections it changes say **Dual-816 (2026-12-26)**. It
+> supersedes three decisions, each marked where it stands: the RAM card (batch 2), DMA stopping the CPU (batch 2,
+> carried from the OO-1), and [two CPUs, reserved](#two-cpus-reserved) (the kickoff's 19). **The frozen kits `oo2/0.1`
+> to `oo2/0.15` don't change:** they keep the north bridge's revision 5, the DMA controller's revision 4 and the RAM
+> card, so the text they depend on stays, marked. *New* marks what the design itself calls new, worked out with it and
+> not yet reviewed by the owner; **proposed (S1)** marks a point the design left open, settled here for the owner to
+> confirm.
 
 
 ## Goals ##
@@ -70,6 +83,8 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 
 - **A W65C816S in native mode at 10.23 MHz** (10,227,272 Hz), with **16 MB of RAM**. 16 MB is the standard: the
   machine is built and tested with it. Less can be supported, but nothing is designed around less.
+- **Dual-816 (decided 2026-12-26, the owner's D1 and D3):** the OO-2's only CPU card carries **two** W65C816S at
+  10.23 MHz and 5 V, sharing time-sliced RAM; CPU 1 is optional ([the dual-816 CPU card](#the-dual-816-cpu-card)).
 - **One flat 24-bit address space, with no banking windows.** The 65C816 reaches every address by its own bank byte.
   The CPU has the lowest 15 MB of RAM directly; the top megabyte holds the ROM, the I/O and the video card's
   aperture, and the RAM under it is reached by DMA only.
@@ -96,7 +111,8 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 item says in the kickoff what the design leaves room for now. They are SNES cartridges or ROM images; Amiga MOD
 playback; the OO-AP as the math coprocessor; Ethernet with IPv4, on a card with its own network stack; a GUI with
 OpenSTEP's look and feel; and two 65816s, on one dual-CPU card that replaces the CPU card, for which the north
-bridge reserves `$40-$4F` and the backplane needs nothing.
+bridge reserves `$40-$4F` and the backplane needs nothing. *(The two 65816s: **superseded 2026-12-26,** designed as
+[the dual-816 CPU card](#the-dual-816-cpu-card); the backplane still needs nothing.)*
 
 
 ## Overview ##
@@ -136,6 +152,28 @@ The rest of the spec came in batches ([the plan](https://github.com/jeffersonjhu
 DMA (batch 2); the device protocol (3); the video and sound cards (4); the other cards, Apple IIe mode, the OO-AP
 and the diagnostics (5); and the emulator (6).
 
+**Dual-816 (decided 2026-12-26, the owner's D1, D2, D3 and D5).** The diagram above is the machine the frozen kits
+`oo2/0.1` to `oo2/0.15` model: one CPU, and the RAM card in a slot. The OO-2's CPU card is the dual-816 card, with the
+RAM on it ([the dual-816 CPU card](#the-dual-816-cpu-card)):
+
+```
+ +-------------------------------- CPU card --------------------------------+
+ |  CPU 0  W65C816S --- level shifters ---+                                 |
+ |  5 V, 10.23 MHz                        |                                 |
+ |                                 +------+-------+     16 MB SRAM, 3.3 V   |
+ |                                 | chipset FPGA |===  eight 1M x 16, 8 ns |
+ |                                 | LFE5U-45F    |                         |
+ |                                 | 3.3 V        |---  Si5351A, 71.59 MHz  |
+ |                                 |              |---  DS3231, ATECC608B   |
+ |  CPU 1  W65C816S --- level shifters ---+-------+                         |
+ |  optional socket                           |  local bus, 3.3 V           |
+ |                                            +---- 2 MB flash              |
+ |                                            +---- 5 V transceivers        |
+ +--------------------------------------------|-----------------------------+
+                                              |
+      backplane: video, sound, SD, serial, USB, Disk II, Console, OO-AP
+```
+
 
 ## CPU and clocks ##
 
@@ -157,13 +195,35 @@ Besides the address, the data and the usual RWB, RDY and interrupts, the north b
 | VDA, VPA | what the cycle is (below) | skipping the cycles that touch nothing |
 | VPB | a vector fetch | vectored interrupts ([Interrupts](#vectored-irqs)) |
 | E | emulation mode | the bridge knows the mode; the map doesn't depend on it ([the memory map](#memory)) |
-| MLB | a read-modify-write's lock | reserved for a dual-CPU CPU card (the kickoff's 19): its arbiter keeps the bus for the CPU holding MLB low, and grants it to no other master (the Console card, the bus spy) meanwhile. The lock never leaves the CPU card |
+| MLB | a read-modify-write's lock | reserved for a dual-CPU CPU card (the kickoff's 19): its arbiter keeps the bus for the CPU holding MLB low, and grants it to no other master (the Console card, the bus spy) meanwhile. The lock never leaves the CPU card. **Dual-816 (2026-12-26):** used on both CPUs: MLB low marks a locked cycle ([the lock](#the-lock)) |
 | ABORTB | abort the instruction | nothing: unused and reserved ([ABORT](#abort)) |
 
 **Emulation mode's rules shape the map.** In emulation mode the stack is page 1 of bank 0 and the direct page is in
 bank 0, whatever the data bank holds; an interrupt clears the program bank and pushes none, and RTI pulls none. So
 code in emulation mode that can be interrupted runs in bank 0. Apple IIe mode's memory is in bank 0 for that reason
 and its own ([below](#apple-iie-modes-memory)): there the bridge, not the bank byte, chooses the bank.
+
+### The dual-816 CPU card ###
+
+**Dual-816 (decided 2026-12-26):** two W65C816S at 10.23 MHz and 5 V, sharing time-sliced RAM, with one FPGA as the
+whole chipset (the owner's D1); the RAM moves from its own card onto the CPU card (D2); this is the OO-2's only CPU
+card, and CPU 1 is optional (D3); the chipset is a Lattice LFE5U-45F (D5). The card is [the Overview's](#overview)
+second diagram.
+
+- **Each CPU has its own pins into the FPGA,** at 5 V through level shifters. The two never share a wire, and neither
+  gives up its bus. CPU 1's socket may be empty.
+- **The RAM hangs off the FPGA alone:** 16 MB of 3.3 V SRAM, eight 1M × 16 parts at 8 ns, the RAM card's parts
+  ([the RAM on the dual-816 card](#the-ram-on-the-dual-816-card)). There is no cache: both CPUs and DMA use one copy
+  of memory.
+- **The FPGA holds everything** the single-CPU card's north bridge and DMA controller hold, at the same addresses and
+  module IDs (`0xD`, `0x8`): the north bridge's [revision 6](#revision-6-the-dual-816-cards-registers) and the DMA
+  controller's [revision 5](#revision-5-alongside-the-cpus). Beside it are the Si5351A, the DS3231 and the ATECC608B;
+  on its 3.3 V local bus, the 2 MB flash and the 5 V transceivers to the backplane.
+- **The backplane is a separate, slower bus,** and its contacts don't change
+  ([the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)).
+- **Both CPUs see one map** ([Memory](#memory)), but for each CPU's [private page](#the-private-page).
+- **Elsewhere in this document,** "the north bridge" and "the DMA controller" are the FPGA's on this card, and "the
+  RAM card" is the frozen kits' (`oo2/0.1` to `oo2/0.15`): on this card the RAM is the CPU card's.
 
 ### The bank-byte latch ###
 
@@ -227,6 +287,9 @@ short pulse and no clock multiplexer:
   within the low phase is to check against the sheet and on the bench ([clock-8mhz.md](clock-8mhz.md#the-65c816s-bus-timing)).
 - **Other cards keep their own clocks,** as on the OO-1: the video card's dot clock, the sound card's crystal, the
   UARTs'. None needs to be in step with the CPU.
+- **Dual-816 (decided 2026-12-26, the design): CPU 1's PHI2** is made the same way, ÷7 and 4:3, and starts 8
+  half-ticks (55.9 ns; 16 of the emulator's master ticks) after CPU 0's. The FPGA works in half-ticks of 6.98 ns, 14
+  a CPU cycle ([clock-8mhz.md](clock-8mhz.md#the-dual-816-card-ram-slots)). The backplane's PHI2 is CPU 0's.
 
 ### The SNES domain, reserved ###
 
@@ -291,6 +354,11 @@ The OO-1's estimate gave the register read 3 ns and the ROM 47.8 ns, leaving out
 counted for memory only. On the OO-2 the I/O and the ROM are in the top megabyte, found by the bank byte too, so
 both lose its 9 ns; the wait states it decided cover them still.
 
+**Dual-816 (2026-12-26).** The memory row is the RAM card's, the frozen kits' machine. On the dual-816 card the RAM is
+the CPU card's, answered in the FPGA's slots with no wait state for either CPU
+([clock-8mhz.md](clock-8mhz.md#the-dual-816-card-ram-slots)); what a cycle costs there is
+[the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)'s.
+
 - **The video card's aperture** answers from its cache and pulls /WAIT on a miss
   ([clock-8mhz.md](clock-8mhz.md#the-video-card-the-aperture-cache-and-wait); the card is batch 4's). Batch 1 had a
   hit answered with no wait states; batch 2 decided one wait state on every aperture read (its 13, kept by batch 4's
@@ -329,6 +397,10 @@ a SNES mode, later) maps the CPU's addresses through rules of its own ([below](#
 
 The machine has **16 MB of RAM** (`RAM_SIZE`), on the RAM card, chosen by its address. It is the standard the OO-2
 is built and tested with; a machine with less is possible, and nothing here is designed around one.
+
+**Dual-816 (decided 2026-12-26, the owner's D2):** the 16 MB is on the CPU card, behind the FPGA. The map doesn't
+change, the RAM under the top megabyte included, which DMA still reaches by its space bits. In this section "the RAM
+card" is the frozen kits' (`oo2/0.1` to `oo2/0.15`); on the dual-816 card read the CPU card's RAM.
 
 ```
   $000000 +------------------------------+
@@ -576,17 +648,24 @@ chip, the flash and the DMA controller. It holds:
 - Apple IIe mode's map and switches ([Apple II mode](#apple-ii-mode)), and the mode register;
 - the interrupt poll and the IRQ vector ([Interrupts](#interrupts));
 - the real-time clock's I²C engine, the random source's, and the timebase.
+- **on the dual-816 card (revision 6, 2026-12-26):** CPU 1's start and park, the routing of interrupts to either CPU,
+  the IPI, the locks, the RAM's slots and their lock, MONSEL and the private page
+  ([revision 6](#revision-6-the-dual-816-cards-registers)).
 
 **The part** stays open, as on the OO-1: an FPGA with level shifting is the likelier, since the random source's
 engine and a divider counting a 71.59 MHz master are already tight in two CPLDs. *To check* with the part: the
 divider at 71.59 MHz (the OO-1's ATF1508AS-7 was rated at about twice the OO-1's 57.27 MHz, and this is 25% more).
+**Dual-816 (decided 2026-12-26, the owner's D5):** on the dual-816 card the part is a Lattice LFE5U-45F, which holds
+the north bridge, the DMA controller and the RAM's slots.
 
 #### Its registers ####
 
 **OO-2 (decided 2026-12-02, batch 2's dispositions).** The bridge keeps module ID `0xD`, so its registers are the 4 KB block at
 `IO_BASE` + `$D000`, `$F8D000` (`NB`). Like every block, its first 128 bytes hold its registers and `+$7F` its ID
 byte ([module decode](#module-decode)); the rest of the block reads `$FF` and drops writes. While the CPU reads or
-writes it, the bridge puts `0xD` on PS0-PS3, so no card answers, and takes one I/O wait state, as for any card.
+writes it, the bridge puts `0xD` on PS0-PS3, so no card answers, and takes one I/O wait state, as for any card
+(revision 5; revision 6's registers take none and never reach the backplane:
+[revision 6](#revision-6-the-dual-816-cards-registers)).
 Offsets carried from the OO-1 keep their places where nothing forces a move, so the RTC, the random source and the
 timebase keep their OO-1 offsets.
 
@@ -598,7 +677,7 @@ timebase keep their OO-1 offsets.
 | `$03` | | | free: reads `$FF`, drops writes. **Removed 2026-12-04** (the owner): EMUCTL, the emulation-mode controls for OODOS 1.x's programs | |
 | `$04` | BOOTCTL | read/write | **bit 0 SHADOW:** the boot shadow is on ([below](#the-boot-shadows-register)); write 0 to turn it off; a write of 1 is ignored, so only a reset turns it on. Bits 7-1 read 0 | 1; 0 with /BOOTSEL held |
 | `$05` | MODE | read/write | **bit 0 APPLE:** writing 1 enters Apple IIe mode (its map, the ÷70/÷80 clock, a /RESET pulse); only a hard reset clears it. **Bit 2 SNES:** reserved for a SNES mode; reads 0, a write of 1 is ignored. Bits 1 and 7-3 read 0 (the OO-1's TURBO, bit 1, is gone) | `$00` after a hard reset |
-| `$06` | STATUS | read | bit 0 BOOTSEL: the machine started from RAM (/BOOTSEL); bit 1 POWERON: the last reset was the power-on one; bits 7-4 the bridge's revision (5) | |
+| `$06` | STATUS | read | bit 0 BOOTSEL: the machine started from RAM (/BOOTSEL); bit 1 POWERON: the last reset was the power-on one; bits 7-4 the bridge's revision (5; 6 on revision 6) | |
 | `$07` | RTCCTL | read/write | the real-time clock, as the OO-1's ([below](#real-time-clock)): bit 7 TICK, bit 6 TIE (reads 0, writes ignored), bit 5 ALARM, bit 2 LOST, bit 1 SET, bit 0 BUSY | as the OO-1's |
 | `$08` | IRQL | read | the interrupt poll, IDs 0-7: bit n 0 while ID n interrupts | |
 | `$09` | IRQH | read | IDs 8-F: bit n 0 while ID 8 + n interrupts | |
@@ -614,8 +693,8 @@ timebase keep their OO-1 offsets.
 | `$2D`-`$2E` | TBSUBL, TBSUBH | read | native cycles since the tick, 0-10,227, from MS0's latch | |
 | `$2F` | MIRCTL | read/write | the millisecond mirror on DMA channel 7: bit 7 MIRE, bit 6 MLATE ([below](#the-millisecond-mirror)) | `$00` |
 | `$30`-`$31` | TBDIVL, TBDIVH | read/write | the tick hook's divider: MSF every n-th tick ([below](#the-tick-hooks-divider)) | `$0001` |
-| `$40`-`$4F` | | | reserved for a dual-CPU CPU card (the kickoff's 19): per-CPU interrupt routing, mailboxes and locks. Read `$FF`, writes ignored | |
-| `$7F` | ID | read | **`$D5`**: module D, revision 5, the OO-2's | |
+| `$40`-`$4F` | | | reserved for a dual-CPU CPU card (the kickoff's 19): per-CPU interrupt routing, mailboxes and locks. Read `$FF`, writes ignored. **Revision 6 (2026-12-26):** the dual-816 card's registers ([below](#revision-6-the-dual-816-cards-registers)) | |
+| `$7F` | ID | read | **`$D5`**: module D, revision 5, the OO-2's; **`$D6`** on revision 6, the dual-816 card's | |
 
 Every other offset in the first 128 bytes is free: it reads `$FF` and drops writes.
 
@@ -630,12 +709,74 @@ Every other offset in the first 128 bytes is free: it reads `$FF` and drops writ
 `NB_RNG_BUSY`, `NB_RNG_DRAW`, `NB_TB_MSF`, `NB_TB_OVR`, `NB_TB_MSIE`, `NB_TB_SYNC`, `NB_MIR_MIRE`, `NB_MIR_MLATE`,
 `NB_IRQ_OOAP`, `NB_IRQ_VIA`, `NB_IRQ_SD`, `NB_IRQ_DMA`, `NB_IRQ_VIDEO`, `NB_IRQ_SOUND`, `NB_IRQ_USB`, `NB_IRQ_NB`,
 `NB_IRQ_CONSOLE`. The interrupt poll's bits are
-[Interrupts'](#a-cards-interrupt-on-the-bus).
+[Interrupts'](#a-cards-interrupt-on-the-bus). Revision 6's names are [below](#revision-6-the-dual-816-cards-registers).
 
 **Read side effects,** as on the OO-1: SEC and MS0 latch, RNGDATA gives up its byte, and IRQWHO, IRQL and IRQH each
 make a poll cycle. Read them with a load (LDA, LDX or LDY) with an 8-bit accumulator or index, never a
 read-modify-write or a 16-bit read: in native mode a 16-bit load reads two registers, and the second's side effect
 happens too.
+
+#### Revision 6: the dual-816 card's registers ####
+
+**Dual-816 (decided 2026-12-26, the owner's D1, D6 and Q1 (a); the registers are the design's section 7).** The
+north bridge becomes **revision 6,** ID **`$D6`**, STATUS's bits 7-4 reading 6, in the dual-816 card's FPGA.
+Revision 5 (`$D5`) stays as above for the frozen kits, and reads `$FF` at `$40`, so software tells the two apart by
+NB_ID. Revision 6 keeps every register of revision 5 with its meaning, and adds these, offsets from `NB` (`$F8D000`):
+
+| Offset | Name | Access | Purpose | Reset |
+|---|---|---|---|---|
+| `$40` | CPUID | read | the reading CPU's number, 0 or 1; no side effect | |
+| `$41` | CPUCTL | read/write | **bit 0 RUN1:** CPU 1 out of reset. **Bit 1 PARK1:** stop CPU 1 at a cycle boundary, outside a lock. **Bit 6 SEEN** (read): CPU 1 has fetched its reset vector since RUN1 was set. **Bit 7 PARKED** (read): it has stopped. Bits 5-2 read 0 | `$00` |
+| `$42`-`$43` | START1L, START1H | read/write | CPU 1's start address in bank 0, given as its reset vector ([starting CPU 1](#starting-cpu-1)) | `$0000` |
+| `$44` | IPI | read/write | write: bit n interrupts CPU n. Read: bit 0 is the reader's own pending IPI ([interrupts](#interrupts-on-the-dual-816-card)) | `$00` |
+| `$45` | IPIACK | write | any write clears the reader's own IPI | |
+| `$46`-`$47` | ROUTEL, ROUTEH | read/write | bit n sends module ID n's interrupt to CPU 1 instead of CPU 0. Bits 0 and 13 do nothing | `$0000` |
+| `$48`-`$4B` | LOCK0-LOCK3 | read/write | a read takes the lock: 0 means the reader now has it, 1 that it was held. Any write drops it | free |
+| `$4C` | MEMMODEL | read | 1: one uncached store, coherent, no flush or barrier ([the RAM's order](#the-ram-on-the-dual-816-card)) | 1 |
+| `$4D` | MONSEL | read/write | idle backplane cycles show: 0 nothing, 1 CPU 0, 2 CPU 1 ([the copies](#monsel-the-copies-on-the-backplane)) | 0 |
+| `$4E`-`$4F` | PRIVPGL, PRIVPGH | read/write | the private page: bit 0 ON; bits 15-1 the page ([below](#the-private-page)) | `$0000`: off |
+
+**A copy for each CPU at the same address.** These existing registers have one for each CPU, and each CPU reads and
+writes its own:
+
+- IVBASE (IVBASEL, IVBASEH), so each has its own vector table;
+- the tick's flags in TBCTL (MSF, OVR, MSIE), so each gets and acknowledges its own tick;
+- the read latches behind MS0 and SEC, so one CPU can't spoil the other's reading: MS0's latch with MS1-MS3 and TBSUB,
+  SEC's with SEC-YEAR and MSS.
+
+Both copies reset to the register's value. Every other register is one that both CPUs share.
+
+**Read side effects,** as above: SEC and MS0 latch the reader's own copy, and each of LOCK0-LOCK3 takes its lock when
+read. Read them with an 8-bit load, never a read-modify-write or a 16-bit read. CPUID has none.
+
+**No wait states** on the bridge's registers or the DMA controller's: on revision 6 they never reach the backplane
+([the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)). How IRQL, IRQH and IRQWHO answer is
+[Interrupts'](#interrupts-on-the-dual-816-card).
+
+<a id="the-private-page"></a>**The private page** (**decided 2026-12-26, the owner's Q1 (a):** the chipset gives each
+CPU a private 256-byte page, named by `$4E`-`$4F`; when CPU 1 uses it the FPGA switches it to the next page; DMA uses
+real addresses. **Proposed (S1),** for the owner to confirm: the register's layout and its reset.)
+
+- **PRIVPG names one 256-byte page, P:** PRIVPGH holds A16-A23 of its first address and PRIVPGL A8-A15, but A8's
+  place, bit 0, is **ON,** which turns the switch on; so P is always even.
+- **CPU 0's cycles are never switched:** it reaches page P as any other page.
+- **CPU 1's cycles to page P,** of every kind (an opcode fetch, an operand, data, the stack, the direct page), go to
+  **page P + 1:** the FPGA sets A8. So each CPU has its own page at the same addresses, and code that names them runs
+  unchanged on either. CPU 1's cycles to page P + 1 go there too.
+- **Real addresses everywhere else:** DMA, the Console card, the bus spy, MONSEL's copies and the emulator's debugger
+  see page P and page P + 1 at their real addresses. CPU 0 sets up CPU 1's page at P + 1.
+- **Only RAM is switched:** with P at or above `TOPMB`'s first page (`$F000`), nothing is, so the aperture, the I/O
+  and the ROM are never moved.
+- **At reset** PRIVPG is `$0000`, off. CPU 1 is held in reset then, so CPU 0 sets PRIVPG before it starts CPU 1.
+- **Why an even page:** CPU 1's address then differs from the real one in A8 alone, one gate in the FPGA's address
+  path with no carry, and the pair never crosses a bank, so a direct page or an absolute address in it stays in its
+  bank.
+
+**backplane.inc** names revision 6's registers `NB_` and their name: `NB_CPUID`, `NB_CPUCTL`, `NB_START1L`,
+`NB_START1H`, `NB_IPI`, `NB_IPIACK`, `NB_ROUTEL`, `NB_ROUTEH`, `NB_LOCK0`, `NB_LOCK1`, `NB_LOCK2`, `NB_LOCK3`,
+`NB_MEMMODEL`, `NB_MONSEL`, `NB_PRIVPGL`, `NB_PRIVPGH`. The values: `NB_ID_V6`, `NB_CPU_RUN1`, `NB_CPU_PARK1`,
+`NB_CPU_SEEN`, `NB_CPU_PARKED`, `NB_LOCK_TAKEN`, `NB_LOCK_HELD`, `NB_MEMMODEL_COHERENT`, `NB_MONSEL_NONE`,
+`NB_MONSEL_CPU0`, `NB_MONSEL_CPU1`, `NB_PRIVPG_ON`, and the interrupt poll's `NB_IRQ_IPI`.
 
 <a id="the-north-bridge-revision-4"></a>
 
@@ -658,7 +799,7 @@ happens too.
 | Stage 4: vectored IRQs | **new** (IVBASE, IRQWHO) | the kickoff's 6 |
 | The boot shadow, the ROM's pages, the flash's write enable | **new** (BOOTCTL, ROMPG0-ROMPG2, ROMCTL) | batch 1's dispositions 3 and 5 |
 | The OO-1's I/O view and the system area's guard | **removed 2026-12-04** (the owner): EMUCTL was new, for OODOS 1.x's programs, which the OO-2 doesn't run | |
-| A SNES mode, a dual-CPU CPU card | **reserved** (MODE's bit 2, `$40-$4F`) | the kickoff's 15 and 19 |
+| A SNES mode, a dual-CPU CPU card | **reserved** (MODE's bit 2, `$40-$4F`) | the kickoff's 15 and 19. *The dual-CPU card's part superseded 2026-12-26: [revision 6](#revision-6-the-dual-816-cards-registers)* |
 
 #### Mode switching ####
 
@@ -773,11 +914,13 @@ only drift is the crystal's, which the DS3231's second corrects for the time of 
   **OVR** too. **MSIE** with MSF pulls the bridge's interrupt, ID `0xD`.
 - **TBCTL** is the OO-1's: bit 7 MSF and bit 6 OVR, each cleared by writing 1; bit 5 MSIE, as written; bit 4 SYNC,
   read-only; a read clears nothing, so a read-modify-write is safe here (unlike RTCCTL).
+- **Dual-816 (2026-12-26):** on revision 6 MSF, OVR and MSIE are each CPU's own, so each CPU takes and acknowledges
+  its own tick as ID `0xD`. SYNC, the counter, TBSUB's count, TBDIV and MIRCTL are shared.
 
 **The millisecond counter.** MS0-MS3 hold a 32-bit count, low byte first, cleared at a hard reset and started at
 /RESET's release; a /RESET pulse (entering Apple IIe mode) leaves it running. It goes round after 2³² ms, 49.7 days.
 Reading MS0 latches MS1-MS3 and TBSUB, so the bytes are one moment's: read MS0 first, and don't let another reader
-in between.
+in between. (On revision 6 each CPU has its own latch, so the other CPU is never such a reader.)
 
 **TBSUB** (TBSUBL, TBSUBH) is how far into the millisecond the latch was taken, **in native cycles since the tick:
 0-10,227** at 10.23 MHz, counted from the master (the OO-1's question 6, [clock-8mhz.md](clock-8mhz.md#open-questions),
@@ -801,7 +944,8 @@ revision 3 on.
 card (not /DREQ), to write MS0-MS3 to memory: four fly-by bytes from a latch of the mirror's own, in a take of 5
 cycles a millisecond. A tick while a request waits sets MLATE (write 1 to clear). Channel 7 is programmed as any
 channel, with CARD's module `0xD` ([DMA](#dma)); with the OO-2's 24-bit ADDR the copy goes anywhere in 16 MB, or to
-the hidden RAM.
+the hidden RAM. On DMA's revision 5 (2026-12-26, *New* in the design) the four bytes go as two word writes in
+back-to-back DMA slots ([revision 5](#revision-5-alongside-the-cpus)).
 
 <a id="the-tick-hooks-divider"></a>
 
@@ -1234,6 +1378,11 @@ Apple IIe mode's map, which come first:
 DMA's cycles carry their own addresses and skip this table ([DMA](#dma)), so DMA always reaches the RAM, the
 aperture and the flash by address and space, never through the boot shadow or Apple IIe mode's map.
 
+**Dual-816 (2026-12-26).** On the dual-816 card the CPUs' RAM cycles (`$000000-$EFFFFF`) and their flash cycles are the
+CPU card's own and make no backplane cycle; the backplane shows RAM cycles only as MONSEL's copies
+([the copies](#monsel-the-copies-on-the-backplane)). The aperture's and the cards' I/O cycles go to the backplane as
+above; the bridge's and the DMA controller's own blocks (`0xD`, `0x8`) never do.
+
 **A module's 4 KB block** (module *n* at `$F80000 + n × $1000`):
 
 - **`+$000-$07F`: the OO-1's 128-byte register block,** each card's registers where the OO-1 had them at
@@ -1266,7 +1415,7 @@ aperture and the flash by address and space, never through the boot shadow or Ap
   block, so the block's upper part stays free for the protocol.
 - **Two IDs are the CPU card's:** `0x8`, the DMA controller (`$F88000`), and `0xD`, the north bridge (`$F8D000`).
   No card answers them: the CPU card serves those cycles itself, and the backplane sees the cycle with no card
-  driving data.
+  driving data (revision 5; on revision 6 and DMA's revision 5 the backplane doesn't see them at all).
 - **`0xF` is never a card's:** it is the idle bus's ID, the value PS0-PS3's pull-ups give. So `$F8F000-$F8FFFF` is a
   block no one answers.
 - **With the data bank register at `$F8`,** code reaches every card's registers by 16-bit addresses, `$n000` up for
@@ -1298,7 +1447,7 @@ Writes to the first three are ignored. `IO_FW_NONE` is `$FF`.
 | SD | `$72` | yes: an RP2350, IDE-style registers | IDENTIFY's sector, `$006-$007`; `+$07C-$07E` with its next firmware (deferred) |
 | Video, sound, the OO-AP | `$93`, `$A3`, `$51` | yes: the device protocol's front end | `DP_FWVER`, `DP_FEATURES` |
 | Serial, the Console card, the Disk II | `$61`, `$E2`, `$C1` | no: fixed logic in a CPLD | the ID byte only |
-| DMA, the north bridge | `$84`, `$D5` | no: the CPU card's logic, with no field update designed | the ID byte only. DMA's `+$07C-$07E` aren't the firmware's: they are channel 7's CARD, a reserved byte and CONTROL ([DMA registers](#dma-registers)), so software reads no firmware version from these two IDs |
+| DMA, the north bridge | `$84`, `$D5`; on the dual-816 card `$85`, `$D6` | no: the CPU card's logic, with no field update designed | the ID byte only. DMA's `+$07C-$07E` aren't the firmware's: they are channel 7's CARD, a reserved byte and CONTROL ([DMA registers](#dma-registers)), so software reads no firmware version from these two IDs |
 
 A CPLD's or an FPGA's configuration that goes out only with the board is part of the board: changing it is a board
 revision.
@@ -1364,7 +1513,20 @@ does after the steps below is the ROM work's (roadmap C6).
 
 The ROM never needs to run from RAM: the system runs from RAM, and the ROM's code runs in place at one wait state a
 cycle (the fixed page always; the slots as their pages are switched in). With the RAM card out or failed, the ROM
-still runs, so its diagnostics can name a bad RAM card, as on the OO-1.
+still runs, so its diagnostics can name a bad RAM card, as on the OO-1 (on the dual-816 card, a bad RAM part on the CPU
+card).
+
+<a id="starting-cpu-1"></a>**On the dual-816 card: starting CPU 1** (**decided 2026-12-26,** the design's section 7;
+the registers are [revision 6's](#revision-6-the-dual-816-cards-registers)):
+
+1. A reset clears CPUCTL, so CPU 1 is held in reset. CPU 0 boots as above.
+2. CPU 0 turns the boot shadow off, writes START1, then sets RUN1.
+3. CPU 1 fetches its reset vector. The FPGA answers with START1 and sets SEEN.
+4. CPU 1 runs from START1 in emulation mode, bank 0. It enters native mode, then sets its stack and IVBASE.
+
+**With no CPU 1:** SEEN stays 0. After about 1 ms, OODOS clears RUN1 and carries on with one CPU. An empty socket and
+the emulator's switch look the same to software ([the dual-816 card in the
+emulator](#the-dual-816-card-in-the-emulator)).
 
 **From the bus spy (override)**
 
@@ -1397,6 +1559,10 @@ demand and block transfers, and memory to memory; DEC, HOLD and AUTO; TC with th
 IEN and ACTIVE; BURST; channel 7's millisecond mirror. The OO-1's revisions 1 and 2 are not carried: oo-1 v1.0.1
 keeps them.
 
+**Dual-816 (decided 2026-12-26):** on the dual-816 card the controller is **revision 5** (`$85`), in the FPGA, and runs
+alongside the CPUs ([below](#revision-5-alongside-the-cpus)). Revision 4 stays as this section describes it, for the
+frozen kits `oo2/0.1` to `oo2/0.15`.
+
 <a id="the-dma-controller-revision-3"></a>
 <a id="the-dma-controller-revision-2"></a>
 
@@ -1421,8 +1587,8 @@ registers take two of revision 3's reserved bytes.
 | `$0F` | REQ | read | bit n: channel n's module was requesting at the last poll |
 | `$1D` | IEN | read/write | bit n: channel n's terminal count interrupts; the controller pulls /IRQ while STATUS AND IEN isn't 0. 0 at reset |
 | `$1E` | ACTIVE | read | bit n: channel n's ENABLE |
-| `$7E` | CONTROL | read/write | bit 0 the master enable; bits 6-4 BURST, the CPU given a cycle every 2^BURST transfers, 7 no limit. Resets to `$70`: no limit, DMA off |
-| `$7F` | ID | read | **`$84`**: module 8, revision 4, the OO-2's |
+| `$7E` | CONTROL | read/write | bit 0 the master enable; bits 6-4 BURST, the CPU given a cycle every 2^BURST transfers, 7 no limit. Resets to `$70`: no limit, DMA off. On revision 5, BURST limits how long a CPU waits for the backplane ([below](#revision-5-alongside-the-cpus)) |
+| `$7F` | ID | read | **`$84`**: module 8, revision 4, the OO-2's; **`$85`** on revision 5, the dual-816 card's |
 | the rest of `$00-$7F` | | | reserved: read `$FF`, writes ignored |
 
 **CARD's reset values** are revision 3's: channel 0 `$07` (mass storage), 1 `$09` (video), 2 `$0A` (sound), 3-7
@@ -1430,7 +1596,7 @@ registers take two of revision 3's reserved bytes.
 puts CONTROL at `$70`. **backplane.inc** names channel 0's registers and the shared ones `DMA_` and the name: `DMA`, `DMA_ADDR`,
 `DMA_ASPACE`, `DMA_COUNT`, `DMA_MODE`, `DMA_CTRL`, `DMA_DEST`, `DMA_DSPACE`, `DMA_CARD`, `DMA_STATUS`, `DMA_ABORT`,
 `DMA_REQ`, `DMA_IEN`, `DMA_ACTIVE`, `DMA_CONTROL`, `DMA_ID`; a channel's block is `DMA_BLOCK`, and channel n's
-register is the name plus DMA_Bn: . The values: `DMA_ID_V4`, `DMA_B0`, `DMA_B1`, `DMA_B2`, `DMA_B3`, `DMA_B4`,
+register is the name plus DMA_Bn: . The values: `DMA_ID_V4`, `DMA_ID_V5` (revision 5's), `DMA_B0`, `DMA_B1`, `DMA_B2`, `DMA_B3`, `DMA_B4`,
 `DMA_B5`, `DMA_B6`, `DMA_B7`, `DMA_SP_RAM`, `DMA_SP_FLASH`, `DMA_DEMAND_IN`, `DMA_DEMAND_OUT`, `DMA_BLOCK_IN`,
 `DMA_BLOCK_OUT`, `DMA_M2M`, `DMA_MIRROR`, `DMA_DEC`, `DMA_HOLD`, `DMA_ENABLE`, `DMA_GO`, `DMA_ON`, `DMA_MASTER`,
 `DMA_CH0`, `DMA_CH1`, `DMA_CH2`, `DMA_CH3`, `DMA_CH4`, `DMA_CH5`, `DMA_CH6`, `DMA_CH7`, `DMA_ALL`, `DMA_NONE`,
@@ -1445,7 +1611,9 @@ the figures at 10.23 MHz, and how a space reaches the bus.
 
 - **Taking the bus.** The controller pulls RDY low, which stops the W65C816S (on a write cycle too), then BE low,
   which floats the CPU's address, data and RWB; the CPU card drives the bank byte's lines from the controller, not
-  the latch. That is the takeover cycle, one a take.
+  the latch. That is the takeover cycle, one a take. *(**Superseded 2026-12-26** on the dual-816 card, the owner's
+  D7: revision 5 stops neither CPU ([below](#revision-5-alongside-the-cpus)). Kept for the frozen kits `oo2/0.1` to
+  `oo2/0.15`, whose revision 4 does it.)*
 - **The request poll** (a cycle with /DMA and /IACK low, /MEM high, PS0-PS3 `0x8`): each card with a request pulls
   its own data line, D(ID), on D0-D15. The controller grants the armed channel of highest priority whose module's line
   was low. A poll that grants nothing gives the bus back, and the next waits 64 cycles unless /DREQ goes high and low
@@ -1487,6 +1655,36 @@ the figures at 10.23 MHz, and how a space reaches the bus.
 and the CPU card's arbiter grants by a cycle on the bus, the external grant, before it pulls BE
 ([the cycles](#taking-and-giving-back-the-bus), [taking the bus](#taking-the-bus-the-cpu-cards-grant)). While an
 external master holds the grant, the controller starts no take.
+
+### Revision 5: alongside the CPUs ###
+
+**Dual-816 (decided 2026-12-26, the owner's D7, confirmed by Q4):** RAM-to-RAM copies always run alongside the CPUs,
+with no compatibility bit (only OODOS and the BIOS drive the controller: searched 2026-12-26). *New* in the design:
+the controller becomes **revision 5, ID `$85`,** because its behaviour changes, and the mirror's rule below. Revision
+5 keeps every register and value of revision 4; its change of behaviour is the owner's decision, which the ID byte's
+rule leaves to the owner ([module decode](#module-decode)). Revision 4 stays for the frozen kits.
+
+| Transfer | Words | What it holds up |
+|---|---|---|
+| Card to or from RAM (fly-by) | up to 20.5 MB/s | the backplane |
+| RAM to RAM | about 10.2 MB/s: two accesses, so two cycles, a transfer | nothing |
+| Card or RAM to the aperture | up to 20.5 MB/s | the backplane |
+
+- **The CPUs no longer stop** for a take. RDY and BE stay high.
+- **Cards see no difference:** the request poll, the grant, fly-by and TC are as now, and take the same cycles. The
+  RAM's side of a fly-by is the CPU card's, answered in a DMA slot.
+- **The RAM's side of every transfer** takes DMA's slots by the credit rule
+  ([the RAM on the dual-816 card](#the-ram-on-the-dual-816-card)): exactly one access per CPU cycle on average, so a
+  copy takes as long as it does today. DMA's writes to RAM wait while either CPU holds the lock; its reads don't.
+- **BURST** now limits how long a CPU waits for the **backplane.**
+- **Software must wait for terminal count** (STATUS or its interrupt) before using a RAM-to-RAM copy's result.
+  OODOS's `k_copy` (`oodos2/kernel/blk.s`) and the BIOS's copies (`backplane/bios/cards.s`) already poll STATUS.
+- *New:* **the millisecond mirror** (channel 7) must write its four bytes as two word writes in back-to-back DMA
+  slots, with no lock wait or other channel between them. On revision 4 the CPU is stopped while it is written.
+  Without this rule, OODOS's `k_ms_read` could pair a new low word with an old high word once every 65.5 seconds.
+  **Proposed (S1):** with channel 7's ADDR odd, the bytes go as WIDE's rule has it, a byte, a word and a byte, in
+  back-to-back slots under the same rule.
+- **Apple IIe mode** holds the controller idle, as now.
 
 
 ## The device protocol ##
@@ -4221,7 +4419,8 @@ IIe ROM images of 16 KB each, as `$C000-$FFFF`, and page 5 their character sets,
 
 **OO-2 (decided 2026-12-02): interrupts are vectored** (the kickoff's 6, north bridge revision 4's stage that waited
 for a 65816), **the native and emulation vectors come from bank 0's system area** (batch 1's 4: `$00FFE0-$00FFFF`),
-and **per-CPU routing is reserved** (the kickoff's 19). **OO-2 (decided 2026-12-02, batch 2's dispositions):** how a card's interrupt
+and **per-CPU routing is reserved** (the kickoff's 19; designed 2026-12-26:
+[interrupts on the dual-816 card](#interrupts-on-the-dual-816-card)). **OO-2 (decided 2026-12-02, batch 2's dispositions):** how a card's interrupt
 looks on the bus, how the vector is made, the priority, and the uses of NMI and ABORT below.
 
 ### A card's interrupt on the bus ###
@@ -4259,7 +4458,7 @@ that fetch itself:
 3. **No card interrupting** (one let go between /IRQ and the fetch) gives **entry 15,** ID `0xF`'s, which no card
    has: the spurious entry, which returns.
 
-- **The priority is fixed, the lowest ID first:** `0x5` (the OO-AP), `0x6` (serial), `0x7` (storage), `0x8` (DMA), `0x9` (video),
+- **The priority is fixed, the lowest ID first:** `0x0` (the IPI, on revision 6 only), `0x5` (the OO-AP), `0x6` (serial), `0x7` (storage), `0x8` (DMA), `0x9` (video),
   `0xA` (sound), `0xB` (USB), `0xC` (Disk II), `0xD` (the north bridge's tick), `0xE` (the Console card). A
   handler that returns with another card still interrupting is entered again at once, for that card.
 - **Masking stays in the cards:** each card's IEN turns its interrupt off, as on the OO-1. The bridge has no mask
@@ -4293,7 +4492,40 @@ area's guard for OODOS 1.x's programs (EMUCTL's SYSRO and ABORT), went with OO-1
 design: write protection in native mode, and a SNES mode's map; ABORT can't stop a write by itself (the bus cycle
 still happens), so such a guard drops the strobe first.
 
+### Interrupts on the dual-816 card ###
+
+**Dual-816 (decided 2026-12-26, the owner's D6; the design's section 7).** On revision 6:
+
+- **The FPGA polls the cards when /IRQ goes low,** then raises /IRQ on the CPU that ROUTE names. An ID goes to one
+  CPU, never both. ROUTE's reset sends every ID to CPU 0, so with ROUTE 0 every card's interrupt reaches CPU 0, as
+  on revision 5.
+- **The IPI is ID `0x0`, the highest priority,** its entry the first in the reader's vector table (IVBASE + 0).
+  Writing IPI's bit n makes CPU n's pending, and it stays pending until that CPU writes IPIACK, so a wake-up can't be
+  lost, one sent just before a `WAI` included. ROUTE's bit 0 does nothing: an IPI goes to the CPU it names.
+- **The tick is ID `0xD` on both CPUs,** each with its own flags (TBCTL's MSF, OVR and MSIE); ROUTE's bit 13 does
+  nothing.
+- **NMI goes to CPU 0 only.**
+- *New:* **a CPU's vector fetch and IRQWHO consider only interrupts sent to that CPU:** its own IPI, its own tick and
+  the IDs ROUTE sends it. With none, the fetch gives entry 15, the spurious entry, as now. **IRQL and IRQH show the
+  whole poll,** with bit 0 the reader's own IPI (0 while pending, as for a card, `NB_IRQ_IPI`).
+- **The vector** is the CPU's own IVBASE + 4 × ID, as [above](#vectored-irqs).
+
+**Proposed (S1),** for the owner to confirm, where the design is silent:
+
+- **While /IRQ stays low,** the FPGA polls again in each backplane cycle left free, so an ID that asks while another
+  holds the line is seen; a CPU's /IRQ stays low while the last poll shows an ID sent to it, or its IPI or tick is
+  pending.
+- **IRQL, IRQH and IRQWHO answer from the last poll,** with no wait state and no backplane cycle of their own, as
+  revision 6's registers do. **The native IRQ vector fetch makes a poll of its own** in its first cycle, as revision
+  5's does, costing as that CPU's I/O read, so the entry is never a stale poll's.
+- **IRQH's bit 5** (ID `0xD`) is the reader's own tick.
+
 ### Two CPUs, reserved ###
+
+**Superseded 2026-12-26** by the dual-816 CPU card ([the card](#the-dual-816-cpu-card),
+[revision 6](#revision-6-the-dual-816-cards-registers), [interrupts](#interrupts-on-the-dual-816-card),
+[starting CPU 1](#starting-cpu-1)). It is kept as the record of the asks the card answers; the frozen kits' revision 5
+still reads `$FF` at `$40-$4F`.
 
 **Reserved (the kickoff's 19).** The two 65816s are on one CPU card, a dual-CPU card that replaces the single one
 (corrected 2026-12-02, the owner: one card, not two). They would need their interrupts routed to one CPU or the
@@ -4310,6 +4542,14 @@ attribute per page, flush and invalidate, coherent MLB and DMA, a barrier if nee
 and a second CPU domain in ooe-6502's 65C816 core. The asks, with their reasons, are in
 [oodos's `hw/future/sched.md`, section 13](https://github.com/jeffersonjhunt/oodos/blob/560d3d3d202c2ab5a06bb7abb1a4f65462e27b43/hw/future/sched.md#the-asks-of-the-future-dual-cpu-card).
 They are asks, not a design: oo-2 decides.
+
+**What the dual-816 card gives for each ask (2026-12-26):** a CPU ID (CPUID); routing by module ID (ROUTE); an IPI
+that wakes a CPU in `WAI` (IPI, IPIACK, ID `0x0`); a tick for each CPU (TBCTL's flags); CPU 1 held until CPU 0 starts
+it, and parked (CPUCTL, START1); MLB held through a read-modify-write (the lock; its cover of a 16-bit
+read-modify-write's every byte is assumed, for ooe-6502's core and the datasheet to confirm:
+[open questions](#the-oo-2s)); no cache, so none of the cache's asks (MEMMODEL reads 1); the locks (LOCK0-LOCK3); and
+a second CPU in ooe-6502, its switch and interleave ([the emulator](#the-dual-816-card-in-the-emulator)). Each CPU's
+own data at the same addresses is the private page (the owner's Q1 (a)).
 
 
 ## Input and Ports ##
@@ -4746,6 +4986,10 @@ sends DMA to the RAM under the top megabyte** (batch 1's 9, which left the line 
 batch 2's dispositions):** which line is which, the cycles' details at 10.23 MHz, and the uses of the spare and reserved
 contacts.
 
+**Dual-816 (2026-12-26):** the backplane's contacts and lines don't change. On the dual-816 card it carries I/O, the
+aperture, the interrupt poll, DMA's grants and the external masters, and RAM cycles only as MONSEL's copies
+([the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)).
+
 The pin-out draft is [modules.md](modules.md)'s; its positions stay the owner's. The OO-1's 62-pin bus and its
 assignment, and the steps B1-B7 that built the new bus in the OO-1's emulator, are the OO-1's history: oo-1 v1.0.1
 keeps them ([its design.md](https://github.com/jeffersonjhunt/oo-1/blob/v1.0.1/hw/design.md#backplane-signals)).
@@ -4780,13 +5024,13 @@ modules.md.
 | /MEM | out (master) | a memory cycle |
 | RWB, /OE | out (master) | read or write; the read strobe |
 | /WORD | out (master) | a word cycle (both lanes, an even address) |
-| PHI2 | out | the CPU's clock, 10.23 MHz in native mode, 4:3 high to low |
+| PHI2 | out | the CPU's clock, 10.23 MHz in native mode, 4:3 high to low; on the dual-816 card, CPU 0's |
 | OSC | out | 14.31818 MHz, in every mode |
 | /IRQ, /NMI | in | interrupts, open drain ([Interrupts](#interrupts)) |
 | /IACK | out | the interrupt poll; with /DMA, the DMA request poll (PS0-PS3 `0x8`) and the external grant (`0xE`) |
 | /DMA, /DREQ, TC | out, in, out | DMA's grant and poll, the external grant, the cards' request, terminal count |
-| RDY | in/out | stops the CPU: the DMA controller's; and the Console card's and the bus spy's request for the bus (or a halt), which the CPU card passes to the CPU at a cycle boundary |
-| BE | in/out | floats the CPU's address, data and RWB, so another master can drive: the DMA controller, or the Console card or the bus spy after its grant |
+| RDY | in/out | stops the CPU: the DMA controller's; and the Console card's and the bus spy's request for the bus (or a halt), which the CPU card passes to the CPU at a cycle boundary. On the dual-816 card DMA never pulls it, and the FPGA stops both CPUs |
+| BE | in/out | floats the CPU's address, data and RWB, so another master can drive: the DMA controller, or the Console card or the bus spy after its grant. On the dual-816 card DMA never pulls it |
 | /WAIT | in | a slow card's wait states ([below](#wait-states-and-the-read-budget)) |
 | /RESET, /BOOTSEL | in/out, in | reset; the bus spy's boot from RAM |
 | AMODE | out | Apple IIe mode is active |
@@ -4823,6 +5067,12 @@ everything inactive for one cycle before it lets BE go, as on the OO-1.
 
 The video card's Apple II snoop watches the memory writes to banks `$00` and `$01` with A20-A23 0 and /TOPRAM high,
 and the display switches' I/O cycles, as on the OO-1.
+
+**On the dual-816 card** (2026-12-26): the CPUs' RAM cycles, and Apple IIe mode's memory cycles, are the CPU card's
+own, and the backplane shows them only as [MONSEL's copies](#monsel-the-copies-on-the-backplane), which have the shape
+of the rows above (Apple IIe mode's writes always, so the snoop works); DMA's takeover keeps its place in a take, with
+RDY and BE left high; memory to memory makes no backplane cycle unless a side is the aperture; and a fly-by's or a
+master's memory side below `TOPMB`, or with /TOPRAM low, is answered by the CPU card's RAM.
 
 **Byte and word cycles (carried).** A byte cycle carries its byte on D0-D7 whatever A0 is; a 16-bit memory steers its
 odd byte to D0-D7 when A0 is 1. A word cycle carries the even byte on D0-D7 and the odd on D8-D15, at an even
@@ -4881,7 +5131,8 @@ batch 2's dispositions):** the contacts below.
 
 | ID | Card | Where |
 |---|---|---|
-| `0x0`-`0x4` | free | |
+| `0x0` | **reserved: the IPI** (the owner's D6, 2026-12-26), on the dual-816 card's revision 6; no card takes it | the CPU card |
+| `0x1`-`0x4` | free | |
 | `0x5` | the OO-AP, ID byte `$51` (the kickoff's 17; batch 5's dispositions: [The OO-AP](#the-oo-ap)) | a slot |
 | `0x6` | serial: COM1, COM2, the LPT, the VIA | a slot |
 | `0x7` | mass storage (SD) | a slot |
@@ -4893,9 +5144,9 @@ batch 2's dispositions):** the contacts below.
 | `0xD` | the north bridge | the CPU card |
 | `0xE` | the Console card (the front panel) | a slot |
 | `0xF` | never a card's: the idle bus's | |
-| none | the RAM card, 16 MB, by address; the bus spy, a master with no registers | slots |
+| none | the RAM card, 16 MB, by address (the frozen kits'; on the dual-816 card the RAM is the CPU card's); the bus spy, a master with no registers | slots |
 
-Ethernet (the kickoff's 18), when it comes, takes a free ID. Which cards share a board or which slot holds what is
+Ethernet (the kickoff's 18), when it comes, takes a free ID, one of `0x1`-`0x4`. Which cards share a board or which slot holds what is
 the owner's board design, as on the OO-1.
 
 **The spare and reserved contacts.** The OO-1's draft left two spares (RSV0, RSV1) and three reserved contacts
@@ -4912,7 +5163,7 @@ the owner's board design, as on the OO-1.
   them, the memory lock (its arbiter grants the bus to no other master, the Console card or the bus spy, while
   either CPU holds MLB low), the per-CPU interrupt routing, and the mailboxes and locks at the north bridge's
   `$40-$4F`. Batch 2's /ML on RSV1 and /BREQ2 and /BGNT2 on BR0 and BR1 were a misreading of a second card, and are
-  undone.
+  undone. **Dual-816 (2026-12-26):** the card needs none ([the dual-816 card](#the-dual-816-cpu-card)).
 - **The bridged expansion bus** keeps its three reserved contacts, as on the OO-1, where it was possible, not
   designed, with the OO-AP its likely only device; the OO-2 makes the OO-AP a card (the kickoff's 17).
 - **The Console card and the bus spy** stay bus masters: they ask by RDY, wait for the CPU card's external grant (a
@@ -4925,6 +5176,10 @@ the owner's board design, as on the OO-1.
 <a id="the-ram-card-33-v-sram"></a>
 
 ### The RAM card ###
+
+**Superseded 2026-12-26** (the owner's D2): the RAM moves onto the CPU card, the same eight 1M × 16 parts at 8 ns
+([the RAM on the dual-816 card](#the-ram-on-the-dual-816-card)); no RAM card is fitted with the dual-816 card. This
+section stays as the RAM card the frozen kits `oo2/0.1` to `oo2/0.15` model, with their `ram` lines.
 
 **OO-2 (decided 2026-12-02): 16 MB of 8 ns SRAM** (the kickoff's 2 and 3), the 3.3 V card the OO-1 laid out, behind
 5 V-tolerant decode and translators ([clock-8mhz.md](clock-8mhz.md#the-ram-card-33-v-sram)); **check the 2M × 16
@@ -4940,6 +5195,165 @@ grades, else eight 1M × 16** (batch 1's 14). **OO-2 (decided 2026-12-02, batch 
   A1-A20 are its word address and A0 with /WORD choose the lanes (both, or the even or odd byte, steered to D0-D7).
 - **No wait states:** about 6 ns to spare at 10.23 MHz by the estimate ([below](#wait-states-and-the-read-budget)),
   the bench to confirm.
+
+### The RAM on the dual-816 card ###
+
+**Dual-816 (decided 2026-12-26, the owner's D1 and D2; the slots, their order and the lock are the design's).** The
+16 MB is on the CPU card: eight 1M × 16 SRAMs at 3.3 V and 8 ns on the FPGA's pins alone, with no cache, so both CPUs
+and DMA use one copy. A CPU's RAM cycle takes no wait state.
+
+**The slots.** The FPGA splits a CPU cycle (97.8 ns) into 14 **half-ticks** of 6.98 ns. A RAM slot is four half-ticks
+([clock-8mhz.md](clock-8mhz.md#the-dual-816-card-ram-slots)).
+
+| | Half-ticks | ooe-6502 master ticks (286.36 MHz) |
+|---|---|---|
+| One CPU cycle | 14 | 28 |
+| CPU 1's cycle starts after CPU 0's by | 8 | **16** |
+| Slot A, CPU 0's read | 7-10 | 14-21 |
+| Slot D, usually DMA | 11-14 | 22-29 |
+| Slot B, CPU 1's read | 15-18, which is 1-4 of the next cycle | 30-37 |
+
+An 816 puts out write data too late for its own read slot, so writes go later:
+
+| CPU 0 this cycle | CPU 1 last cycle | Slot A | Slot D |
+|---|---|---|---|
+| reads | didn't write | CPU 0's read | DMA |
+| writes | didn't write | DMA | CPU 0's write |
+| reads | wrote | CPU 0's read | CPU 1's write |
+| writes | wrote | CPU 1's write | CPU 0's write |
+
+Slot B is CPU 1's read, or DMA's if CPU 1 isn't reading RAM. DMA always gets one access per CPU cycle on average.
+
+<a id="the-reference-model"></a>**The reference model.** *New in the design, as code; the rules are the design's.*
+The emulator must give these results. The order matters: CPU 0 can read a byte **before** a write CPU 1 made in its
+previous cycle has landed.
+
+```
+for each CPU 0 cycle n:
+    dma_credit = min(dma_credit + 1, 2)
+
+    a = CPU 0's cycle n
+    if a is a RAM read and allowed:    do it
+    if CPU 1 has a pending write:      do it, and clear it
+    if a is a RAM write and allowed:   do it
+
+    b = CPU 1's cycle n                       # starts 16 master ticks after CPU 0's
+    if b is a RAM read and allowed:    do it
+    if b is a RAM write and allowed:   hold it as CPU 1's pending write
+
+    DMA: for each of the three slots left unused, spend a credit on one access, if it has one to make
+```
+
+<a id="the-lock"></a>**The lock.** MLB low marks a locked cycle.
+
+```
+allowed(cpu i, cycle):
+    if the other CPU holds the lock and this is a locked cycle or a RAM write:           no
+    if nobody holds it, this starts a locked sequence, i held it last,
+       and the other CPU is waiting:                                                     no
+    otherwise yes; if this starts a locked sequence, i now holds the lock
+```
+
+- A CPU that isn't allowed repeats the cycle (RDY low) and counts as waiting.
+- The lock is released when its last write reaches RAM, not when the instruction ends.
+- DMA writes wait while either CPU holds the lock. DMA reads don't.
+- Plain reads are never held.
+
+**What follows, and can be relied on:**
+
+- Each CPU's write lands before that CPU's next RAM access, so both see one order. No barriers are needed: MEMMODEL
+  reads 1 ([revision 6](#revision-6-the-dual-816-cards-registers)).
+- A CPU waits at most 5 cycles for the lock when both use it constantly.
+- The credit makes DMA's rate exactly one access per CPU cycle, so a copy takes as long as it does today.
+
+The design simulated the slots and the lock for 200 random runs of 5,000 cycles: two CPUs adding to one 16-bit counter
+15,000 times each gave exactly 30,000; without the lock rule, half the additions were lost. If the FPGA's work
+changes the slot timing, the slots and the reference model may change; the registers, the lock's rules and the
+ordering guarantee are what software depends on, and they should hold.
+
+**MEMMODEL's promise is the RAM's.** **Proposed (S1):** the aperture's writes are buffered
+([below](#the-apertures-write-buffer)), and a CPU's own I/O cycles and aperture reads wait for its buffer, but its RAM
+writes don't. So a CPU that hands the other CPU something it wrote to the aperture, by a flag in RAM, first reads the
+aperture or a card's register.
+
+### The backplane on the dual-816 card ###
+
+**Dual-816 (decided 2026-12-26, the design's section 6).** The backplane carries I/O, the aperture, the interrupt poll,
+DMA's grants and external masters. It follows CPU 0's clock and has one user at a time. Its lines and the shapes of
+its cycles don't change, so a card sees no difference.
+
+| Cycle | Cost |
+|---|---|
+| RAM, either CPU | no wait |
+| The bridge's and the DMA controller's own registers | no wait; they never reach the backplane |
+| CPU 0's I/O or aperture read | 2 cycles, as now, if the backplane is free |
+| CPU 1's I/O or aperture read | 4 cycles, if the backplane is free |
+| Aperture write | no wait until the write buffer fills |
+| **Proposed (S1):** an I/O write | as that CPU's I/O read, once its buffered aperture writes have gone |
+| **Proposed (S1):** a ROM read (the flash, on the FPGA's local bus) | 2 cycles, one wait state, as now, for either CPU; the flash has one user at a time, and a CPU that finds DMA or the other CPU reading it waits |
+
+A card's /WAIT stretches a backplane cycle as [above](#wait-states-and-the-read-budget).
+
+- **Order of service:** a DMA burst up to its BURST limit, then the CPUs in turn. **Proposed (S1):** in a cycle left
+  free, the interrupt poll while /IRQ is low ([interrupts](#interrupts-on-the-dual-816-card)), then a MONSEL copy;
+  a free cycle with neither is an idle cycle, as now.
+- **The aperture's write buffer** joins two neighbouring bytes into one word cycle. A CPU's own I/O and aperture reads
+  wait until its buffered writes have gone ([below](#the-apertures-write-buffer)).
+- **The Console card and the bus spy** ask by RDY as now ([taking the bus](#taking-the-bus-the-cpu-cards-grant)). The
+  FPGA stops both CPUs, outside any lock, then answers their memory cycles in place of the RAM card: below `TOPMB`,
+  or with /TOPRAM low, from the CPU card's RAM; the aperture and a card's registers answer as now.
+- **RAM cycles no longer show on the backplane.** MONSEL picks a CPU whose accesses are copied to idle backplane
+  cycles, for the front panel's lights and the spy's trace ([below](#monsel-the-copies-on-the-backplane)).
+- **Apple IIe mode** holds CPU 1 in reset, with DMA off. CPU 0's writes are copied to the backplane, so the video
+  card's snoop works.
+
+#### The aperture's write buffer ####
+
+**Decided 2026-12-26 (the design):** the buffer joins two neighbouring bytes into one word cycle, and a CPU's own I/O
+and aperture reads wait until its buffered writes have gone. **Proposed (S1), for the owner to confirm: its depth,
+four entries for each CPU.**
+
+- **One buffer for each CPU,** in the FPGA, first in, first out, of **four entries.** An entry is a word write (an
+  even byte and the odd byte above it, joined) or a byte write.
+- **Joining:** an even byte waits in its entry for its CPU's next cycle, and a write of the odd byte above it in that
+  cycle joins it, as a 16-bit store's two bytes come; otherwise it goes as a byte. Entries go in order, never
+  reordered.
+- **A write takes no wait** while its CPU's buffer has room; with it full, the CPU waits for the oldest entry to go.
+  An entry goes in the CPU's turn on the backplane as the word or byte write cycle a card sees now, and the card's
+  /WAIT (its write FIFO full) holds it as now.
+- **Why four:** a CPU writes at most one byte a cycle, so at most one word in two cycles, and the backplane takes an
+  entry a cycle when it is free. The buffer covers the backplane being busy: the other CPU's longest cycle there (4
+  cycles, in which at most two words come) and a short DMA burst, up to BURST 2's four transfers. A longer burst is
+  what BURST bounds, and a deeper buffer would lengthen the drain an I/O read waits for, which with four is at most
+  four backplane cycles. Four entries of an address, a word and its lanes fit in the FPGA's registers.
+
+#### MONSEL: the copies on the backplane ####
+
+**Decided 2026-12-26 (the design):** RAM cycles no longer show on the backplane; MONSEL picks a CPU whose accesses are
+copied to idle backplane cycles, for the front panel's lights and the spy's trace; in Apple IIe mode CPU 0's writes
+are copied, so the video card's snoop works. **Proposed (S1), for the owner to confirm: what a copy, and an idle
+MONSEL cycle, look like on the lines.**
+
+- **A copy has the shape of revision 5's CPU RAM cycle** ([the cycles](#the-cycles)): A0-A23 the access's real
+  address (after the private page), /MEM low, /DMA, /IACK and /TOPRAM high, PS0-PS3 `0xD`, RWB as the access (low for
+  a write), /WORD high, and SYNC and VPB as the access had them, in a cycle of the backplane's PHI2. **D0-D7 carry the
+  byte read or written, driven by the CPU card,** and **/OE stays high,** so nothing on the backplane drives the data
+  lines.
+- **An idle MONSEL cycle,** a free cycle with nothing to copy (MONSEL 0, or the chosen CPU's last cycle internal, not
+  RAM, or copied already), is the plain idle cycle, as now: /MEM and /OE high, RWB a read, PS0-PS3 `0xF`.
+- **What is copied:** the chosen CPU's RAM cycles, reads and writes, opcode fetches and vector pulls included. Its I/O
+  and aperture cycles are on the backplane anyway, as themselves. MONSEL 3 copies nothing.
+- **When:** a copy goes in the next backplane cycle left free. One that hasn't gone by the chosen CPU's next RAM cycle
+  is dropped, so the lights and a trace may miss a cycle while the backplane is busy, but never show a wrong one. In
+  Apple IIe mode CPU 0 is the backplane's only user, with DMA off, so none of its copies is dropped.
+- **Apple IIe mode** copies CPU 0's RAM writes whatever MONSEL says; with MONSEL 1, its reads too.
+- **Why this shape:** the Console card's lights, latch and breakpoint, the bus spy's trace and the video card's Apple
+  II snoop read it as they read revision 5's cycle, so no card changes. Nothing else on the dual-816 machine answers a
+  /MEM-low cycle below `TOPMB`, so a copy selects nothing; a write's copy is taken only by the snoop, in its Apple II
+  modes. /OE high keeps any stray memory card from driving against the CPU card.
+- **What it means for the panel:** its lights and breakpoint see the RAM cycles of the CPU MONSEL names only, and a
+  copy can come a few cycles after its access, so a breakpoint on a RAM address that halts by RDY stops the CPUs a few
+  cycles past it; LADDR, LDATA and LSTAT hold the copied cycle ([the Console card](#front-panel)).
 
 ### Wait states and the read budget ###
 
@@ -4992,6 +5406,11 @@ aperture's read wait state, and /WAIT's timing below.
   pin apart from the backplane's RDY (an open-drain buffer each way), so a WAI never reads as a master's halt and the
   CPU's pin is never driven against.
 
+**On the dual-816 card** (2026-12-26) the costs are
+[the backplane on the dual-816 card](#the-backplane-on-the-dual-816-card)'s: RAM with no wait for either CPU, the
+bridge's and DMA's registers with none, and a backplane cycle waiting for the backplane's other users; /WAIT works as
+above on the backplane's cycles.
+
 
 ## Front Panel ##
 
@@ -5001,6 +5420,11 @@ the bus spy. **OO-2 (decided 2026-12-02, batch 2's dispositions):** it is a bus 
 /TOPRAM ([the cycles](#the-cycles)); on a dual-CPU card the CPU card's arbiter grants it the bus only outside a CPU's
 lock (the kickoff's 19). **OO-2 (decided 2026-12-02, batch 5's dispositions):** the rest: 24 address switches and lights, the registers'
 widths, and how the CPU card grants the bus. This supersedes the switch list in [console.md](console.md).
+
+**Dual-816 (2026-12-26):** the card doesn't change. The CPU card stops both CPUs for a halt, outside any lock. The
+lights and the breakpoint see either CPU's I/O and aperture cycles as themselves, and RAM cycles only as
+[MONSEL's copies](#monsel-the-copies-on-the-backplane), of the CPU MONSEL names. **Proposed (S1):** a step (CONT while
+halted) runs the CPU MONSEL names, CPU 0 when MONSEL is 0, and the other stays stopped.
 
 **The controls,** after the PDP-11/70:
 
@@ -5067,7 +5491,7 @@ added:
   own RDY pin apart from the backplane's ([wait states](#wait-states-and-the-read-budget)), so it holds the request
   until the moment is right, and a CPU inside a lock finishes it first.
 - **The grant:** the CPU card's arbiter, beside the DMA controller, stops the CPU at a cycle boundary when no DMA
-  take is under way and (on a dual-CPU card) no CPU holds MLB, then makes one **external grant** cycle: /MEM high,
+  take is under way and (on a dual-CPU card, the dual-816 card's FPGA stopping both) no CPU holds MLB, then makes one **external grant** cycle: /MEM high,
   **/DMA and /IACK both low, PS0-PS3 `0xE`.** The master that asked sees it on lines every slot has, and pulls BE in
   the next cycle, driving as before (its first cycle PS0-PS3 `0xE`, /MEM and /OE high). From the grant until the
   backplane's RDY goes high again, the DMA controller starts no take and the arbiter makes no other grant.
@@ -5151,7 +5575,8 @@ bus's trace with the emulator's. The machine works without it.
   RAM image that writes it, with ROMCTL's FLWE, as the ROM's flash update does ([the ROM's page
   registers](#the-roms-page-registers)).
 - **Its trace** takes the backplane's lines: A0-A23, D0-D15, PS0-PS3, /MEM, RWB, /WORD, /DMA, /IACK, SYNC, VPB, /TOPRAM,
-  AMODE, /IRQ, /NMI, RDY, BE and /WAIT. At 10.23 MHz a cycle is 97.8 ns, faster than a microcontroller's own pins can
+  AMODE, /IRQ, /NMI, RDY, BE and /WAIT (on the dual-816 card, RAM cycles only as
+  [MONSEL's copies](#monsel-the-copies-on-the-backplane)). At 10.23 MHz a cycle is 97.8 ns, faster than a microcontroller's own pins can
   sample, so a live trace needs a latch and a FIFO on the spy's card (a small CPLD or FPGA), or the trace is taken
   step by step through the Console card's halt. Which, is **proposed, for the spy's board design** ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02), point 15).
 - **Over the Console card's SPI header,** it is the panel's remote: it reads the switches and the latched cycle, and
@@ -5260,6 +5685,9 @@ console   E000-E07F  space=io  name=console  irq  rev=2        # ID $E2: 24-bit,
 ooap      5000-5FFF  space=io  name=ooap  irq  drq  engine=hle  hz=25000000  # ID $51: fitted only with the emulator's OO-AP switch on
 ```
 
+This is the frozen kits' file (`oo2/0.1` to `oo2/0.15`); the dual-816 card's words are
+[below](#the-dual-816-card-in-the-emulator).
+
 A register card's line maps its first 128 bytes, the OO-1's block, so the rest of its 4 KB reads `$FF` as the
 spec says ([module decode](#module-decode)); a protocol card's line maps the whole 4 KB. The north bridge maps its
 own block, as now; the DMA controller has a line of its own, as now.
@@ -5298,6 +5726,40 @@ release, `oo2/<version>/`, committed built and frozen, held to a MANIFEST of sha
 No card firmware is in the kit: the video and sound cards' firmware is the emulator's own C++ models, and the IIe
 images are the user's, written into pages 4 and 5 by the emulator's options as the OO-1's ROM A's blocks 0-5 are.
 The emulator stays compatible with every kit it has, the OO-1's included.
+
+### The dual-816 card in the emulator ###
+
+**Dual-816 (decided 2026-12-26: the owner's D4, Q2, Q3 and Q7, and the design's section 8).** ooe-6502 builds it under
+its own issues, 110 (how to run two cores) to 115.
+
+- **The frozen kits don't change.** `oo2/0.1` to `oo2/0.15` (and `oo1/1.0`) keep the north bridge's revision 5 (or
+  the OO-1's), the DMA controller's revision 4 and a RAM card, and must run exactly as now. The new behaviour is chosen
+  by the machine file.
+- **The new kit** is `oo2/0.16`, with OODOS 2.16 (Q7). With CPU 1 off it is still the new card: its DMA runs alongside
+  the CPU and it has revision 6's registers.
+- **OODOS must run on both:** `NB_ID` tells it which bridge it has. Whether revision 5's support can later be dropped
+  is the owner's decision.
+- **The switch** (D4): the emulator can switch CPU 1 on and off. An empty socket and the switch off look the same to
+  software. CPU 1 is **off by default** until OODOS's stress on two CPUs (its K3) is accepted, then on (Q3).
+- **The interleave** (Q2): whole instructions first, so OODOS can start, then cycle by cycle, before the design is
+  trusted on the emulator's word. With whole instructions, [the reference model's](#the-reference-model) order holds
+  between instructions, not inside them.
+
+**The machine file's words** (the design's proposal; **proposed (S1)** in its detail, for the owner to confirm):
+
+```
+cpu          w65c816s                                  # CPU 0
+cpu          w65c816s  name=cpu1                       # CPU 1: fitted only with the emulator's CPU 1 switch on
+northbridge  oo2  rev=6  rng_chip=locked               # ID $D6 at $F8D000: the dual-816 card's chipset
+dma       8000-807F  space=io  name=dma  irq  rev=5    # ID $85: alongside the CPUs
+```
+
+| Word | What it says | Why |
+|---|---|---|
+| `northbridge oo2 rev=6` | revision 6, ID `$D6`: its registers at `$40-$4F`, the copies for each CPU, the slots and the lock, MONSEL, the private page, the backplane's costs; without `rev=`, revision 5, so the frozen kits' files keep theirs | the option the other models already take for a revision (`dma rev=4`, `sd rev=2`) |
+| `dma ... rev=5` | revision 5, ID `$85`: alongside the CPUs, by the credit, the lock and the mirror's rule; `rev=4` stays | as above |
+| a second `cpu w65c816s` line | CPU 1, named `cpu1` for the debugger: the second `cpu` line is CPU 1, allowed only behind `northbridge oo2 rev=6`, read and checked always, and fitted only with the switch on | one line a chip, as a machine file has it; the OO-AP's line already works so, in the kit and fitted by a switch; a frozen kit's file, with one `cpu` line, can never grow a CPU 1 |
+| the `ram` lines | as they are: eight parts, the last `topram` | the CPU card's RAM is the same parts at the same addresses |
 
 **Before the ROM exists,** ooe-6502 carries a proof machine of its own, as it does `machines/w65c816-proof`: a copy of
 `oo-2.machine` with a small test ROM of ooe-6502's (`test/host/roms/`, committed built with its sums), so the device
@@ -5494,11 +5956,14 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    12); the read budget's assumed delays (batch 1's 13); the divider at 71.59 MHz in the bridge's part, and which part
    (an FPGA likelier); /WAIT's sample point and the level rule (batch 2's 14); the serial card's strobe timing (batch
    5's 4); the Si5351A's NVM holding PLL B with output 2 off, and its I²C address against the ATECC608B's
-   ([clock-8mhz.md's 1 and 7](clock-8mhz.md#open-questions)); how polling SEC meets the bridge's own I²C reads.
+   ([clock-8mhz.md's 1 and 7](clock-8mhz.md#open-questions)); how polling SEC meets the bridge's own I²C reads. **The
+   dual-816 card's** (2026-12-26): the FPGA's timing, CPU 0's write path's about 3 ns to spare being estimated, not
+   built ([clock-8mhz.md's 11](clock-8mhz.md#open-questions)); and that MLB covers every read and write byte of a
+   16-bit read-modify-write, assumed, for ooe-6502's core and the W65C816S's datasheet to confirm.
 5. **The video card's RTL:** the aperture's miss pattern, and whether a zero-wait read can be won back (clock-8mhz.md's
    3, batch 4's 13); the emulator models no misses until then.
 6. **Designs reserved, each its own:** the SNES mode (its way back, batch 2's 20; its domains above); the dual-CPU
-   card ([two CPUs](#two-cpus-reserved)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
+   card (designed 2026-12-26: [the dual-816 CPU card](#the-dual-816-cpu-card)); Ethernet's ID, channel and DP_DEVICE (batch 5's 23); the bus spy's live
    trace (batch 5's 15); the OO-AP's own open decisions (ooap's: [its spec's
    section 13](https://github.com/jeffersonjhunt/ooap/blob/main/docs/spec.md#13-decisions) and
    [its plan's questions](https://github.com/jeffersonjhunt/ooap/blob/9e98cfd72bc5147086273e5a346ba3d87c4e021b/docs/plan.md#9-questions-for-the-owner)).
@@ -5515,3 +5980,8 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    lists its own modes, of any number, each with its size, timing and what it can show; positions and sizes are 16
    bits; this card lists 640×480, the default, and 800×600. The details (the registers, latching, the layers in a
    mode, the sprite wrap, the scrolls, the splash and the feature bit) were the coordinator's, settled in the spec.
+10. **The dual-816 card's S1 proposals** (oo-2 issue 55, 2026-12-26), for the owner to confirm: the aperture's write
+    buffer ([four entries a CPU](#the-apertures-write-buffer)), MONSEL's copies and its idle cycle on the lines
+    ([the copies](#monsel-the-copies-on-the-backplane)), the machine file's words
+    ([the emulator](#the-dual-816-card-in-the-emulator)), the private page's register
+    ([the private page](#the-private-page)), and each other point marked **proposed (S1)**.
