@@ -225,8 +225,10 @@ picture doubled to fill the screen):
     - **tests CPU 1** in the diagnostics' NB9: started, seen counting, an IPI, LOCK0 shared with CPU 0; "not fitted"
       (SKIP) when SEEN doesn't come, and the run goes on;
     - **stops CPU 1** (`CPU1_STOP`, bios.inc: CPUCTL 0 on revision 6 or later, nothing on revision 5) before anything
-      of its own runs where CPU 1 could be: at `BIOS_COLD`'s start and `BIOS_MONITOR`'s, before the system area is
-      written again; on every way into the monitor (`monitor_entry`: BRK, NMI, a `BOOT.BIN` that comes back); and in
+      of its own runs where CPU 1 could be: at `BIOS_COLD`'s, `BIOS_MONITOR`'s and `BIOS_APPLE`'s start, before
+      the system area (and for `BIOS_APPLE` the IIe's RAM) is written again; at the top of BRK's and NMI's entries,
+      before anything is printed or the sound card quieted; on every way into the monitor (`monitor_entry`: BRK,
+      NMI, a `BOOT.BIN` that comes back); and in
       the diagnostics' stage 0, as `BIOS_DIAG` may come from a system that left it running. Clearing RUN1 is the
       spec's way for the ROM ([design.md](design.md#cpu-1s-stop-and-the-locks)): CPU 1 is held in reset from its next
       cycle boundary and its locks are freed. A /RESET has already cleared CPUCTL, so on the boot's own path this

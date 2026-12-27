@@ -804,7 +804,8 @@ real addresses. **Proposed (S1),** for the owner to confirm: the register's layo
 **backplane.inc** names revision 6's registers `NB_` and their name: `NB_CPUID`, `NB_CPUCTL`, `NB_START1L`,
 `NB_START1H`, `NB_IPI`, `NB_IPIACK`, `NB_ROUTEL`, `NB_ROUTEH`, `NB_LOCK0`, `NB_LOCK1`, `NB_LOCK2`, `NB_LOCK3`,
 `NB_MEMMODEL`, `NB_MONSEL`, `NB_PRIVPGL`, `NB_PRIVPGH`. The values: `NB_ID_V6`, `NB_CPU_RUN1`, `NB_CPU_PARK1`,
-`NB_CPU_SEEN`, `NB_CPU_PARKED`, `NB_LOCK_TAKEN`, `NB_LOCK_HELD`, `NB_MEMMODEL_COHERENT`, `NB_MONSEL_NONE`,
+`NB_CPU_SEEN`, `NB_CPU_PARKED`, `NB_IPI_CPU0`, `NB_IPI_CPU1` (IPI's bits 0 and 1, written to interrupt CPU 0 or
+CPU 1), `NB_LOCK_TAKEN`, `NB_LOCK_HELD`, `NB_MEMMODEL_COHERENT`, `NB_MONSEL_NONE`,
 `NB_MONSEL_CPU0`, `NB_MONSEL_CPU1`, `NB_PRIVPG_ON`, and the interrupt poll's `NB_IRQ_IPI`.
 
 <a id="the-north-bridge-revision-4"></a>

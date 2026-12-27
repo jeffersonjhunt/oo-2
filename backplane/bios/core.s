@@ -177,6 +177,9 @@ j_apple:        jsl     iie_seek
                 AXY16
                 and     #$00FF
                 tcd                    ; the image, carried through the copy
+                sep     #$20
+                .a8
+                CPU1_STOP              ; (BIOS 0.16: before bank 0 and the IIe's RAM are written again; A is free)
                 SYS_COPY
                 AXY8
                 pha
@@ -638,6 +641,7 @@ brk_entry:
         pea     BIOS_DP
         pld
         AXY8
+        CPU1_STOP                      ; (BIOS 0.16: before anything is printed or quieted)
         PUTS    s_brk
         lda     4,s
         jsl     puthex
@@ -661,6 +665,7 @@ nmi_entry:
         pea     BIOS_DP
         pld
         AXY8
+        CPU1_STOP                      ; (BIOS 0.16: before anything is printed or quieted)
         jsr     snd_quiet
         PUTS    s_break
         lda     4,s

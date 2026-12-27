@@ -118,7 +118,7 @@ Stage 7, the bridge at `NB` (`$F8D000`):
 | NB6 | the timebase: MS0-MS3 count about 1,000 a DS3231 second; TBSUB stays within 0-10,227; MSF sets once a tick; the mirror (MIRCTL) writes MS0-MS3 to RAM by channel 7 |
 | NB7 | the clock: the native cycles between two changes of SEC, counted by the timebase, against `HZ` within 0.1% |
 | NB8 | the random source: RNGST's CHIP and LOCKED; a draw of 32 bytes, not all alike, RNGCNT counting them out |
-| NB9 | **CPU 1, on the dual-816 card** (BIOS 0.16; revision 5: SKIP): its program copied into bank 0, START1 set, then RUN1; SEEN within 2 ms, or `CPU 1 NOT FITTED` (SKIP: an empty socket and the emulator's switch off look the same), RUN1 cleared and the run going on; then its count seen to move over 1 ms, an IPI it polls for and acknowledges, and both CPUs adding 1 to one word 2,000 times each, each addition three instructions inside LOCK0, the sum both CPUs'; CPU 1 held in reset again at the end |
+| NB9 | **CPU 1, on the dual-816 card** (BIOS 0.16; revision 5: SKIP): its program copied into bank 0, START1 set, then RUN1; SEEN within 2 ms, or `CPU 1 NOT FITTED` (SKIP: an empty socket and the emulator's switch off look the same), RUN1 cleared and the run going on; then its count seen to move by the timebase's next millisecond (within 1 ms), an IPI it polls for and acknowledges, and both CPUs adding 1 to one word 2,000 times each, each addition three instructions inside LOCK0, the sum both CPUs' (CPU 0's waits for the lock and for CPU 1's end each bounded at 1 s: a FAIL, never a hang); CPU 1 held in reset again at the end |
 
 NB5 to NB7 share their changes of SEC, about 3 s in all. How the core's polling of SEC meets the bridge's own I²C
 reads on real hardware is still the OO-1's unknown.

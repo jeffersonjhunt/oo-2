@@ -2132,8 +2132,8 @@ nb_rng: TEST    "NB8 THE RANDOM SOURCE: CHIP, LOCKED; 32 BYTES"
 
 ; NB9: CPU 1, on the dual-816 card (north bridge revision 6; hw/design.md, "Starting CPU 1"). Its program copied into
 ; bank 0 and START1 set, then RUN1; SEEN within 2 ms, or the socket is empty (or the emulator's CPU 1 switch off: the
-; two look the same), and the test says "NOT FITTED", RUN1 cleared, and the run goes on. Started: its count moves over
-; 1 ms; an IPI it polls for (its I flag set, so it takes no interrupt) and acknowledges; then both CPUs add 1 to one
+; two look the same), and the test says "NOT FITTED", RUN1 cleared, and the run goes on. Started: its count moves by
+; the timebase's next millisecond (within 1 ms); an IPI it polls for (its I flag set, so it takes no interrupt) and acknowledges; then both CPUs add 1 to one
 ; shared word C1_ADDS times each, each addition three instructions inside LOCK0, and the sum must be both CPUs' (an
 ; addition the other CPU came between would be lost). CPU 1 is held in reset again at the end, whatever the result.
 C1_CODE         = DG_CPU1              ; CPU 1's program
@@ -2179,7 +2179,7 @@ nb_cpu1:
         sta     f:NB_CPUCTL            ; held in reset again: one CPU
         SKIPS   "CPU 1 NOT FITTED"
         rts
-:       A16                            ; counting: its count read twice, 1 ms apart
+:       A16                            ; counting: its count read, then again at the next millisecond
         lda     f:C1_COUNT
         sta     cnt
         A8
@@ -2193,14 +2193,22 @@ nb_cpu1:
         bne     :+
         FAILS   "STARTED (SEEN), BUT NOT COUNTING"
         jmp     @stop
-:       lda     #1 << 1                ; its IPI (bit 1: CPU 1), then CPU 0's own additions
+:       lda     #NB_IPI_CPU1           ; its IPI, then CPU 0's own additions
         sta     f:NB_IPI
         rep     #$10
         .i16
         ldx     #C1_ADDS
+        jsl     ms_start               ; the additions within 1 s: a lock never free is a FAIL, not a hang
 @add:   lda     f:NB_LOCK0             ; NB_LOCK_TAKEN, or held: again
-        bne     @add
-        A16
+        beq     @took
+        jsl     ms_late
+        bcc     @add
+        sep     #$10
+        .i8
+        FAILS   "LOCK0 NEVER FREE IN 1 S"
+        jmp     @stop
+        .i16
+@took:  A16
         lda     f:C1_SUM
         inc     a
         sta     f:C1_SUM
