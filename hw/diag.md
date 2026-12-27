@@ -67,7 +67,7 @@ ROM's side of the hand-off.
 
 | Stage | Page | What it checks | Needs | No RAM? |
 |---|---|---|---|---|
-| 0 | 6 | **Quiet:** SEI, native mode; every DMA channel aborted, STATUS cleared, CONTROL `$70`; every register card's IEN 0; each protocol card's DP_IEN 0 and its CTRL's RESET; the VIA's IER off; TBCTL's MSIE and MIRCTL 0. The lights on (DISPLAY `$00`), COM1 at 19,200 | the CPU, the bridge, the flash | yes |
+| 0 | 6 | **Quiet:** SEI, native mode; every DMA channel aborted, STATUS cleared, CONTROL `$70`; every register card's IEN 0; each protocol card's DP_IEN 0 and its CTRL's RESET; the VIA's IER off; TBCTL's MSIE and MIRCTL 0; on the dual-816 card, CPU 1 held in reset (CPUCTL 0, BIOS 0.16: `BIOS_DIAG` may come from a system that left it running). The lights on (DISPLAY `$00`), COM1 at 19,200 | the CPU, the bridge, the flash | yes |
 | 1 | 6 | **The flash:** each programmed page's sum (pages 0-11, 768 KB) against the table in page 7, read through slot 0 page by page; ROMPG0 written and read back; the slots seen to show the pages named | stage 0 | yes |
 | 2 | 6 | **Bank 0:** BOOTCTL's SHADOW written 0 and read back 0 (a 1 then ignored); a direct page and stack candidate (`$0000-$01FF`, else the next 512 bytes that pass), and the system area (`BANK0_SYS`), by walking bits and a march; the vectors and the IRQ table copied in and read back | stage 1 | yes |
 | 3 | 6 | **The CPU and the data lines:** a W65C816S (XBA, 16-bit registers, emulation and native mode); the bank-byte latch (a long write and read in banks `$00`, `$01`, `$7F` and `$EF`, each seen apart); D0-D7 by walking bits at the first word of each of the RAM card's eight parts (A21-A23) | stage 2 | |
@@ -110,7 +110,7 @@ Stage 7, the bridge at `NB` (`$F8D000`):
 
 | Test | What it checks |
 |---|---|
-| NB1 | the ID byte `$D5`; STATUS's revision 5 |
+| NB1 | the ID byte `$D5`, or the dual-816 card's `$D6` (BIOS 0.16); STATUS's revision the ID's, 5 or 6 |
 | NB2 | IVBASE, ROMPG0 written and read back, then put back; ROMCTL reads 0 |
 | NB3 | the interrupt poll: with every card quiet, IRQL and IRQH all 1 and IRQWHO's NONE; then channel 3's terminal count with its IEN pulls IRQH's bit 0, IRQWHO reads 8, and one vectored IRQ is taken (the I flag cleared for it alone) at IVBASE + 32; clearing STATUS lets the line go |
 | NB4 | **retired, BIOS 0.6** (EMUCTL removed, the owner, 2026-12-04): its number is left unused, so NB5-NB8 keep their names in the reports, the fault table and the emulator's tests |
@@ -118,6 +118,7 @@ Stage 7, the bridge at `NB` (`$F8D000`):
 | NB6 | the timebase: MS0-MS3 count about 1,000 a DS3231 second; TBSUB stays within 0-10,227; MSF sets once a tick; the mirror (MIRCTL) writes MS0-MS3 to RAM by channel 7 |
 | NB7 | the clock: the native cycles between two changes of SEC, counted by the timebase, against `HZ` within 0.1% |
 | NB8 | the random source: RNGST's CHIP and LOCKED; a draw of 32 bytes, not all alike, RNGCNT counting them out |
+| NB9 | **CPU 1, on the dual-816 card** (BIOS 0.16; revision 5: SKIP): its program copied into bank 0, START1 set, then RUN1; SEEN within 2 ms, or `CPU 1 NOT FITTED` (SKIP: an empty socket and the emulator's switch off look the same), RUN1 cleared and the run going on; then its count seen to move over 1 ms, an IPI it polls for and acknowledges, and both CPUs adding 1 to one word 2,000 times each, each addition three instructions inside LOCK0, the sum both CPUs'; CPU 1 held in reset again at the end |
 
 NB5 to NB7 share their changes of SEC, about 3 s in all. How the core's polling of SEC meets the bridge's own I²C
 reads on real hardware is still the OO-1's unknown.
@@ -128,13 +129,18 @@ Stage 8, the controller at `DMA` (`$F88000`), every channel the core's:
 
 | Test | What it checks |
 |---|---|
-| D1 | the ID byte `$84`; each channel's ADDR (24 bits), ASPACE, COUNT, MODE, DEST, DSPACE and CARD written with two patterns and read back; CONTROL's BURST |
+| D1 | the ID byte `$84`, or the dual-816 card's `$85` (BIOS 0.16); each channel's ADDR (24 bits), ASPACE, COUNT, MODE, DEST, DSPACE and CARD written with two patterns and read back; CONTROL's BURST |
 | D2 | channel 3, memory to memory with HOLD: a fill of a tested part checked by the CPU |
 | D3 | a copy up, and down with DEC; a WIDE copy of one parity, which checks D8-D15 (the CPU's byte cycles never do) |
 | D4 | a copy from a flash page (ASPACE's FLASH) against the CPU's read of it through slot 0 |
 | D5 | **the RAM under the top megabyte:** filled by DMA with DSPACE's RAM bit, copied back into tested RAM, checked by the CPU; and seen not to touch the aperture or the CPU's view at the same addresses |
 | D6 | STATUS's terminal count; IEN's line (NB3's); ABORT part way through a copy, COUNT reading what was left |
 | D7 | a 64 KB WIDE copy timed by the timebase: about 6.4 ms |
+
+**On the dual-816 card** (DMA revision 5, BIOS 0.16), copies run alongside the CPU rather than stopping it
+([design.md](design.md#revision-5-alongside-the-cpus)). Every test here already waits for the terminal count before
+it reads a copy's result, so none assumed the CPU was stopped: D6's ABORT still lands part way, the copy running on
+beside the CPU, and D7's time is the same, a word transfer still two cycles.
 
 ### The protocol cards ###
 

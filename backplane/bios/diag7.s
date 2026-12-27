@@ -1529,15 +1529,24 @@ dg_stage7:
         sta     f:DMA_CONTROL
         stz     keep_tc
         ; NB1
-        TEST    "NB1 ID $D5, STATUS'S REVISION 5"
+        ; NB1: the ID byte, revision 5 ($D5) or the dual-816 card's revision 6 ($D6, BIOS 0.16), and STATUS's
+        ; bits 7-4 the same revision.
+        TEST    "NB1 ID $D5 OR $D6, STATUS'S REVISION 5 OR 6"
         lda     f:NB_ID
         cmp     #NB_ID_V5
         beq     :+
+        cmp     #NB_ID_V6
+        beq     :+
         FAILH   "THE ID BYTE: $"
         bra     @nb2
-:       lda     f:NB_STATUS
+:       asl     a                      ; the ID's revision digit into bits 7-4, as STATUS has it
+        asl     a
+        asl     a
+        asl     a
+        sta     dg_m
+        lda     f:NB_STATUS
         and     #$F0
-        cmp     #$50
+        cmp     dg_m
         beq     :+
         FAILH   "STATUS'S REVISION: $"
         bra     @nb2
@@ -1663,6 +1672,7 @@ dg_stage7:
         ; NB4 is retired (EMUCTL removed, 2026-12-04): its number is left unused.
 @nb5:   jsr     nb_clock
         jsr     nb_rng
+        jsr     nb_cpu1
         jml     dg_stage_end
 
 nb2_v:      .byte   $C0, $FE, $1F, $40, $00, $00, <IVTABLE_AT, >IVTABLE_AT, PAGE_MONITOR
@@ -2120,6 +2130,152 @@ nb_rng: TEST    "NB8 THE RANDOM SOURCE: CHIP, LOCKED; 32 BYTES"
 :       jsl     dg_pass_t
         rts
 
+; NB9: CPU 1, on the dual-816 card (north bridge revision 6; hw/design.md, "Starting CPU 1"). Its program copied into
+; bank 0 and START1 set, then RUN1; SEEN within 2 ms, or the socket is empty (or the emulator's CPU 1 switch off: the
+; two look the same), and the test says "NOT FITTED", RUN1 cleared, and the run goes on. Started: its count moves over
+; 1 ms; an IPI it polls for (its I flag set, so it takes no interrupt) and acknowledges; then both CPUs add 1 to one
+; shared word C1_ADDS times each, each addition three instructions inside LOCK0, and the sum must be both CPUs' (an
+; addition the other CPU came between would be lost). CPU 1 is held in reset again at the end, whatever the result.
+C1_CODE         = DG_CPU1              ; CPU 1's program
+C1_COUNT        = DG_CPU1 + $100       ; 16 bits: its count, until the IPI
+C1_GOT          = DG_CPU1 + $102       ; $01: it saw its IPI
+C1_DONE         = DG_CPU1 + $103       ; $01: its additions are done
+C1_SUM          = DG_CPU1 + $104       ; 16 bits: the shared word both CPUs add to
+C1_ADDS         = 2000                 ; each CPU's additions
+
+nb_cpu1:
+        TEST    "NB9 CPU 1: STARTED, COUNTING, AN IPI, LOCK0 SHARED"
+        lda     f:NB_ID
+        CARD_AT_LEAST NB_ID_V6
+        bcc     :+
+        SKIPS   "NORTH BRIDGE REVISION 5: NO CPU 1"
+        rts
+:       ldx     #0                     ; the program into bank 0
+:       lda     f:c1_prog,x
+        sta     f:C1_CODE,x
+        inx
+        cpx     #C1_PROG_SIZE
+        bne     :-
+        A16
+        lda     #0
+        sta     f:C1_COUNT
+        sta     f:C1_GOT               ; C1_GOT and C1_DONE
+        sta     f:C1_SUM
+        A8
+        lda     #<C1_CODE
+        sta     f:NB_START1L
+        lda     #>C1_CODE
+        sta     f:NB_START1H
+        lda     #NB_CPU_RUN1
+        sta     f:NB_CPUCTL
+        lda     #2                     ; SEEN within 2 ms (the design gives an empty socket about 1 ms)
+        sta     dg_n
+        stz     dg_n + 1
+        jsl     dg_wait_ms
+        lda     f:NB_CPUCTL
+        and     #NB_CPU_SEEN
+        bne     :+
+        lda     #0
+        sta     f:NB_CPUCTL            ; held in reset again: one CPU
+        SKIPS   "CPU 1 NOT FITTED"
+        rts
+:       A16                            ; counting: its count read twice, 1 ms apart
+        lda     f:C1_COUNT
+        sta     cnt
+        A8
+        lda     #1
+        sta     dg_n
+        jsl     dg_wait_ms
+        A16
+        lda     f:C1_COUNT
+        cmp     cnt
+        A8
+        bne     :+
+        FAILS   "STARTED (SEEN), BUT NOT COUNTING"
+        jmp     @stop
+:       lda     #1 << 1                ; its IPI (bit 1: CPU 1), then CPU 0's own additions
+        sta     f:NB_IPI
+        rep     #$10
+        .i16
+        ldx     #C1_ADDS
+@add:   lda     f:NB_LOCK0             ; NB_LOCK_TAKEN, or held: again
+        bne     @add
+        A16
+        lda     f:C1_SUM
+        inc     a
+        sta     f:C1_SUM
+        A8
+        sta     f:NB_LOCK0             ; dropped
+        dex
+        bne     @add
+        sep     #$10
+        .i8
+        jsl     ms_start               ; CPU 1's end, within 1 s
+@wait:  lda     f:C1_DONE
+        beq     :+
+        jmp     @done
+:       jsl     ms_late
+        bcc     @wait
+        lda     f:C1_GOT
+        bne     :+
+        FAILS   "CPU 1 DIDN'T SEE ITS IPI"
+        jmp     @stop
+:       FAILS   "CPU 1'S ADDITIONS DIDN'T END IN 1 S"
+        jmp     @stop
+@done:  A16
+        lda     f:C1_SUM
+        cmp     #2 * C1_ADDS
+        A8
+        beq     :+
+        FAILS   "LOCK0: ADDITIONS LOST, THE SUM ISN'T BOTH CPUS'"
+        jmp     @stop
+:       jsl     dg_pass_t
+@stop:  lda     #0
+        sta     f:NB_CPUCTL            ; CPU 1 held in reset again
+        rts
+
+; c1_prog: CPU 1's program, run at C1_CODE (so its branches are relative, and its data bank 0's absolute addresses):
+; from its reset vector, in emulation mode with I set, the data bank and D 0. It counts until its IPI, acknowledges
+; it, adds to C1_SUM under LOCK0 C1_ADDS times, says it is done and waits to be stopped. No stack, no interrupts.
+        .a8
+        .i8
+c1_prog:
+        clc
+        xce                            ; native, A and X 8 bits
+@count: rep     #$20
+        .a16
+        inc     a:.loword(C1_COUNT)
+        sep     #$20
+        .a8
+        lda     f:NB_IPI               ; bit 0: its own IPI, pending
+        lsr     a
+        bcc     @count
+        sta     f:NB_IPIACK            ; acknowledged
+        lda     #1
+        sta     a:.loword(C1_GOT)
+        rep     #$10
+        .i16
+        ldx     #C1_ADDS
+@add:   lda     f:NB_LOCK0
+        bne     @add
+        rep     #$20
+        .a16
+        lda     a:.loword(C1_SUM)      ; three instructions the other CPU could come between, but for the lock
+        inc     a
+        sta     a:.loword(C1_SUM)
+        sep     #$20
+        .a8
+        sta     f:NB_LOCK0             ; dropped
+        dex
+        bne     @add
+        sep     #$10
+        .i8
+        lda     #1
+        sta     a:.loword(C1_DONE)
+@idle:  bra     @idle
+C1_PROG_SIZE = * - c1_prog
+        .assert C1_PROG_SIZE <= $100, error, "CPU 1's program fits below its counts"
+
 ; --- stage 8: DMA ----------------------------------------------------------------------------------------------------
 ; D1's registers, offset in a channel's block and the bits that read back.
 d1_reg:     .byte   $00, $01, $02, $03, $04, $05, $06, $08, $09, $0A, $0B, $0C
@@ -2132,9 +2288,11 @@ dg_stage8:
         jsl     dg_stage_begin
         stz     dmaok
         stz     keep_tc
-        TEST    "D1 ID $84; EVERY CHANNEL'S REGISTERS; BURST"
+        TEST    "D1 ID $84 OR $85; EVERY CHANNEL'S REGISTERS; BURST"
         lda     f:DMA_ID
         cmp     #DMA_ID_V4
+        beq     :+
+        cmp     #DMA_ID_V5             ; the dual-816 card's, alongside the CPUs (BIOS 0.16)
         beq     :+
         FAILH   "THE ID BYTE: $"
         jmp     @d2
@@ -2303,7 +2461,8 @@ dg_stage8:
         bra     @d5
 :       jsl     dg_pass_t
 @d5:    jsr     d5_top
-        ; D6: ABORT part way through a 64 KB copy (BURST 0: the CPU a cycle a transfer), COUNT what was left.
+        ; D6: ABORT part way through a 64 KB copy (BURST 0: the CPU a cycle a transfer; on revision 5 the copy runs
+        ; alongside the CPU, BURST or not), COUNT what was left.
         TEST    "D6 ABORT PART WAY: COUNT LEFT, NO TERMINAL COUNT"
         lda     #DMA_MASTER            ; BURST 0
         sta     f:DMA_CONTROL

@@ -48,6 +48,7 @@ DG_EV           = $00E000              ; 256 bytes: the last event, whole
 DG_CMD          = $00E100              ; 256 bytes: a command record being built
 DG_SEC          = $00E200              ; three sectors: SD3's three ways ($E200, $E400, $E600)
 DG_SMALL        = $00E800              ; small things: a fill's source byte, the mirror's four bytes
+DG_CPU1         = $00EA00              ; 512 bytes: NB9's program for CPU 1 (bank 0, START1's), then its counts
 DG_KERN         = $00FB00              ; the memory stages' kernels, copied here to run without the ROM's waits: the
 DG_KERN_SIZE    = $0480                ;   BIOS's line, key ring, sector buffer and stack, idle while the run goes on
 DG_TAGBASE      = $003000              ; stage 4's tags: this address and it with each address line flipped

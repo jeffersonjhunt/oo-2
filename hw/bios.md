@@ -214,6 +214,28 @@ picture doubled to fill the screen):
     0.14's; only the version moves, so the kit, `oo2/0.15`, has a version of its own. The banner says "OO-2 BIOS 0.15".
     `oo2/0.1` to `oo2/0.14` stay as they are.
 
+<a id="bios-016-dual-816"></a>BIOS 0.16's (oo-2 issue 56, Dual-816 R1; the card is the owner's D1-D7 of 2026-12-26,
+[design.md](design.md#the-dual-816-cpu-card)):
+
+46. **The dual-816 CPU card:** the machine file is the card's ([design.md](design.md#the-dual-816-card-in-the-emulator)):
+    `northbridge oo2 rev=6`, `dma ... rev=5` and CPU 1's `cpu w65c816s name=cpu1`, fitted only with the emulator's
+    CPU 1 switch on (off by default, the owner's Q3), so the kit is `oo2/0.16` (Q7). The ROM:
+    - **takes the card's chips** at their new revisions as well as the old: the card table names `$D6` and `$85`,
+      and the diagnostics' NB1 and D1 take them, with STATUS's revision the ID's ([diag.md](diag.md#the-north-bridge-and-the-clock));
+    - **tests CPU 1** in the diagnostics' NB9: started, seen counting, an IPI, LOCK0 shared with CPU 0; "not fitted"
+      (SKIP) when SEEN doesn't come, and the run goes on;
+    - **stops CPU 1** (`CPU1_STOP`, bios.inc: CPUCTL 0 on revision 6 or later, nothing on revision 5) before anything
+      of its own runs where CPU 1 could be: at `BIOS_COLD`'s start and `BIOS_MONITOR`'s, before the system area is
+      written again; on every way into the monitor (`monitor_entry`: BRK, NMI, a `BOOT.BIN` that comes back); and in
+      the diagnostics' stage 0, as `BIOS_DIAG` may come from a system that left it running. Clearing RUN1 is the
+      spec's way for the ROM ([design.md](design.md#cpu-1s-stop-and-the-locks)): CPU 1 is held in reset from its next
+      cycle boundary and its locks are freed. A /RESET has already cleared CPUCTL, so on the boot's own path this
+      changes nothing;
+    - **its copies** (the Apple IIe image, the diagnostics' DMA) already waited for the terminal count, so they run
+      unchanged alongside the CPU.
+
+    The banner says "OO-2 BIOS 0.16". `oo2/0.1` to `oo2/0.15` stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `boot.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`,

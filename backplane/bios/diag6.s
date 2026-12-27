@@ -329,10 +329,13 @@ diag_start:
         tcs                            ; S: the options, and (high byte) what stages 1-2 find
         sep     #$20
         .a8
-        ; Stage 0: quiet. The lights on, every DMA channel stopped and cleared, every interrupt source off.
+        ; Stage 0: quiet. The lights on, CPU 1 stopped (the dual-816 card: BIOS_DIAG may come from a system that left
+        ; it running, and the memory stages would see its writes), every DMA channel stopped and cleared, every
+        ; interrupt source off.
         lda     #CONSOLE_CT_SHOW
         sta     f:CONSOLE_CTRL
         NLIGHT  0
+        CPU1_STOP
         lda     #DMA_ALL
         sta     f:DMA_ABORT
         sta     f:DMA_STATUS
@@ -1170,8 +1173,8 @@ n3:         .byte   "CPU W65C816S; BANK LATCH; DATA LINES, 8 PARTS", 0
 n4:         .byte   "ADDRESS LINES A0-A23; THE PARTS ANSWERING", 0
 n5:         .byte   "ADDRESS IN ADDRESS, 15 MB", 0
 n6:         .byte   "MARCH, ", 0
-n7:         .byte   "NORTH BRIDGE $D5", 0
-n8:         .byte   "DMA $84, 8 CHANNELS, TOP 1 MB", 0
+n7:         .byte   "NORTH BRIDGE $D5, $D6", 0
+n8:         .byte   "DMA $84, $85, 8 CHANNELS, TOP 1 MB", 0
 n9:         .byte   "VIDEO $93", 0
 n10:        .byte   "SOUND $A3", 0
 n11:        .byte   "OO-AP $51", 0
