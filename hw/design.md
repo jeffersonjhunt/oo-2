@@ -804,7 +804,8 @@ real addresses. **Proposed (S1),** for the owner to confirm: the register's layo
 **backplane.inc** names revision 6's registers `NB_` and their name: `NB_CPUID`, `NB_CPUCTL`, `NB_START1L`,
 `NB_START1H`, `NB_IPI`, `NB_IPIACK`, `NB_ROUTEL`, `NB_ROUTEH`, `NB_LOCK0`, `NB_LOCK1`, `NB_LOCK2`, `NB_LOCK3`,
 `NB_MEMMODEL`, `NB_MONSEL`, `NB_PRIVPGL`, `NB_PRIVPGH`. The values: `NB_ID_V6`, `NB_CPU_RUN1`, `NB_CPU_PARK1`,
-`NB_CPU_SEEN`, `NB_CPU_PARKED`, `NB_LOCK_TAKEN`, `NB_LOCK_HELD`, `NB_MEMMODEL_COHERENT`, `NB_MONSEL_NONE`,
+`NB_CPU_SEEN`, `NB_CPU_PARKED`, `NB_IPI_CPU0`, `NB_IPI_CPU1` (IPI's bits 0 and 1, written to interrupt CPU 0 or
+CPU 1), `NB_LOCK_TAKEN`, `NB_LOCK_HELD`, `NB_MEMMODEL_COHERENT`, `NB_MONSEL_NONE`,
 `NB_MONSEL_CPU0`, `NB_MONSEL_CPU1`, `NB_PRIVPG_ON`, and the interrupt poll's `NB_IRQ_IPI`.
 
 <a id="the-north-bridge-revision-4"></a>
@@ -5791,7 +5792,7 @@ ooap      5000-5FFF  space=io  name=ooap  irq  drq  engine=hle  hz=25000000  # I
 ```
 
 This is the frozen kits' file (`oo2/0.1` to `oo2/0.15`); the dual-816 card's words are
-[below](#the-dual-816-card-in-the-emulator).
+[below](#the-dual-816-card-in-the-emulator), and `machine/oo-2.machine` is in them from `oo2/0.16`.
 
 A register card's line maps its first 128 bytes, the OO-1's block, so the rest of its 4 KB reads `$FF` as the
 spec says ([module decode](#module-decode)); a protocol card's line maps the whole 4 KB. The north bridge maps its
@@ -5855,7 +5856,8 @@ its own issues, 110 (how to run two cores) to 115.
   trusted on the emulator's word. With whole instructions, [the reference model's](#the-reference-model) order holds
   between instructions, not inside them.
 
-**The machine file's words** (the design's proposal; **proposed (S1)** in its detail, for the owner to confirm):
+**The machine file's words** (the design's proposal; **proposed (S1)** in its detail, for the owner to confirm; kit
+`oo2/0.16`'s file, oo-2's `machine/oo-2.machine` since BIOS 0.16, is written in them, oo-2 issue 56):
 
 ```
 cpu          w65c816s                                  # CPU 0

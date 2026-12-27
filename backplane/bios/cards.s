@@ -444,7 +444,8 @@ apple_launch:
         ora     #'0'
         jsl     putc
         PUTS    s_aenter2
-        ; 2. The image into APPLE_ROM: channel 3, memory to memory, from the flash (the CPU waits while it runs).
+        ; 2. The image into APPLE_ROM: channel 3, memory to memory, from the flash (the CPU waits while it runs; on the
+        ;    dual-816 card's DMA revision 5 it runs alongside, and the terminal count below is what is waited for).
         lda     #DMA_ON
         sta     f:DMA_CONTROL          ; the controller on, whatever a program left
         lda     #DMA_CH3
@@ -489,7 +490,7 @@ apple_launch:
         bne     @copied
         jsl     ms_late
         bcc     @copy
-        lda     #DMA_CH3               ; (never on a working controller: the CPU waited for it)
+        lda     #DMA_CH3               ; (never on a working controller: the copy takes ms, waited for or alongside)
         sta     f:DMA_ABORT
         PUTS    s_acopy
         sec
@@ -1084,6 +1085,8 @@ names:      .byte   SER_ID_V1
             .word   .loword(n_sd)
             .byte   DMA_ID_V4
             .word   .loword(n_dma)
+            .byte   DMA_ID_V5              ; the dual-816 card's (BIOS 0.16)
+            .word   .loword(n_dma)
             .byte   VIDEO_ID_V3
             .word   .loword(n_video)
             .byte   SOUND_ID_V3
@@ -1093,6 +1096,8 @@ names:      .byte   SER_ID_V1
             .byte   DISK2_ID_V1
             .word   .loword(n_disk2)
             .byte   NB_ID_V5
+            .word   .loword(n_nb)
+            .byte   NB_ID_V6               ; the dual-816 card's (BIOS 0.16)
             .word   .loword(n_nb)
             .byte   CONSOLE_ID_V2
             .word   .loword(n_console)

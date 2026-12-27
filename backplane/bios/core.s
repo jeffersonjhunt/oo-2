@@ -177,6 +177,9 @@ j_apple:        jsl     iie_seek
                 AXY16
                 and     #$00FF
                 tcd                    ; the image, carried through the copy
+                sep     #$20
+                .a8
+                CPU1_STOP              ; (BIOS 0.16: before bank 0 and the IIe's RAM are written again; A is free)
                 SYS_COPY
                 AXY8
                 pha
@@ -352,11 +355,16 @@ diag_enter:
         rtl
 
 
-; BIOS_COLD's too: a program's way back to a fresh start, from either mode.
+; BIOS_COLD's too: a program's way back to a fresh start, from either mode. On the dual-816 card CPU 1 is stopped
+; first (BIOS 0.16), before the system area is written again under it: a /RESET has already held it, but BIOS_COLD
+; may come from a system that left it running.
 cold:   sei
         cld
         clc
         xce
+        sep     #$20
+        .a8
+        CPU1_STOP
         ; 2-3. The system area afresh, the shadow off, the stack and the direct page (SYS_COPY); 4. the bridge, DMA,
         ;    every interrupt source but the BIOS's off, COM1 and the USB keyboard, interrupts on (sys_init).
         SYS_COPY
@@ -397,6 +405,9 @@ j_monitor:
         cld
         clc
         xce
+        sep     #$20
+        .a8
+        CPU1_STOP                      ; (BIOS 0.16: before the system area is written again)
         SYS_COPY
         AXY8
         jsr     sys_init
@@ -407,7 +418,8 @@ mon_cards:
         ; on into the monitor
 
 ; BRK's and NMI's, and the BIOS's own ways back: the monitor afresh, from either mode, its stack and direct page
-; reset. The system area is the BIOS's already: these come only from the BIOS's own vectors and code.
+; reset. The system area is the BIOS's already: these come only from the BIOS's own vectors and code. On the dual-816
+; card CPU 1 is stopped (BIOS 0.16): nothing runs on under the monitor.
 monitor_entry:
         clc
         xce
@@ -417,6 +429,7 @@ monitor_entry:
         lda     #BIOS_DP
         tcd
         AXY8
+        CPU1_STOP
         cli
         FAR     monitor, PAGE_MONITOR  ; it never returns
         bra     monitor_entry
@@ -628,6 +641,7 @@ brk_entry:
         pea     BIOS_DP
         pld
         AXY8
+        CPU1_STOP                      ; (BIOS 0.16: before anything is printed or quieted)
         PUTS    s_brk
         lda     4,s
         jsl     puthex
@@ -651,6 +665,7 @@ nmi_entry:
         pea     BIOS_DP
         pld
         AXY8
+        CPU1_STOP                      ; (BIOS 0.16: before anything is printed or quieted)
         jsr     snd_quiet
         PUTS    s_break
         lda     4,s
