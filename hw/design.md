@@ -5336,6 +5336,7 @@ held(cpu i):                    # by real addresses
     emptied when the sequence ends: MLB high, and its last write in RAM
 
 pending(cpu 1): the real address of CPU 1's pending write, from the cycle it is allowed until it lands
+pending(cpu 0): always empty: CPU 0's writes land in their own cycle, in slot D, before CPU 1's read in slot B
 
 allowed(cpu i, cycle c, real address r; c's own address a):     # the other CPU is j; c has VDA or VPA high
     if c starts a locked sequence, and a byte of bytes(i, a) is in held(j) or is pending(j):        no
@@ -5430,9 +5431,12 @@ MEMMODEL's promise and the tests of the lock (two CPUs adding to one counter, DM
 unchanged.
 
 **In the FPGA,** for each CPU, two 24-bit registers for its held bytes' real addresses (the first byte and the
-second, each switched; the `$00FFFF` case's third compared, not stored) with a valid bit, set at an allowed cycle
-that starts a sequence and cleared at its end, and one for the address it is waiting on; CPU 1's pending write's
-address is held already, for the write itself. Each cycle of the other CPU's that is a RAM write or a locked
+second, each switched) with a valid bit, set at an allowed cycle that starts a sequence and cleared at its end, and
+a wrap bit for the `$00FFFF` case's third byte (compared, not stored). The wrap bit is set from the CPU's own
+address being `$00FFFF`, never from the stored real byte, which for CPU 1 can read `$00FFFF` from another own
+address (`$00FEFF` with its private page at `$00FE`). One more register holds the address the CPU is waiting on,
+as **its own address**, switched through the private page each time it is compared, so a wait on a word at page
+P's edge names its second byte rightly. CPU 1's pending write's address is held already, for the write itself. Each cycle of the other CPU's that is a RAM write or a locked
 cycle, and each DMA write to RAM, is compared with the holder's bytes. *Estimated, not built:* it **adds** about 150
 flip-flops and about 300-500 LUTs (24-bit compares, an incrementer for each CPU's `a + 1`, and DMA's two bytes
 against both CPUs'), about 1% of the LFE5U-45F's about 44,000 LUTs. What the rest of the chipset has **in use**
