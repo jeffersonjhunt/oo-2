@@ -5309,7 +5309,7 @@ for each CPU 0 cycle n:
 
     b = CPU 1's cycle n                       # starts 16 of ooe-6502's master ticks (286.36 MHz) after CPU 0's
     if b is a RAM read and allowed:    do it
-    if b is a RAM write and allowed:   hold it as CPU 1's pending write
+    if b is a RAM write and allowed:   hold it as CPU 1's pending write   # its byte held until it lands (the lock)
 
     DMA: for each of the three slots left unused, spend a credit on one access, if it has one to make
 ```
@@ -5318,26 +5318,33 @@ for each CPU 0 cycle n:
 the oocs wiki's "OODOS threads and OOGS jobs", 2026-12-27; *replaces the design's first rule,* under which a CPU
 inside a locked instruction held off every RAM write of the other CPU's). MLB low marks a locked cycle. A CPU's
 **locked sequence** is the run of its cycles with MLB low: one read-modify-write instruction (`ASL`, `LSR`, `ROL`,
-`ROR`, `INC`, `DEC`, `TSB`, `TRB` on memory), whose reads and writes are of one byte, or of two at 16 bits. While it
-runs, the CPU **holds** the bytes its first read names, and the other CPU and DMA are held off **only from those
-bytes**.
+`ROR`, `INC`, `DEC`, `TSB`, `TRB` on memory), whose reads and writes are of one byte, or of two at 16 bits. It
+**starts** at its first cycle with MLB low, VDA high and RWB high (its first data read), and **ends** at the first
+cycle with MLB high, once that CPU's last write has reached RAM. While it runs, the CPU **holds** the bytes its first
+read names, and the other CPU and DMA are held off **only from those bytes**. A cycle with VDA and VPA both low (an
+internal cycle, the modify cycle among them) touches no RAM: it is never compared, never refused, and never starts
+or ends a hold.
 
 ```
-bytes(a):  a and a + 1 (24 bits), and $000000 too when a is $00FFFF
+bytes(i, a):  # the bytes a sequence of CPU i's that starts at a (CPU i's own address) holds, as real addresses
+    switch_i(a) and switch_i(a + 1), a + 1 in 24 bits; and switch_i($000000) too when a is $00FFFF
+    # switch_i: the private page's switch for CPU i (CPU 0's is none)
 
-held(cpu i):                    # the bytes i's locked sequence holds, by their real addresses
-    empty when i is outside a locked sequence
-    set to bytes(a) at the allowed locked read at a that starts the sequence
-    emptied when the sequence's last write reaches RAM
+held(cpu i):                    # by real addresses
+    empty outside a locked sequence
+    set to bytes(i, a) at the allowed cycle that starts i's sequence, at a
+    emptied when the sequence ends: MLB high, and its last write in RAM
 
-allowed(cpu i, cycle c at address a):          # the other CPU is j
-    if c starts a locked sequence, and a byte of bytes(a) is in held(j):              no
-    if c is a RAM write or a locked cycle, and a is in held(j):                       no
-    if c starts a locked sequence, and a byte of bytes(a) is one j is waiting for:    no   # the waiter goes first
+pending(cpu 1): the real address of CPU 1's pending write, from the cycle it is allowed until it lands
+
+allowed(cpu i, cycle c, real address r; c's own address a):     # the other CPU is j; c has VDA or VPA high
+    if c starts a locked sequence, and a byte of bytes(i, a) is in held(j) or is pending(j):        no
+    if c is a RAM write or a locked cycle, and r is in held(j):                                      no
+    if c starts a locked sequence, and a byte of bytes(i, a) is in waiting(j):                       no  # waiter first
     otherwise yes
 
-waiting(cpu j): the bytes of j's cycle that was last refused, while it repeats it: bytes(b) for a sequence's
-    start at b, else b alone
+waiting(cpu j): while j repeats a cycle refused by one of the first two lines (never by the third): that cycle's
+    bytes, bytes(j, b) for a sequence's start at b, else its real address alone; empty otherwise
 ```
 
 - **The bytes held are named from the first read,** not from the instruction: the FPGA can't know the width or the
@@ -5347,25 +5354,48 @@ waiting(cpu j): the bytes of j's cycle that was last refused, while it repeats i
   instead, so that byte is held as well. A byte form holds its neighbour too, one byte more than it needs: a
   write of the other CPU's to that neighbour waits a few cycles, and nothing is wrong. Every later cycle of the
   sequence is to a byte it already holds, so it is never refused: a sequence waits, if at all, only at its start.
-- **Real addresses:** the compare is on the address the FPGA sends to the RAM, after [the private
-  page's](#the-private-page) switch, so CPU 0's page P and CPU 1's page P + 1 are never confused.
-- **Refused** means as before: the CPU repeats the cycle with RDY low, and counts as waiting. A refused write never
-  reaches RAM. A refused read is harmless: a read changes nothing, so the FPGA may make it in its slot and discard it.
+- **Real addresses:** the compare is on the addresses the FPGA sends to the RAM, after [the private
+  page's](#the-private-page) switch, so CPU 0's page P and CPU 1's page P + 1 are never confused. The pair is named
+  from the CPU's own address and each byte switched apart, so a word of CPU 1's across page P's edge holds the bytes
+  it really touches.
+- **CPU 1's pending write holds its byte** from the cycle it is allowed until it lands (in CPU 0's next cycle). A
+  sequence of CPU 0's can't start on it meanwhile, as its first read would come before the write and its own write
+  would undo it. **This hole was in the design's first rule too,** which let CPU 0's sequence start in the same
+  cycle; this rule closes it. Other cycles go on as the reference model orders them: a plain read of CPU 0's sees the
+  old byte (the write hasn't landed), and a plain write of CPU 0's lands after CPU 1's, in slot D.
+- **Refused** means as before: the CPU repeats the cycle with RDY low. A refused write never reaches RAM. A refused
+  read **of RAM** is harmless: it changes nothing, so the FPGA may make it in its slot and discard it. A refused read
+  of an I/O address is never put on the backplane, where a card's register may have a read side effect.
+- **I/O:** a locked instruction on an I/O address (a card's register) holds its bytes as on RAM: the other CPU's
+  locked cycles to them are refused, but its plain writes to the I/O region are not, as under the first rule; they
+  go into [the backplane's queue](#the-backplanes-write-queue) in the order they were made. An I/O sequence's last
+  write never reaches RAM, so its hold ends when that write enters the queue, which keeps the order.
 - **Plain reads are never held,** of any byte. A 16-bit plain store isn't one access, and can still be seen torn by
   the other CPU, as before.
 - **It rests on MLB,** as the first rule did: low from a 16-bit form's first read to its last write, which is
   assumed for ooe-6502's core and the datasheet to confirm ([open questions](#the-oo-2s)).
 - **Both CPUs may hold bytes at once,** each its own: a sequence starts only when none of its bytes is held by the
-  other, so two `held` sets never share a byte. Neither CPU can wait on the other for ever: a CPU inside a sequence
-  never waits, so a waiting CPU always waits on one that will finish its instruction and release.
-- **The waiter goes first:** a CPU refused for a byte gets it at its release, before the CPU that held it can start
-  another locked sequence on it. This is the design's fairness rule, kept for each byte: a CPU waits at most about
-  5 cycles for a byte both CPUs lock constantly, and not at all for bytes the other doesn't hold.
-- **DMA's writes to RAM wait only for a held byte,** either byte of a word write (*new here, for the owner to
-  confirm:* the design held off every DMA write while either CPU held the lock). DMA's reads never wait, as before.
-  DMA's credit rule is unchanged, so a copy still takes one access per CPU cycle on average, and a copy beside a
-  CPU's locked instructions on other bytes no longer waits at all.
-- **Clearing RUN1** empties CPU 1's set, as it freed its lock ([CPU 1's stop](#cpu-1s-stop-and-the-locks)).
+  other, so two `held` sets never share a byte.
+- **The waiter goes first:** a CPU refused for a byte (by a hold or a pending write) gets it at its release, before
+  the CPU that held it can start another locked sequence on it. This is the design's fairness rule, kept for each
+  byte: a CPU waits at most about 5 cycles for a byte both CPUs lock constantly, and not at all for bytes the other
+  doesn't hold.
+- **No CPU waits for ever.** A CPU inside a sequence never waits: every cycle after its start is to its own bytes. A
+  CPU refused by a hold or a pending write waits on something that ends: the holder finishes its one instruction,
+  and a pending write lands in the next cycle. A CPU refused by the third line (the waiter first) waits on a waiter,
+  but such a refusal never makes it a waiter itself (`waiting` counts only the first two lines), so two CPUs can
+  never refuse each other by it in turn: the first waiter's own wait is on a hold or a pending write, which ends, and
+  then nothing refuses it. **Clearing RUN1** empties CPU 1's `held`, `pending` (after its write lands) and
+  `waiting`, so a CPU held in reset holds off nothing.
+- **DMA's writes to RAM wait only for a held byte,** either byte of a word write (**decided, the owner, 2026-12-27:**
+  "narrowed DMA"; the design held off every DMA write while either CPU held the lock). Why it is safe: a correct
+  program never touches memory a DMA transfer is using until its terminal count, and a locked instruction stays
+  atomic against DMA anyway, since DMA can't write its bytes while it runs. DMA's reads never wait, as before. DMA
+  has no waiter's priority: two CPUs locking one word back to back can hold off a DMA write to it for as long as
+  they keep it up, which the first rule did for any word. DMA's credit rule is unchanged, so a copy takes one access
+  per CPU cycle on average **except while a write waits for a held byte**: the credit is capped at 2, so cycles of
+  waiting are lost. A copy beside a CPU's locked instructions on other bytes no longer waits at all.
+- **Clearing RUN1** frees CPU 1's bytes, as it freed its lock ([CPU 1's stop](#cpu-1s-stop-and-the-locks)).
 - **The Console card and the bus spy** still stop each CPU outside any locked sequence of its own: a stopped CPU
   starts no new one, so both stop within one instruction each.
 
@@ -5382,8 +5412,11 @@ waiting(cpu j): the bytes of j's cycle that was last refused, while it repeats i
 | `INC $5000`, 16 bits: holds `$5000` and `$5001` | its own `INC $5002`, 16 bits | **allowed:** adjacent words, no byte shared, both go at full speed |
 | `INC $5000`, 16 bits | its own `INC $5000`, 16 bits (one shared counter) | the first locked read is refused until CPU 0's release; then CPU 1 holds the pair: no addition lost, as before |
 | `INC $5000`, 8 bits | DMA's word write to `$5000`-`$5001` | the write waits (a byte of it is held), then lands: one order, `INC` first |
+| CPU 1's `INC` at 16 bits at the last byte of page P - 1, with its private page at P (so its P is P + 1 in RAM) | CPU 0's write to P's first byte, and DMA's to P + 1's | CPU 0's goes ahead (a byte CPU 1 doesn't touch); DMA's waits (CPU 1's second byte, switched) |
 | the same | DMA's word write to `$6000`-`$6001` | **allowed** (the design held it off) |
-| `TSB` on a card's register in the I/O region | a locked cycle or write of CPU 1's to the same address | refused, as for RAM; the bus's own order is the queue's ([the queue](#the-backplanes-write-queue)) |
+| `TSB` on a card's register in the I/O region | a locked cycle of CPU 1's to the same address | refused until CPU 0's write enters the backplane's queue |
+| the same | a plain write of CPU 1's to the same register | **not refused** (as under the first rule): it enters the queue in the order made |
+| `TSB $4000` (a mutex, 8 bits) as CPU 1's `STZ $4000` (its release) is pending | CPU 0's `TSB`'s first read in the next cycle | **refused** for a cycle (the pending write's byte), then reads 0, takes the mutex: the release is never lost. The first rule let the `TSB` read 1, the `STZ` land, and the `TSB` write 1 back: a mutex taken by nobody |
 
 **What the bus and the other CPU see.** Nothing new reaches the backplane: MLB never leaves the CPU card, and RAM
 cycles appear there only as MONSEL's copies, which copy the cycles that complete, as before. The other CPU sees only
@@ -5391,17 +5424,19 @@ fewer waits: a cycle that would have been refused under the design's rule and to
 its slot. Every result a program can see under the new rule, it could see under the old one with some writes moved
 earlier: a write, or a locked instruction of the other CPU's, that no longer waits lands at its own time instead
 of after the locked instruction, and since it touches none of that instruction's bytes, no read can tell. So the
-results a program can see are the same under both rules, and only the time differs; the reference model's order,
+results a program can see are the first rule's, less the pending write's hole that this rule closes, and only the
+time differs; the reference model's order,
 MEMMODEL's promise and the tests of the lock (two CPUs adding to one counter, DMA beside a locked `INC`) hold
 unchanged.
 
-**In the FPGA,** for each CPU, one 24-bit register for `a` and a valid bit, set at an allowed locked read that
-starts a sequence and cleared at its last write, and the same for the address it is waiting on; `a + 1` and the
-`$00FFFF` case are compared, not stored. Each cycle of the other CPU's that is a RAM write or a locked cycle, and each
-DMA write to RAM, is compared with the holder's bytes. *Estimated, not built:* it **adds** about 100 flip-flops and
-about 300-500 LUTs (24-bit compares, an incrementer for each CPU's `a + 1`, and DMA's two bytes against both CPUs'),
-about 1% of the LFE5U-45F's about 44,000 LUTs. What the rest of the chipset has **in use** isn't known until its
-design is built (the FPGA's Verilog is outside this spec).
+**In the FPGA,** for each CPU, two 24-bit registers for its held bytes' real addresses (the first byte and the
+second, each switched; the `$00FFFF` case's third compared, not stored) with a valid bit, set at an allowed cycle
+that starts a sequence and cleared at its end, and one for the address it is waiting on; CPU 1's pending write's
+address is held already, for the write itself. Each cycle of the other CPU's that is a RAM write or a locked
+cycle, and each DMA write to RAM, is compared with the holder's bytes. *Estimated, not built:* it **adds** about 150
+flip-flops and about 300-500 LUTs (24-bit compares, an incrementer for each CPU's `a + 1`, and DMA's two bytes
+against both CPUs'), about 1% of the LFE5U-45F's about 44,000 LUTs. What the rest of the chipset has **in use**
+isn't known until its design is built (the FPGA's Verilog is outside this spec).
 
 **Timing** (*estimated, not built,* as the slots' are). The bank byte is latched at PHI2's rise (half-tick 6), so a
 cycle's whole address is known from then:
@@ -5426,7 +5461,8 @@ estimated 1.5-1.6 times to 2.00 times, on the same basis.
 
 **In the emulator:** ooe-6502 issue 123's `lock=address` option models a lock by address; its default for this card
 follows this rule in a follow-up there, after its pull request 124 merges. Until then its default is the design's
-first rule, which gives the same results a program can see (above), at the first rule's speed.
+first rule, which gives the same results a program can see (above), at the first rule's speed, but for the pending
+write's hole, which ooe-6502 issue 125 closes with the rest.
 
 **What follows, and can be relied on:**
 
@@ -6173,7 +6209,11 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
    ([clock-8mhz.md's 1 and 7](clock-8mhz.md#open-questions)); how polling SEC meets the bridge's own I²C reads. **The
    dual-816 card's** (2026-12-26): the FPGA's timing, CPU 0's write path's about 3 ns to spare being estimated, not
    built ([clock-8mhz.md's 11](clock-8mhz.md#open-questions)); and that MLB covers every read and write byte of a
-   16-bit read-modify-write, assumed, for ooe-6502's core and the W65C816S's datasheet to confirm.
+   16-bit read-modify-write, assumed, for ooe-6502's core and the W65C816S's datasheet to confirm. For [the lock by
+   bytes](#the-lock) (oo-2 issue 60), the same two sources are to confirm that no cycle with MLB low and VDA or VPA
+   high falls outside the bytes the first read names (the indexed modes' cycles at an uncarried address, the modify
+   cycle), and whether emulation mode writes the unmodified byte back in the modify cycle, as the 6502 does (a write
+   to a byte the sequence holds, so the rule is unchanged if it does).
 5. **The video card's RTL:** the aperture's miss pattern, and whether a zero-wait read can be won back (clock-8mhz.md's
    3, batch 4's 13); the emulator models no misses until then.
 6. **Designs reserved, each its own:** the SNES mode (its way back, batch 2's 20; its domains above); the dual-CPU
@@ -6199,4 +6239,6 @@ or dropped as the OO-1's only; the OO-2's own follow, the few things the six bat
     ([the copies](#monsel-the-copies-on-the-backplane)), the machine file's words
     ([the emulator](#the-dual-816-card-in-the-emulator)), the private page's register
     ([the private page](#the-private-page)), and each other point marked **proposed (S1)**, **proposed (S1, round
-    1)** or **proposed (S1, round 2)**, the details review rounds 1 and 2 left to E2, E3, E4, R1 and K1.
+    1)** or **proposed (S1, round 2)**, the details review rounds 1 and 2 left to E2, E3, E4, R1 and K1. *Settled
+    since:* [the lock by bytes](#the-lock) (oo-2 issue 60, the owner's decision 6), with DMA's writes narrowed to
+    the held bytes too (the owner, 2026-12-27: "narrowed DMA").
