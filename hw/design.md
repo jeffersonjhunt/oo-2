@@ -5440,7 +5440,8 @@ P's edge names its second byte rightly. CPU 1's pending write's address is held 
 Each cycle of the other CPU's that is a RAM write or a locked cycle, and each DMA write to RAM, is compared with the
 holder's bytes. *Estimated, not built:* it **adds** about 150 flip-flops and about 300-500 LUTs (24-bit compares,
 an incrementer for each CPU's `a + 1`, and DMA's two bytes against both CPUs'), about 1% of the LFE5U-45F's about
-44,000 LUTs. What the rest of the chipset has **in use** isn't known until its design is built (the FPGA's Verilog is outside this spec).
+44,000 LUTs. What the rest of the chipset has **in use** isn't known until its design is built (the FPGA's
+Verilog is outside this spec).
 
 **Timing** (*estimated, not built,* as the slots' are). The bank byte is latched at PHI2's rise (half-tick 6), so a
 cycle's whole address is known from then:
