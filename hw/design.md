@@ -90,6 +90,12 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > counts as /IRQ low; IRQL, IRQH, IRQWHO and the vector fetch wait for what is queued, as a backplane read does, and
 > so read as revision 5's fresh poll; the queue's bound counts the polls; and MONSEL survives the /RESET pulse into
 > Apple IIe mode. Each is marked "the E2 review".
+>
+> **The multiplier and divider (2026-12-31, oo-2 issue 74; the design is the oocs wiki's page "NorthBridge multiply
+> and divide", the owner's "go" the same day):** the dual-816 card's north bridge becomes revision 7 (`$D7`), adding
+> an unsigned multiplier and an exact divider at `NB` + `$100`, a copy for each CPU
+> ([revision 7](#revision-7-the-multiplier-and-divider)). The frozen kits `oo2/0.1` to `oo2/0.16` keep revision 5 or
+> 6; revision 7 comes with kit `oo2/0.17`.
 
 
 ## Goals ##
@@ -231,7 +237,8 @@ second diagram.
   ([the RAM on the dual-816 card](#the-ram-on-the-dual-816-card)). There is no cache: both CPUs and DMA use one copy
   of memory.
 - **The FPGA holds everything** the single-CPU card's north bridge and DMA controller hold, at the same addresses and
-  module IDs (`0xD`, `0x8`): the north bridge's [revision 6](#revision-6-the-dual-816-cards-registers) and the DMA
+  module IDs (`0xD`, `0x8`): the north bridge's [revision 6](#revision-6-the-dual-816-cards-registers) (or
+  [revision 7](#revision-7-the-multiplier-and-divider), with the multiplier and divider) and the DMA
   controller's [revision 5](#revision-5-alongside-the-cpus). Beside it are the Si5351A, the DS3231 and the ATECC608B;
   on its 3.3 V local bus, the 2 MB flash and the 5 V transceivers to the backplane.
 - **The backplane is a separate, slower bus,** and its contacts don't change
@@ -666,7 +673,9 @@ chip, the flash and the DMA controller. It holds:
 - the real-time clock's I²C engine, the random source's, and the timebase.
 - **on the dual-816 card (revision 6, 2026-12-26):** CPU 1's start and park, the routing of interrupts to either CPU,
   the IPI, the locks, the RAM's slots and their lock, MONSEL and the private page
-  ([revision 6](#revision-6-the-dual-816-cards-registers)).
+  ([revision 6](#revision-6-the-dual-816-cards-registers));
+- **on revision 7 (2026-12-31):** an unsigned multiplier and divider, a copy for each CPU
+  ([revision 7](#revision-7-the-multiplier-and-divider)).
 
 **The part** stays open, as on the OO-1: an FPGA with level shifting is the likelier, since the random source's
 engine and a divider counting a 71.59 MHz master are already tight in two CPLDs. *To check* with the part: the
@@ -678,7 +687,8 @@ the north bridge, the DMA controller and the RAM's slots.
 
 **OO-2 (decided 2026-12-02, batch 2's dispositions).** The bridge keeps module ID `0xD`, so its registers are the 4 KB block at
 `IO_BASE` + `$D000`, `$F8D000` (`NB`). Like every block, its first 128 bytes hold its registers and `+$7F` its ID
-byte ([module decode](#module-decode)); the rest of the block reads `$FF` and drops writes. While the CPU reads or
+byte ([module decode](#module-decode)); the rest of the block reads `$FF` and drops writes (but for revision 7's
+multiplier and divider at `+$100`: [revision 7](#revision-7-the-multiplier-and-divider)). While the CPU reads or
 writes it, the bridge puts `0xD` on PS0-PS3, so no card answers, and takes one I/O wait state, as for any card
 (revision 5; revision 6's registers take none and never reach the backplane:
 [revision 6](#revision-6-the-dual-816-cards-registers)).
@@ -693,7 +703,7 @@ timebase keep their OO-1 offsets.
 | `$03` | | | free: reads `$FF`, drops writes. **Removed 2026-12-04** (the owner): EMUCTL, the emulation-mode controls for OODOS 1.x's programs | |
 | `$04` | BOOTCTL | read/write | **bit 0 SHADOW:** the boot shadow is on ([below](#the-boot-shadows-register)); write 0 to turn it off; a write of 1 is ignored, so only a reset turns it on. Bits 7-1 read 0 | 1; 0 with /BOOTSEL held |
 | `$05` | MODE | read/write | **bit 0 APPLE:** writing 1 enters Apple IIe mode (its map, the ÷70/÷80 clock, a /RESET pulse); only a hard reset clears it. **Bit 2 SNES:** reserved for a SNES mode; reads 0, a write of 1 is ignored. Bits 1 and 7-3 read 0 (the OO-1's TURBO, bit 1, is gone) | `$00` after a hard reset |
-| `$06` | STATUS | read | bit 0 BOOTSEL: the machine started from RAM (/BOOTSEL); bit 1 POWERON: the last reset was the power-on one; bits 7-4 the bridge's revision (5; 6 on revision 6) | |
+| `$06` | STATUS | read | bit 0 BOOTSEL: the machine started from RAM (/BOOTSEL); bit 1 POWERON: the last reset was the power-on one; bits 7-4 the bridge's revision (5; 6 on revision 6, 7 on revision 7) | |
 | `$07` | RTCCTL | read/write | the real-time clock, as the OO-1's ([below](#real-time-clock)): bit 7 TICK, bit 6 TIE (reads 0, writes ignored), bit 5 ALARM, bit 2 LOST, bit 1 SET, bit 0 BUSY | as the OO-1's |
 | `$08` | IRQL | read | the interrupt poll, IDs 0-7: bit n 0 while ID n interrupts | |
 | `$09` | IRQH | read | IDs 8-F: bit n 0 while ID 8 + n interrupts | |
@@ -710,7 +720,7 @@ timebase keep their OO-1 offsets.
 | `$2F` | MIRCTL | read/write | the millisecond mirror on DMA channel 7: bit 7 MIRE, bit 6 MLATE ([below](#the-millisecond-mirror)) | `$00` |
 | `$30`-`$31` | TBDIVL, TBDIVH | read/write | the tick hook's divider: MSF every n-th tick ([below](#the-tick-hooks-divider)) | `$0001` |
 | `$40`-`$4F` | | | reserved for a dual-CPU CPU card (the kickoff's 19): per-CPU interrupt routing, mailboxes and locks. Read `$FF`, writes ignored. **Revision 6 (2026-12-26):** the dual-816 card's registers ([below](#revision-6-the-dual-816-cards-registers)) | |
-| `$7F` | ID | read | **`$D5`**: module D, revision 5, the OO-2's; **`$D6`** on revision 6, the dual-816 card's | |
+| `$7F` | ID | read | **`$D5`**: module D, revision 5, the OO-2's; **`$D6`** on revision 6, the dual-816 card's; **`$D7`** on revision 7, with the multiplier and divider | |
 
 Every other offset in the first 128 bytes is free: it reads `$FF` and drops writes.
 
@@ -807,6 +817,145 @@ real addresses. **Proposed (S1),** for the owner to confirm: the register's layo
 `NB_CPU_SEEN`, `NB_CPU_PARKED`, `NB_IPI_CPU0`, `NB_IPI_CPU1` (IPI's bits 0 and 1, written to interrupt CPU 0 or
 CPU 1), `NB_LOCK_TAKEN`, `NB_LOCK_HELD`, `NB_MEMMODEL_COHERENT`, `NB_MONSEL_NONE`,
 `NB_MONSEL_CPU0`, `NB_MONSEL_CPU1`, `NB_PRIVPG_ON`, and the interrupt poll's `NB_IRQ_IPI`.
+
+#### Revision 7: the multiplier and divider ####
+
+**Decided 2026-12-31 (oo-2 issue 74; the owner's eight decisions, "go", on the oocs wiki's page "NorthBridge multiply
+and divide").** The dual-816 card's north bridge becomes **revision 7,** ID **`$D7`**, STATUS's bits 7-4 reading 7. It
+keeps every register of revision 6 with its meaning and adds one unit: an unsigned multiplier and an exact divider,
+memory-mapped, one copy for each CPU. Software writes two operands and reads back the exact product, or the exact
+quotient and remainder; unpacking, signs, alignment and rounding stay in the software that does them today, so a
+result equal to the integer today's loops compute gives the same bits in every number format in use. **Proposed (S1),**
+for the owner to confirm: the layout below, the start byte, the results after a flag, the divider's speed and the
+block's answer to DMA, the details the decisions left open.
+
+- **Only revision 7 has it.** Revisions 5 and 6 read `$FF` at `NB` + `$100` up and drop writes, as every free offset
+  does. Software finds the unit by NB_ID: `$D7` or later (the ID rule: [module decode](#module-decode)), never by
+  probing the block.
+- **The frozen kits keep their bridges:** `oo2/0.1` to `oo2/0.15` revision 5, `oo2/0.16` revision 6. Revision 7 comes
+  with a kit of its own, `oo2/0.17`.
+- **In the emulator** the unit can be switched off; off, the chipset is revision 6 exactly: NB_ID `$D6`, STATUS's bits
+  7-4 reading 6, the block reading `$FF`.
+
+**Its block** is at `NB` + `$100` (`$F8D100`), outside the first 128 bytes. The bridge is no protocol card, so
+`+$080-$0BF` keep reading `$FF` and DP_MAGIC there tells the ROM so ([module decode](#module-decode)); `$100` up is
+clear of that range. Offsets from `NB`, multi-byte values little-endian (the lowest byte at the lowest address):
+
+| Offset | Name | Access | Purpose | Reset |
+|---|---|---|---|---|
+| `$100`-`$10F` | MDA | read/write | **operand A,** 128 bits: a multiply's multiplicand is its low *N* bits, a divide's dividend its low 2*N* bits (*N* the width, below) | 0 |
+| `$110`-`$117` | MDB | read/write | **operand B,** 64 bits: the multiplier, or the divisor, its low *N* bits. **Writing its high byte at the width, `$110` + *N*/8 - 1, starts the operation:** `$111` at 16 bits, `$113` at 32, `$117` at 64 | 0 |
+| `$118`-`$11F` | | | free: reads `$FF`, drops writes | |
+| `$120`-`$12F` | MDP | read | **the product,** 2*N* bits from `$120` | 0 |
+| `$120`-`$127` | MDQ | read | **the quotient,** *N* bits from `$120` (the same bytes as the product's low half) | 0 |
+| `$128`-`$12F` | MDREM | read | **the remainder,** *N* bits from `$128` (at 64 bits, the same bytes as the product's high half) | 0 |
+| `$130` | MDCTL | read/write | **bits 1-0 WIDTH:** 0 16 bits, 1 32 bits, 2 64 bits; 3 is reserved, and a write of it leaves WIDTH as it was. **Bit 7 DIV:** 0 a multiply, 1 a divide. Bits 6-2 read 0. Read by the next start; writing it starts nothing | `$00`: multiply, 16 bits |
+| `$131` | MDST | read | **bit 0 DZ:** the last operation was a divide by 0. **Bit 1 OVF:** the last operation was a divide whose quotient doesn't fit in *N* bits. Bits 7-2 read 0. Each start clears both; writes are ignored | `$00` |
+| `$132`-`$17F` | | | reserved for the unit: reads `$FF`, drops writes | |
+
+The rest of the block, `$180-$FFF`, stays free, reading `$FF`.
+
+**The operations,** at width *N* (16, 32 or 64), all unsigned:
+
+- **Multiply** (DIV 0): MDP = A's low *N* bits × B's low *N* bits, exact, 2*N* bits. MDST reads 0.
+- **Divide** (DIV 1): the dividend is A's low 2*N* bits, the divisor B's low *N* bits; MDQ the quotient and MDREM the
+  remainder, exact: dividend = quotient × divisor + remainder, remainder < divisor. So a 2*N*-by-*N* divide gives an
+  *N*-bit quotient, as a fraction's mantissa needs: a 128-by-64 divide at 64 bits for the 53- and 56-bit mantissas,
+  64-by-32 at 32 bits for 16.16 fixed point and the 24-bit ones.
+- **Divide by zero** (B's low *N* bits 0): DZ is set, OVF clear; the quotient reads all ones in its *N* bits and the
+  remainder 0.
+- **Quotient overflow** (B not 0, the dividend's high *N* bits B or more, so the quotient would need more than *N*
+  bits): OVF is set, DZ clear; the quotient reads all ones in its *N* bits, the largest it holds, and the remainder 0.
+  A dividend whose high *N* bits are 0 never overflows, so a plain *N*-by-*N* divide writes those bytes 0 and needs no
+  check.
+- **At a narrower width,** the unit uses only the bytes the width names. A's and B's other bytes keep what was last
+  written and read it back; the result's bytes past its width read 0: at 16 bits a product is `$120-$123` and
+  `$124-$12F` read 0, a quotient is `$120-$121` and a remainder `$128-$129`. So a 32-bit operation costs what it would
+  on a 32-bit unit: 4 bytes of each operand written, 4 or 8 read back.
+- **The operands stay:** a start reads A, B and MDCTL as they are and changes none of them, so an operation repeated
+  with a new B alone (one multiplier, many values) rewrites only B. The results and MDST hold until the next start.
+
+**How an operation starts.** The write of B's high byte at the width, the last operand's last byte, starts it, with
+MDCTL and A as they are then: write MDCTL (when it changes), then A, then B, its high byte last. A 16-bit store writes
+its low byte first and its high byte second, as the 65C816 does for every store, so a word store to B's top two bytes
+starts the operation with both of them in. A 16-bit read-modify-write writes its high byte first, so it is never used
+on B. A write to any other byte, a byte of B's past the width (`$113` at 16 bits) included, starts nothing.
+
+**No side effects on read:** every register reads what it holds, and reading a result twice gives it twice. So 8- and
+16-bit loads and stores both work, and a 16-bit load of MDST reads `$132`'s `$FF` as its high byte.
+
+**A result read before it is ready waits.** While an operation runs, any cycle of the CPU's to its own copy's block, a
+read or a write, is held by RDY until the operation ends; nothing in the block changes under a reader, and an operand
+written for the next operation lands after this one has read the old. There is no busy bit to poll. The cost is
+*estimated, not built,* at the 71.59 MHz master's ticks, 7 to a CPU cycle (97.8 ns), counting from the end of the
+cycle that writes B's high byte:
+
+| Operation | Done after | The CPU waits, at most |
+|---|---|---|
+| multiply, any width | about 4 ticks: under one CPU cycle | never: an absolute load's data cycle is the 4th cycle after the store, 28 ticks on |
+| divide, 16 bits | 17 ticks, 2.4 cycles | never |
+| divide, 32 bits | 33 ticks, 4.7 cycles | 1 cycle, for a load straight after the start |
+| divide, 64 bits | 65 ticks, 9.3 cycles | 6 cycles, likewise; fewer with any work between |
+
+- **The multiplier works in parallel:** the part's 18 × 18 multipliers and an adder tree, registered over about 4
+  ticks, so its answer is ready before the CPU can ask for it.
+- **The divider is radix 2, one quotient bit a tick:** one tick to check for divide by zero and overflow (one compare
+  of B with the dividend's high half), then *N* ticks of shift and subtract on a 65-bit adder, with no correction step
+  (restoring). **Why radix 2, not radix 4:** radix 4 would halve the ticks and save at most 5 CPU cycles on a 64-bit
+  divide, about 1% of the few hundred cycles a double's divide still spends in software around it; it costs two to
+  three times the divider's logic (three compares a tick, or a digit-selection table) and puts three 66-bit carry chains
+  in one 14 ns tick, where radix 2 has one. At 32 bits and under, the case of C, 16.16 fixed point and singles, radix 2
+  costs a cycle at most.
+
+**One copy for each CPU, at the same address** (the revision 6 pattern: [a copy for each
+CPU](#revision-6-the-dual-816-cards-registers)). The whole unit has two copies, registers, results and the operation
+running, and each CPU reads and writes its own; CPU 0's divide and CPU 1's run at once and never wait for each other.
+Only the CPUs reach it: DMA's cycles, the Console card's and the bus spy's to `$F8D100-$F8D17F` read `$FF` and drop
+writes, as no copy is theirs. Both copies reset to the table's values.
+
+**Software's part.** Nothing saves or restores the unit: no kernel, no interrupt handler. A use of it runs with
+interrupts off on its CPU, from its first operand's write to its last result's read (PHP and SEI, then PLP: 9 cycles),
+so no interrupt or task switch on that CPU can come between, and an NMI or ABORT handler doesn't use it. A program
+built to use the unit checks NB_ID once at its start and stops with a plain message on a bridge before `$D7`. With the
+data bank register at `$F8`, the block is 16-bit absolute addresses `$D100` up. A 32-bit multiply, with MDCTL already
+`NB_MD_W32` and the operands in the direct page:
+
+```
+        php
+        sei                     ; this CPU's copy is ours until PLP
+        rep #$20                ; a 16-bit accumulator
+        lda opa                 ; opa, opa+2: A's 32 bits
+        sta f:NB_MDA
+        lda opa+2
+        sta f:NB_MDA+2
+        lda opb                 ; opb, opb+2: B's
+        sta f:NB_MDB
+        lda opb+2
+        sta f:NB_MDB+2          ; $113 last, B's high byte at 32 bits: the multiply starts
+        lda f:NB_MDP            ; the product's 64 bits
+        sta prod
+        lda f:NB_MDP+2
+        sta prod+2
+        lda f:NB_MDP+4
+        sta prod+4
+        lda f:NB_MDP+6
+        sta prod+6
+        plp
+```
+
+**In the FPGA** (*estimated, not built,* as the lock's figures are; what the rest of the chipset has in use isn't known
+until its design is built). For each CPU's copy: the 64 × 64 multiplier is 16 of the part's 18 × 18 multipliers (four
+by four limbs) and an adder tree of about 600-900 LUTs; the divider about 300-500 LUTs (the 65-bit subtractor, the
+shift and the compare); the registers about 450 flip-flops (A 128, B 64, the result 128, the divider's working 128,
+MDCTL and MDST); and the block's decode and RDY hold a few dozen LUTs. **Added,** both copies: **32 of the
+LFE5U-45F's 72 18 × 18 multipliers** (about 44%; the chipset uses none of them today) and **about 2,000-3,000 LUTs**
+of its about 44,000 (about 5-7%), with about 900 flip-flops. A multiplier half the speed from half the multipliers
+(four limbs in two ticks) would still answer within a CPU cycle, and is the fallback if the multipliers are wanted
+elsewhere.
+
+**backplane.inc** names revision 7's registers `NB_` and their name: `NB_MDA`, `NB_MDB`, `NB_MDP`, `NB_MDQ`,
+`NB_MDREM`, `NB_MDCTL`, `NB_MDST`. The values: `NB_ID_V7`, `NB_MD_WIDTH` (MDCTL's bits 1-0), `NB_MD_W16`,
+`NB_MD_W32`, `NB_MD_W64`, `NB_MD_MUL`, `NB_MD_DIV`, `NB_MD_DZ`, `NB_MD_OVF`.
 
 <a id="the-north-bridge-revision-4"></a>
 
@@ -1477,7 +1626,7 @@ Writes to the first three are ignored. `IO_FW_NONE` is `$FF`.
 | SD | `$72` | yes: an RP2350, IDE-style registers | IDENTIFY's sector, `$006-$007`; `+$07C-$07E` with its next firmware (deferred) |
 | Video, sound, the OO-AP | `$93`, `$A3`, `$51` | yes: the device protocol's front end | `DP_FWVER`, `DP_FEATURES` |
 | Serial, the Console card, the Disk II | `$61`, `$E2`, `$C1` | no: fixed logic in a CPLD | the ID byte only |
-| DMA, the north bridge | `$84`, `$D5`; on the dual-816 card `$85`, `$D6` | no: the CPU card's logic, with no field update designed | the ID byte only. DMA's `+$07C-$07E` aren't the firmware's: they are channel 7's CARD, a reserved byte and CONTROL ([DMA registers](#dma-registers)), so software reads no firmware version from these two IDs |
+| DMA, the north bridge | `$84`, `$D5`; on the dual-816 card `$85`, `$D6` (`$D7` with the multiplier) | no: the CPU card's logic, with no field update designed | the ID byte only. DMA's `+$07C-$07E` aren't the firmware's: they are channel 7's CARD, a reserved byte and CONTROL ([DMA registers](#dma-registers)), so software reads no firmware version from these two IDs |
 
 A CPLD's or an FPGA's configuration that goes out only with the board is part of the board: changing it is a board
 revision.
@@ -4954,7 +5103,7 @@ operations and their arguments, and the game workloads. What changes is only how
 | Identification | ID byte `$51` and "OAP" at `$7C-$7E` | ID byte **`$51`** at `+$7F`; DP_MAGIC, **DP_CLASS 4** (a coprocessor, `DP_CLASS_MATH`), DP_VENDOR `$4F4F`, **DP_DEVICE `$0051`** (`OOAP_DEVICE`); "OAP" dropped |
 | Scalar commands | the registers at `$00-$0F` | **the same registers at the same offsets,** in the block's first 128 bytes, and a 32-byte text buffer for FTOA and ATOF |
 | Vector jobs | 16-byte descriptors in a ring in vector memory, HEAD, TAIL, DONE_TAG, FAIL_TAG | **the JOB command** in the protocol's command ring; its REPLY is the job's end, with the command's tag and its status |
-| Vector memory | 256 KB of slots, addressed by VADDR, VDATA and a memory range at `$E40000` | **256 KB of card memory named by handles** (DP_MEMSIZE 4), allocated by MEM_ALLOC; no address range |
+| Vector memory | 256 KB of slots, addressed by VADDR, VDATA and a memory range at `$E40000` | **1 MB of card memory named by handles** (DP_MEMSIZE 16, since ooap 0.4), allocated by MEM_ALLOC; no address range |
 | Moving data | HOSTIN and HOSTOUT jobs, VDATA | **MEM_WRITE and MEM_READ,** through DP_DATA, by DMA (channel 4 under OODOS, WIDE) or the CPU |
 | Microcode | UCODE, UADDR, MAPIDX and MAPDATA, loaded from `A:` | the resident microcode is **the protocol's firmware** (two images in the card's flash); an overlay is loaded by **the UCLOAD command** |
 | Interrupt | ID 5, its STATUS's bit 4 | ID 5, IRQL bit 5 (`NB_IRQ_OOAP`): DP_ISR's events, and its own registers' through DP_ISR's OWN |
@@ -4991,7 +5140,7 @@ the order jobs run in, and what an error does, are [the spec's section 7](https:
 
 ### Vector memory as handles ###
 
-**256 KB of card memory,** DP_MEMSIZE 4, named by the protocol's handles (MEM_ALLOC, MEM_FREE, FREEALL) and moved by
+**1 MB of card memory,** DP_MEMSIZE 16 (since ooap 0.4; ooap's `contracts/host.md` at `ooap-0.7`), named by the protocol's handles (MEM_ALLOC, MEM_FREE, FREEALL) and moved by
 MEM_WRITE and MEM_READ through DP_DATA ([data: transfers and DMA](#data-transfers-and-dma)): by DMA on the channel
 OODOS gives the card (4, CARD `$15` with WIDE: a word a cycle, about 20 MB/s) or by the CPU. **No aperture:** the
 OO-1's range at `$E40000-$E7FFFF` is dropped; the OO-2's top megabyte has no room kept for it, and handles make it
@@ -5993,6 +6142,9 @@ its own issues, 110 (how to run two cores) to 115.
   by the machine file.
 - **The new kit** is `oo2/0.16`, with OODOS 2.16 (Q7). With CPU 1 off it is still the new card: its DMA runs alongside
   the CPU and it has revision 6's registers.
+- **Revision 7** (oo-2 issue 74): kit `oo2/0.16` keeps revision 6, and revision 7's multiplier and divider
+  ([revision 7](#revision-7-the-multiplier-and-divider)) comes with kit `oo2/0.17`, with a switch that turns it off
+  (then the chipset is revision 6 exactly). Its machine file's word comes with that kit.
 - **OODOS must run on both:** `NB_ID` tells it which bridge it has. Whether revision 5's support can later be dropped
   is the owner's decision.
 - **The switch** (D4): the emulator can switch CPU 1 on and off. An empty socket and the switch off look the same to
