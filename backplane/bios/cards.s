@@ -1099,6 +1099,8 @@ names:      .byte   SER_ID_V1
             .word   .loword(n_nb)
             .byte   NB_ID_V6               ; the dual-816 card's (BIOS 0.16)
             .word   .loword(n_nb)
+            .byte   NB_ID_V7               ; with the multiplier and divider (BIOS 0.17)
+            .word   .loword(n_nb)
             .byte   CONSOLE_ID_V2
             .word   .loword(n_console)
             .byte   OOAP_ID_V1

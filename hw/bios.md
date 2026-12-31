@@ -238,6 +238,22 @@ picture doubled to fill the screen):
 
     The banner says "OO-2 BIOS 0.16". `oo2/0.1` to `oo2/0.15` stay as they are.
 
+<a id="bios-017-nb-rev7"></a>BIOS 0.17's (oo-2 issue 74; the unit is the owner's eight decisions of 2026-12-31,
+[design.md](design.md#revision-7-the-multiplier-and-divider)):
+
+47. **North bridge revision 7, the multiplier and divider:** the machine file's north bridge is `northbridge oo2
+    rev=7` (ID `$D7`), so the kit is `oo2/0.17`. The ROM:
+    - **takes revision 7** as well as 5 and 6: the card table names `$D7`, and the diagnostics' NB1 takes it, with
+      STATUS's revision 7 ([diag.md](diag.md#the-north-bridge-and-the-clock)); stage 7 is named "NORTH BRIDGE $D5,
+      $D6, $D7";
+    - **tests the unit** in the diagnostics' NB10: products, quotients and remainders at 16, 32 and 64 bits, both
+      flags, the results past the width reading 0, and each CPU's own copy when CPU 1 is fitted; SKIP on revisions
+      5 and 6;
+    - **uses the unit nowhere else:** the BIOS's own arithmetic (the diagnostics' timing) stays in software, so the
+      ROM runs the same on revision 6.
+
+    The banner says "OO-2 BIOS 0.17". `oo2/0.1` to `oo2/0.16` stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `boot.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`,

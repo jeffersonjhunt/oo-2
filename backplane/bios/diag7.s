@@ -37,6 +37,9 @@ keep_tc:        .res    1              ; bit 7: tc_of leaves the terminal count 
 sub1:           .res    2              ; NB5: TBSUB at the first change (after ms1)
 sub2:           .res    2              ;   and at the second
 snd_ok:         .res    1              ; bit 7: stage 10 found the sound card up, so stage 14 may play its tones
+md_case:        .res    1              ; NB10: the case, from 0
+md_nb:          .res    1              ;   its width's bytes, 2, 4 or 8
+md_at:          .res    1              ;   a failure's byte, from NB_MDP
 
 ; --- the page's header -----------------------------------------------------------------------------------------------
         .segment "DIAG7"
@@ -1529,13 +1532,15 @@ dg_stage7:
         sta     f:DMA_CONTROL
         stz     keep_tc
         ; NB1
-        ; NB1: the ID byte, revision 5 ($D5) or the dual-816 card's revision 6 ($D6, BIOS 0.16), and STATUS's
-        ; bits 7-4 the same revision.
-        TEST    "NB1 ID $D5 OR $D6, STATUS'S REVISION 5 OR 6"
+        ; NB1: the ID byte, revision 5 ($D5), the dual-816 card's revision 6 ($D6, BIOS 0.16) or revision 7 with the
+        ; multiplier and divider ($D7, BIOS 0.17), and STATUS's bits 7-4 the same revision.
+        TEST    "NB1 ID $D5, $D6 OR $D7, STATUS'S REVISION 5-7"
         lda     f:NB_ID
         cmp     #NB_ID_V5
         beq     :+
         cmp     #NB_ID_V6
+        beq     :+
+        cmp     #NB_ID_V7
         beq     :+
         FAILH   "THE ID BYTE: $"
         bra     @nb2
@@ -1673,6 +1678,7 @@ dg_stage7:
 @nb5:   jsr     nb_clock
         jsr     nb_rng
         jsr     nb_cpu1
+        jsr     nb_muldiv
         jml     dg_stage_end
 
 nb2_v:      .byte   $C0, $FE, $1F, $40, $00, $00, <IVTABLE_AT, >IVTABLE_AT, PAGE_MONITOR
@@ -2283,6 +2289,331 @@ c1_prog:
 @idle:  bra     @idle
 C1_PROG_SIZE = * - c1_prog
         .assert C1_PROG_SIZE <= $100, error, "CPU 1's program fits below its counts"
+
+; NB10: the multiplier and divider, on north bridge revision 7 (hw/design.md, "Revision 7: the multiplier and divider";
+; revisions 5 and 6: SKIP). Each case of md_cases written to CPU 0's copy with interrupts off (MDCTL, A's 16 bytes,
+; then B's bytes past the width, then B's low bytes up to its high byte at the width, which starts it), and all 16
+; result bytes ($120-$12F) and MDST read back against the case's: so the products, quotients and remainders at 16, 32
+; and 64 bits, divide by zero and overflow with what the results read then, each start clearing the flags, A's and
+; B's bytes past the width ignored, and the result's bytes past it reading 0 after a wider case. Then each CPU's own
+; copy, when CPU 1 is fitted (SEEN within 2 ms, as NB9; not fitted, the test says so and passes on CPU 0's cases):
+; CPU 0 starts a 32-bit multiply in its copy, CPU 1 another in its own and puts its product in RAM, and CPU 0's
+; product and operand A, read again after CPU 1's, are still its own, and CPU 1's is right (its end bounded at 1 s).
+MD_CASE         = 2 + 16 + 8 + 16      ; a case: MDCTL, MDST, A, B, the result's 16 bytes
+MD_A            = 2                    ;   the offsets in it
+MD_B            = MD_A + 16
+MD_R            = MD_B + 8
+M1_CODE         = DG_CPU1              ; CPU 1's program
+M1_DONE         = DG_CPU1 + $100       ; $01: its product is in
+M1_P            = DG_CPU1 + $108       ; 8 bytes: its product
+
+nb_muldiv:
+        TEST    "NB10 MULTIPLY AND DIVIDE, 16-64 BITS; EACH CPU'S COPY"
+        lda     f:NB_ID
+        CARD_AT_LEAST NB_ID_V7
+        bcc     :+
+        SKIPS   "NORTH BRIDGE REVISION 5 OR 6: NO MULTIPLIER"
+        rts
+:       SETP    dg_p, md_cases
+        stz     md_case
+@case:  php
+        sei                            ; this CPU's copy is the test's until PLP
+        lda     [dg_p]                 ; MDCTL
+        sta     f:NB_MDCTL
+        and     #NB_MD_WIDTH           ; the width's bytes, 2 << WIDTH
+        tax
+        lda     #2
+:       dex
+        bmi     :+
+        asl     a
+        bra     :-
+:       sta     md_nb
+        ldy     #MD_A                  ; A, all 16 bytes
+        ldx     #0
+:       lda     [dg_p],y
+        sta     f:NB_MDA,x
+        iny
+        inx
+        cpx     #16
+        bne     :-
+        ldx     md_nb                  ; B's bytes past the width: they start nothing
+:       cpx     #8
+        beq     :+
+        txa
+        clc
+        adc     #MD_B
+        tay
+        lda     [dg_p],y
+        sta     f:NB_MDB,x
+        inx
+        bra     :-
+:       ldy     #MD_B                  ; then its low bytes, the high byte at the width last: the start
+        ldx     #0
+:       lda     [dg_p],y
+        sta     f:NB_MDB,x
+        iny
+        inx
+        cpx     md_nb
+        bne     :-
+        ldy     #MD_R                  ; the result's 16 bytes
+        ldx     #0
+:       lda     f:NB_MDP,x
+        sta     dg_fread
+        lda     [dg_p],y
+        sta     dg_fwrote
+        cmp     dg_fread
+        bne     @bad
+        iny
+        inx
+        cpx     #16
+        bne     :-
+        ldy     #1                     ; and MDST
+        lda     [dg_p],y
+        sta     dg_fwrote
+        lda     f:NB_MDST
+        sta     dg_fread
+        ldx     #NB_MDST - NB_MDP
+        cmp     dg_fwrote
+        bne     @bad
+        plp
+        A16
+        lda     dg_p
+        clc
+        adc     #MD_CASE
+        sta     dg_p
+        A8
+        inc     md_case
+        lda     md_case
+        cmp     #MD_CASES
+        beq     :+
+        jmp     @case
+:       jmp     md_copies
+@bad:   plp
+        stx     md_at
+        jsl     dg_fail_t
+        DPUTS   "      CASE "
+        lda     md_case                ; its number, from 1
+        inc     a
+        sta     dg_v
+        stz     dg_v + 1
+        stz     dg_v + 2
+        stz     dg_v + 3
+        jsl     dg_dec
+        DPUTS   ": $F8D1"
+        lda     md_at
+        clc
+        adc     #<(NB_MDP - NB)
+        jsl     dg_hex
+        DPUTS   " READ $"
+        lda     dg_fread
+        jsl     dg_hex
+        DPUTS   ", WANTED $"
+        lda     dg_fwrote
+        jsl     dg_hex
+        jsl     dg_crlf
+        rts
+
+; Each CPU's copy.
+md_copies:
+        php
+        sei
+        lda     #NB_MD_W32 | NB_MD_MUL ; CPU 0's 32-bit multiply
+        sta     f:NB_MDCTL
+        ldx     #0
+:       lda     f:md_c0a,x
+        sta     f:NB_MDA,x
+        inx
+        cpx     #4
+        bne     :-
+        ldx     #0
+:       lda     f:md_c0b,x
+        sta     f:NB_MDB,x             ; $113 last: the start
+        inx
+        cpx     #4
+        bne     :-
+        ldx     #0                     ; CPU 1's program into bank 0
+:       lda     f:m1_prog,x
+        sta     f:M1_CODE,x
+        inx
+        cpx     #M1_PROG_SIZE
+        bne     :-
+        lda     #0
+        sta     f:M1_DONE
+        lda     #<M1_CODE
+        sta     f:NB_START1L
+        lda     #>M1_CODE
+        sta     f:NB_START1H
+        lda     #NB_CPU_RUN1
+        sta     f:NB_CPUCTL
+        lda     #2                     ; SEEN within 2 ms, as NB9
+        sta     dg_n
+        stz     dg_n + 1
+        jsl     dg_wait_ms
+        lda     f:NB_CPUCTL
+        and     #NB_CPU_SEEN
+        bne     :+
+        lda     #0
+        sta     f:NB_CPUCTL            ; held in reset again
+        plp
+        jsl     dg_pass_t
+        DPUTS   "      CPU 1 NOT FITTED: ITS COPY NOT TRIED"
+        jsl     dg_crlf
+        rts
+:       jsl     ms_start               ; CPU 1's product, within 1 s
+@wait:  lda     f:M1_DONE
+        bne     @got
+        jsl     ms_late
+        bcc     @wait
+        lda     #0
+        sta     f:NB_CPUCTL
+        plp
+        FAILS   "CPU 1'S MULTIPLY DIDN'T END IN 1 S"
+        rts
+@got:   lda     #0
+        sta     f:NB_CPUCTL            ; CPU 1 held in reset again
+        ldx     #7
+:       lda     f:M1_P,x
+        cmp     f:md_c1p,x
+        bne     @bad1
+        dex
+        bpl     :-
+        ldx     #7                     ; CPU 0's product, still its own
+:       lda     f:NB_MDP,x
+        cmp     f:md_c0p,x
+        bne     @bad0
+        dex
+        bpl     :-
+        ldx     #3                     ; and its operand A
+:       lda     f:NB_MDA,x
+        cmp     f:md_c0a,x
+        bne     @bad0
+        dex
+        bpl     :-
+        plp
+        jsl     dg_pass_t
+        rts
+@bad1:  plp
+        FAILS   "CPU 1'S PRODUCT WRONG"
+        rts
+@bad0:  plp
+        FAILS   "CPU 0'S COPY CHANGED BY CPU 1'S"
+        rts
+
+; m1_prog: CPU 1's program, run at M1_CODE (its branches relative, its data bank 0's absolute addresses) from its
+; reset vector, in emulation mode with I set: a 32-bit multiply in its own copy, the product into M1_P, then M1_DONE,
+; and it waits to be stopped. No stack, no interrupts.
+        .a8
+        .i8
+m1_prog:
+        clc
+        xce                            ; native, A and X 8 bits
+        lda     #NB_MD_W32 | NB_MD_MUL
+        sta     f:NB_MDCTL
+        ldx     #3
+@a:     lda     a:.loword(M1_CODE + m1_a - m1_prog),x
+        sta     f:NB_MDA,x
+        dex
+        bpl     @a
+        ldx     #0
+@b:     lda     a:.loword(M1_CODE + m1_b - m1_prog),x
+        sta     f:NB_MDB,x             ; $113 last: the start
+        inx
+        cpx     #4
+        bne     @b
+        ldx     #7
+@p:     lda     f:NB_MDP,x
+        sta     a:.loword(M1_P),x
+        dex
+        bpl     @p
+        lda     #1
+        sta     a:.loword(M1_DONE)
+@idle:  bra     @idle
+m1_a:   .dword  $12345678
+m1_b:   .dword  $9ABCDEF0
+M1_PROG_SIZE = * - m1_prog
+        .assert M1_PROG_SIZE <= $100, error, "CPU 1's program fits below its product"
+
+md_c0a: .dword  $89ABCDEF              ; CPU 0's operands
+md_c0b: .dword  $FEDCBA98
+md_c0p: .dword  $AD05EBE8, $890F2A50   ;   and product
+md_c1p: .dword  $242D2080, $0B00EA4E   ; CPU 1's product, $12345678 x $9ABCDEF0
+
+; The cases: MDCTL, the MDST wanted, A's 16 bytes and B's 8 as written (the bytes past the width not 0, but for a
+; divide by 0's), and the 16 result bytes wanted ($120-$12F, those past the width 0). Worked out apart from the ROM,
+; by Python's integers.
+md_cases:
+        ; 64-bit multiply
+        .byte   $02, $00
+        .byte   $EF, $CD, $AB, $89, $67, $45, $23, $01, $A5, $A5, $A5, $A5, $A5, $A5, $A5, $A5
+        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE
+        .byte   $F0, $8C, $61, $E5, $8F, $D8, $36, $22, $42, $D7, $77, $AD, $00, $FA, $21, $01
+        ; 64-bit multiply, all ones: the carries
+        .byte   $02, $00
+        .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
+        .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte   $01, $00, $00, $00, $00, $00, $00, $00, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        ; 32-bit multiply; A's and B's bytes past it ignored; the product's past it 0
+        .byte   $01, $00
+        .byte   $EF, $CD, $AB, $89, $A5, $A5, $A5, $A5, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
+        .byte   $98, $BA, $DC, $FE, $C3, $C3, $C3, $C3
+        .byte   $E8, $EB, $05, $AD, $50, $2A, $0F, $89, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 16-bit multiply
+        .byte   $00, $00
+        .byte   $CD, $AB, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $FF, $FF, $96, $96, $96, $96, $96, $96
+        .byte   $33, $54, $CC, $AB, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 64-bit divide
+        .byte   $82, $00
+        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE, $EF, $CD, $AB, $89, $67, $45, $23, $01
+        .byte   $87, $96, $A5, $B4, $C3, $D2, $E1, $F0
+        .byte   $5C, $80, $29, $41, $2A, $8D, $35, $01, $8C, $99, $EF, $5C, $0D, $1B, $17, $8A
+        ; 32-bit divide
+        .byte   $81, $00
+        .byte   $F0, $DE, $BC, $9A, $78, $56, $34, $12, $A5, $A5, $A5, $A5, $A5, $A5, $A5, $A5
+        .byte   $21, $43, $65, $87, $5A, $5A, $5A, $5A
+        .byte   $22, $90, $6B, $22, $00, $00, $00, $00, $8E, $64, $BC, $38, $00, $00, $00, $00
+        ; 16-bit divide
+        .byte   $80, $00
+        .byte   $78, $56, $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $CD, $AB, $96, $96, $96, $96, $96, $96
+        .byte   $20, $1B, $00, $00, $00, $00, $00, $00, $D8, $3D, $00, $00, $00, $00, $00, $00
+        ; 16-bit divide by 0 (B's bytes past it not 0)
+        .byte   $80, $01
+        .byte   $78, $56, $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $00, $00, $96, $96, $96, $96, $96, $96
+        .byte   $FF, $FF, $00, $00, $00, $00, $00, $00, $78, $56, $00, $00, $00, $00, $00, $00
+        ; 16-bit multiply after it: the flags cleared
+        .byte   $00, $00
+        .byte   $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $02, $00, $96, $96, $96, $96, $96, $96
+        .byte   $68, $24, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 32-bit divide by 0
+        .byte   $81, $01
+        .byte   $F0, $DE, $BC, $9A, $78, $56, $34, $12, $00, $00, $00, $00, $00, $00, $00, $00
+        .byte   $00, $00, $00, $00, $00, $00, $00, $00
+        .byte   $FF, $FF, $FF, $FF, $00, $00, $00, $00, $F0, $DE, $BC, $9A, $00, $00, $00, $00
+        ; 64-bit divide by 0
+        .byte   $82, $01
+        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE, $EF, $CD, $AB, $89, $67, $45, $23, $01
+        .byte   $00, $00, $00, $00, $00, $00, $00, $00
+        .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $10, $32, $54, $76, $98, $BA, $DC, $FE
+        ; 16-bit overflow: the high half equal to B
+        .byte   $80, $02
+        .byte   $01, $00, $CD, $AB, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $CD, $AB, $96, $96, $96, $96, $96, $96
+        .byte   $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 32-bit overflow
+        .byte   $81, $02
+        .byte   $00, $00, $00, $00, $22, $43, $65, $87, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
+        .byte   $21, $43, $65, $87, $5A, $5A, $5A, $5A
+        .byte   $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 64-bit overflow
+        .byte   $82, $02
+        .byte   $00, $00, $00, $00, $00, $00, $00, $00, $88, $96, $A5, $B4, $C3, $D2, $E1, $F0
+        .byte   $87, $96, $A5, $B4, $C3, $D2, $E1, $F0
+        .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00
+MD_CASES = (* - md_cases) / MD_CASE
+        .assert (* - md_cases) = MD_CASES * MD_CASE, error, "md_cases is whole cases"
 
 ; --- stage 8: DMA ----------------------------------------------------------------------------------------------------
 ; D1's registers, offset in a channel's block and the bits that read back.

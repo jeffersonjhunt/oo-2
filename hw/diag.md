@@ -74,7 +74,7 @@ ROM's side of the hand-off.
 | 4 | 6 | **The address lines:** a tag at each power-of-two address up to `$EFFFFF`, then all read back, so a stuck or shorted line among A0-A23 is named, and a part that doesn't answer is named once ("RAM PART 3, `$600000-$7FFFFF`: NOT ANSWERING") | stage 3 | |
 | 5 | 6 | **Address in address** over the 15 MB the CPU sees, by 16-bit accesses | stage 4 | |
 | 6 | 6 | **The march:** background `$00` over the first part (2 MB) in a quick run; all 15 MB, four backgrounds, in a full one | stage 5 | |
-| 7 | 7 | **The north bridge and the clock** ([below](#the-north-bridge-and-the-clock)) | stage 6 | |
+| 7 | 7 | **The north bridge and the clock;** on revision 7, the multiplier and divider ([below](#the-north-bridge-and-the-clock)) | stage 6 | |
 | 8 | 7 | **DMA,** every channel driven directly; the RAM under the top megabyte ([below](#dma)) | stage 6 | |
 | 9 | 7 | **Video,** by the protocol ([below](#the-protocol-cards)) | stages 7, 8 | |
 | 10 | 7 | **Sound,** by the protocol | stages 7, 8 | |
@@ -110,7 +110,7 @@ Stage 7, the bridge at `NB` (`$F8D000`):
 
 | Test | What it checks |
 |---|---|
-| NB1 | the ID byte `$D5`, or the dual-816 card's `$D6` (BIOS 0.16); STATUS's revision the ID's, 5 or 6 |
+| NB1 | the ID byte `$D5`, the dual-816 card's `$D6` (BIOS 0.16), or `$D7`, revision 7 with the multiplier and divider (BIOS 0.17); STATUS's revision the ID's, 5, 6 or 7 |
 | NB2 | IVBASE, ROMPG0 written and read back, then put back; ROMCTL reads 0 |
 | NB3 | the interrupt poll: with every card quiet, IRQL and IRQH all 1 and IRQWHO's NONE; then channel 3's terminal count with its IEN pulls IRQH's bit 0, IRQWHO reads 8, and one vectored IRQ is taken (the I flag cleared for it alone) at IVBASE + 32; clearing STATUS lets the line go |
 | NB4 | **retired, BIOS 0.6** (EMUCTL removed, the owner, 2026-12-04): its number is left unused, so NB5-NB8 keep their names in the reports, the fault table and the emulator's tests |
@@ -119,6 +119,7 @@ Stage 7, the bridge at `NB` (`$F8D000`):
 | NB7 | the clock: the native cycles between two changes of SEC, counted by the timebase, against `HZ` within 0.1% |
 | NB8 | the random source: RNGST's CHIP and LOCKED; a draw of 32 bytes, not all alike, RNGCNT counting them out |
 | NB9 | **CPU 1, on the dual-816 card** (BIOS 0.16; revision 5: SKIP): its program copied into bank 0, START1 set, then RUN1; SEEN within 2 ms, or `CPU 1 NOT FITTED` (SKIP: an empty socket and the emulator's switch off look the same), RUN1 cleared and the run going on; then its count seen to move by the timebase's next millisecond (within 1 ms), an IPI it polls for and acknowledges, and both CPUs adding 1 to one word 2,000 times each, each addition three instructions inside LOCK0, the sum both CPUs' (CPU 0's waits for the lock and for CPU 1's end each bounded at 1 s: a FAIL, never a hang); CPU 1 held in reset again at the end |
+| NB10 | **the multiplier and divider, on revision 7** (BIOS 0.17; revisions 5 and 6: SKIP; [design.md](design.md#revision-7-the-multiplier-and-divider)): 14 cases, each with interrupts off, MDCTL, A's 16 bytes and B's written (its bytes past the width first, then its low bytes, the high byte at the width last, which starts it), then all 16 result bytes (`$F8D120-$F8D12F`) and MDST read back against the case's, worked out apart from the ROM: products at 16, 32 and 64 bits (all ones by all ones at 64, for the carries), quotients and remainders at each width, divide by zero at each (the quotient all ones, the remainder A's low bytes, DZ), quotient overflow at each (all ones and 0, OVF), a multiply after a divide by zero (the flags cleared), A's and B's bytes past the width not 0 and ignored, and the result's bytes past the width reading 0 after a wider case. A failure names the case, the byte, what it read and what it should have. Then each CPU's own copy, if CPU 1 is fitted (SEEN within 2 ms, as NB9; not fitted, the test says `CPU 1 NOT FITTED: ITS COPY NOT TRIED` and passes on CPU 0's cases): CPU 0 multiplies at 32 bits in its copy, CPU 1 at 32 bits in its own and puts the product in RAM (its end bounded at 1 s), and CPU 1's product is right while CPU 0's product and operand A, read again after it, are still CPU 0's; CPU 1 held in reset again |
 
 NB5 to NB7 share their changes of SEC, about 3 s in all. How the core's polling of SEC meets the bridge's own I²C
 reads on real hardware is still the OO-1's unknown.
