@@ -825,9 +825,9 @@ and divide").** The dual-816 card's north bridge becomes **revision 7,** ID **`$
 keeps every register of revision 6 with its meaning and adds one unit: an unsigned multiplier and an exact divider,
 memory-mapped, one copy for each CPU. Software writes two operands and reads back the exact product, or the exact
 quotient and remainder; unpacking, signs, alignment and rounding stay in the software that does them today, so a
-result equal to the integer today's loops compute gives the same bits in every number format in use. **Proposed (S1),**
-for the owner to confirm: the layout below, the start byte, the results after a flag, the divider's speed and the
-block's answer to DMA, the details the decisions left open.
+result equal to the integer today's loops compute gives the same bits in every number format in use. **Decided
+2026-12-31 too** (the owner, on the details the decisions left open): the layout below, the start byte, the results
+after a flag, RDY holding writes as well as reads, the divider's speed and the block's answer to DMA.
 
 - **Only revision 7 has it.** Revisions 5 and 6 read `$FF` at `NB` + `$100` up and drop writes, as every free offset
   does. Software finds the unit by NB_ID: `$D7` or later (the ID rule: [module decode](#module-decode)), never by
@@ -863,7 +863,7 @@ The rest of the block, `$180-$FFF`, stays free, reading `$FF`.
   *N*-bit quotient, as a fraction's mantissa needs: a 128-by-64 divide at 64 bits for the 53- and 56-bit mantissas,
   64-by-32 at 32 bits for 16.16 fixed point and the 24-bit ones.
 - **Divide by zero** (B's low *N* bits 0): DZ is set, OVF clear; the quotient reads all ones in its *N* bits and the
-  remainder 0.
+  remainder the dividend's low *N* bits (A's), as oocc's software divide answers (the owner, 2026-12-31).
 - **Quotient overflow** (B not 0, the dividend's high *N* bits B or more, so the quotient would need more than *N*
   bits): OVF is set, DZ clear; the quotient reads all ones in its *N* bits, the largest it holds, and the remainder 0.
   A dividend whose high *N* bits are 0 never overflows, so a plain *N*-by-*N* divide writes those bytes 0 and needs no
@@ -5164,10 +5164,6 @@ firmware image's form is ooap's contract (b), and the microcode engine and overl
 - **Wait states:** its registers, DP_DATA and the rings answer within the I/O wait state; the card pulls /WAIT only
   where its front end must (a ring's memory shared with the card's processor).
 - **Apple IIe mode:** idle and out of sight, as every protocol card ([reset and Apple IIe mode](#reset-and-apple-iie-mode)).
-- **The discrete build** (bit-slice, 1970s parts) needs more current and board space than a slot gives; it reached
-  its own chassis by the expansion bus on the OO-1. On the OO-2 its control board is the slot card, and the arithmetic
-  and memory boards ride its private ribbon, with their own supply: nothing of it uses the backplane's BR0-BR2
-  ([the plan](https://github.com/jeffersonjhunt/oo-2/blob/81428f8e14f82c60e81204d4cd5f6b849d8fe193/hw/plans/spec.md#batch-5s-dispositions-2026-12-02), point 21).
 - **The ROM:** the card list names it by `OOAP_ID_V1`, and the diagnostics test it in stage 11
   ([diag.md](diag.md)); the stage's class tests are ooap's plan's APO3.
 
