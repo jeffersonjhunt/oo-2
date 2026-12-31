@@ -834,8 +834,11 @@ after a flag, RDY holding writes as well as reads, the divider's speed and the b
   probing the block.
 - **The frozen kits keep their bridges:** `oo2/0.1` to `oo2/0.15` revision 5, `oo2/0.16` revision 6. Revision 7 comes
   with a kit of its own, `oo2/0.17`.
-- **In the emulator** the unit can be switched off; off, the chipset is revision 6 exactly: NB_ID `$D6`, STATUS's bits
-  7-4 reading 6, the block reading `$FF`.
+- **No switch for the unit** (the owner, 2026-12-31, after ooe-6502 pull request 168: "I don't think reverting the
+  version of the NorthBridge is a good idea... I think it's harder and more confusing to toggle it and would just
+  leave it on"). A machine with `rev=7` always has it; a machine without it is `rev=6`, as kit `oo2/0.16` and the
+  kits before it are. This replaces the eight decisions' seventh, an emulator switch that made the chipset revision
+  6.
 
 **Its block** is at `NB` + `$100` (`$F8D100`), outside the first 128 bytes. The bridge is no protocol card, so
 `+$080-$0BF` keep reading `$FF` and DP_MAGIC there tells the ROM so ([module decode](#module-decode)); `$100` up is
@@ -6139,9 +6142,10 @@ its own issues, 110 (how to run two cores) to 115.
 - **The new kit** is `oo2/0.16`, with OODOS 2.16 (Q7). With CPU 1 off it is still the new card: its DMA runs alongside
   the CPU and it has revision 6's registers.
 - **Revision 7** (oo-2 issue 74): kit `oo2/0.16` keeps revision 6, and revision 7's multiplier and divider
-  ([revision 7](#revision-7-the-multiplier-and-divider)) comes with kit `oo2/0.17`, with a switch that turns it off
-  (then the chipset is revision 6 exactly). Its machine file, oo-2's `machine/oo-2.machine` since BIOS 0.17, names
-  `northbridge oo2 rev=7` (ID `$D7`); the rest of it is `oo2/0.16`'s.
+  ([revision 7](#revision-7-the-multiplier-and-divider)) comes with kit `oo2/0.17`. The unit has no switch (the
+  owner, 2026-12-31: [revision 7](#revision-7-the-multiplier-and-divider)): a machine with `rev=7` always has it, and
+  one without it is `rev=6`, kit `oo2/0.16` or earlier. Its machine file, oo-2's `machine/oo-2.machine` since BIOS
+  0.17, names `northbridge oo2 rev=7` (ID `$D7`); the rest of it is `oo2/0.16`'s.
 - **OODOS must run on both:** `NB_ID` tells it which bridge it has. Whether revision 5's support can later be dropped
   is the owner's decision.
 - **The switch** (D4): the emulator can switch CPU 1 on and off. An empty socket and the switch off look the same to
