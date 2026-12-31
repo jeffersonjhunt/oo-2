@@ -30,6 +30,9 @@
 ;     registers at NB + $40-$4F and their values) and the DMA controller's revision 5 (DMA_ID_V5), in the same part,
 ;     beside revision 5's and 4's, which the frozen kits oo2/0.1 to 0.15 keep. Every name in it is in hw/design.md's
 ;     text. Nothing is deleted.
+;   - OO-2 (the multiplier and divider, 2026-12-31, oo-2 issue 74): the north bridge's revision 7 (NB_ID_V7, the
+;     unit's block at NB + $100-$131 and its values), in the same part, after revision 6's, which kit oo2/0.16 keeps.
+;     Every name in it is in hw/design.md's text. Nothing is deleted.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -172,6 +175,28 @@ NB_MONSEL_NONE  = $00                  ; MONSEL: no copies; both CPUs at full sp
 NB_MONSEL_CPU0  = $01                  ; MONSEL: exact copies of CPU 0's RAM and flash cycles, CPU 0 waiting for each
 NB_MONSEL_CPU1  = $02                  ; MONSEL: the same, of CPU 1's
 NB_PRIVPG_ON    = $01                  ; PRIVPGL: the private page is on
+
+; OO-2 (the multiplier and divider, 2026-12-31): the north bridge's revision 7 (hw/design.md, "Revision 7: the
+; multiplier and divider"). Revisions 5 and 6 read $FF at $100 up; find it by NB_ID >= NB_ID_V7. Unsigned, at a width
+; N of 16, 32 or 64 bits, little-endian. No side effects on read: 16-bit loads and stores work. Writing B's high byte
+; at the width (NB_MDB + N/8 - 1) starts the operation; a cycle to the block while one runs waits by RDY. One copy for
+; each CPU at the same address: use it with interrupts off, from the first operand's write to the last result's read.
+NB_MDA          = NB + $100            ; operand A, 16 bytes: the multiplicand (its low N bits), the dividend (low 2N)
+NB_MDB          = NB + $110            ; operand B, 8 bytes: the multiplier or the divisor (low N bits); see the start
+NB_MDP          = NB + $120            ; read: the product, 2N bits; bytes past it read 0
+NB_MDQ          = NB + $120            ; read: the quotient, N bits; all ones after DZ or OVF
+NB_MDREM        = NB + $128            ; read: the remainder, N bits; A's low N bits after DZ, 0 after OVF
+NB_MDCTL        = NB + $130            ; DIV . . . . . WIDTH(2); read at the start; reset $00
+NB_MDST         = NB + $131            ; read: . . . . . . OVF DZ, of the last operation; each start clears them
+NB_ID_V7        = $D7                  ; module D, revision 7: revision 6 with the multiplier and divider
+NB_MD_WIDTH     = $03                  ; MDCTL: the width's bits
+NB_MD_W16       = $00                  ; MDCTL: 16 bits
+NB_MD_W32       = $01                  ; MDCTL: 32 bits
+NB_MD_W64       = $02                  ; MDCTL: 64 bits
+NB_MD_MUL       = $00                  ; MDCTL: multiply
+NB_MD_DIV       = $80                  ; MDCTL: divide
+NB_MD_DZ        = $01                  ; MDST: the last operation divided by 0
+NB_MD_OVF       = $02                  ; MDST: the last divide's quotient didn't fit in N bits
 
 ; OO-2 (batch 2, decided 2026-12-02): the interrupt poll's bits (hw/design.md, "Interrupts"). Each card answers on D(ID):
 ; IRQL bit n is ID n, IRQH bit n ID 8 + n; 0 = interrupting. The same bits as the OO-1's.
