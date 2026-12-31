@@ -1,7 +1,7 @@
 # The OO-2 (hw/design.md): the dual-816 CPU card, two W65C816S at 10.23 MHz (CPU 1 optional) with one FPGA as the
-# chipset, its north bridge revision 6 with the 2 MB banked flash, 16 MB of RAM on the card, the DMA controller
-# revision 5 alongside the CPUs, and the cards. Addresses in space=io are offsets into the I/O region at $F80000:
-# module n's 4 KB block is n000-nFFF.
+# chipset, its north bridge revision 7 (revision 6 with the multiplier and divider) with the 2 MB banked flash, 16 MB
+# of RAM on the card, the DMA controller revision 5 alongside the CPUs, and the cards. Addresses in space=io are
+# offsets into the I/O region at $F80000: module n's 4 KB block is n000-nFFF.
 #
 # The kit's machine file (hw/design.md, "`oo-2.machine`" and "The kit"): tools/make_kit.py copies it into ooe-6502's
 # oo2/<version>/ beside bios.rom (backplane/bios), and the emulator runs it:
@@ -21,10 +21,14 @@
 # only when its CPU 1 switch is on, off by default until OODOS's stress on two CPUs is accepted (the owner's Q3), and
 # with it off the machine is still the new card. The kits before (oo2/0.1 to oo2/0.15) keep revision 5, revision 4
 # and one CPU.
+#
+# The north bridge's `rev=7` is in since BIOS 0.17 (kit oo2/0.17; hw/design.md, "Revision 7: the multiplier and
+# divider"): revision 6 with an unsigned multiplier and divider at $F8D100, a copy for each CPU. A machine without
+# the unit says `rev=6`, as oo2/0.16's file does.
 
 cpu          w65c816s                                  # CPU 0
 cpu          w65c816s  name=cpu1                       # CPU 1: fitted only with the emulator's CPU 1 switch on
-northbridge  oo2  rev=6  rng_chip=locked               # ID $D6 at $F8D000; add `bootsel` to start from RAM
+northbridge  oo2  rev=7  rng_chip=locked               # ID $D7 at $F8D000; add `bootsel` to start from RAM
 
 clock  master  hz=6300000000/22         # the emulator's master tick: 20 x OSC
 clock  osc     ticks=20                 # 14.31818 MHz: the north bridge's timebase counts it
