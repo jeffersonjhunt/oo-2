@@ -2295,14 +2295,16 @@ C1_PROG_SIZE = * - c1_prog
 ; then B's bytes past the width, then B's low bytes up to its high byte at the width, which starts it), and all 16
 ; result bytes ($120-$12F) and MDST read back against the case's: so the products, quotients and remainders at 16, 32
 ; and 64 bits, divide by zero and overflow with what the results read then, each start clearing the flags, A's and
-; B's bytes past the width ignored, and the result's bytes past it reading 0 after a wider case. Then each CPU's own
-; copy, when CPU 1 is fitted (SEEN within 2 ms, as NB9; not fitted, the test says so and passes on CPU 0's cases):
-; CPU 0 starts a 32-bit multiply in its copy, CPU 1 another in its own and puts its product in RAM, and CPU 0's
+; B's bytes past the width ignored, the result's bytes past it reading 0 after a wider case, and (MD_POST) B's other
+; bytes written after a start starting nothing. Then each CPU's own copy, when CPU 1 is fitted (SEEN within 2 ms, as
+; NB9; not fitted, the test says so and passes on CPU 0's cases): CPU 0 starts a 32-bit multiply in its copy, CPU 1 another in its own and puts its product in RAM, and CPU 0's
 ; product and operand A, read again after CPU 1's, are still its own, and CPU 1's is right (its end bounded at 1 s).
-MD_CASE         = 2 + 16 + 8 + 16      ; a case: MDCTL, MDST, A, B, the result's 16 bytes
-MD_A            = 2                    ;   the offsets in it
+MD_CASE         = 3 + 16 + 8 + 16      ; a case: MDCTL, MDST, its flags, A, B, the result's 16 bytes
+MD_FLAGS        = 2                    ;   the offsets in it
+MD_A            = 3
 MD_B            = MD_A + 16
 MD_R            = MD_B + 8
+MD_POST         = $80                  ; a case's flag: after the start, B's other bytes written again, complemented
 M1_CODE         = DG_CPU1              ; CPU 1's program
 M1_DONE         = DG_CPU1 + $100       ; $01: its product is in
 M1_P            = DG_CPU1 + $108       ; 8 bytes: its product
@@ -2355,7 +2357,25 @@ nb_muldiv:
         inx
         cpx     md_nb
         bne     :-
-        ldy     #MD_R                  ; the result's 16 bytes
+        ldy     #MD_FLAGS              ; MD_POST: B's other bytes, within the width and past it, written again after
+        lda     [dg_p],y               ;   the start, complemented: none of them starts, so the results stay
+        bpl     @check
+        ldx     #0
+@post:  txa
+        inc     a
+        cmp     md_nb                  ; the start's byte, nb - 1: not written again
+        beq     @pnext
+        txa
+        clc
+        adc     #MD_B
+        tay
+        lda     [dg_p],y
+        eor     #$FF
+        sta     f:NB_MDB,x
+@pnext: inx
+        cpx     #8
+        bne     @post
+@check: ldy     #MD_R                  ; the result's 16 bytes
         ldx     #0
 :       lda     f:NB_MDP,x
         sta     dg_fread
@@ -2538,80 +2558,86 @@ md_c0b: .dword  $FEDCBA98
 md_c0p: .dword  $AD05EBE8, $890F2A50   ;   and product
 md_c1p: .dword  $242D2080, $0B00EA4E   ; CPU 1's product, $12345678 x $9ABCDEF0
 
-; The cases: MDCTL, the MDST wanted, A's 16 bytes and B's 8 as written (the bytes past the width not 0, but for a
-; divide by 0's), and the 16 result bytes wanted ($120-$12F, those past the width 0). Worked out apart from the ROM,
-; by Python's integers.
+; The cases: MDCTL, the MDST wanted, the flags (MD_POST), A's 16 bytes and B's 8 as written (the bytes past the width
+; not 0, but for a divide by 0's), and the 16 result bytes wanted ($120-$12F, those past the width 0). Each overflow
+; and divide by 0 is followed by a case that wants MDST 0, so a flag that never clears fails. Worked out apart from
+; the ROM, by Python's integers.
 md_cases:
-        ; 64-bit multiply
-        .byte   $02, $00
+        ; 1: 64-bit multiply
+        .byte   $02, $00, $00
         .byte   $EF, $CD, $AB, $89, $67, $45, $23, $01, $A5, $A5, $A5, $A5, $A5, $A5, $A5, $A5
         .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE
         .byte   $F0, $8C, $61, $E5, $8F, $D8, $36, $22, $42, $D7, $77, $AD, $00, $FA, $21, $01
-        ; 64-bit multiply, all ones: the carries
-        .byte   $02, $00
+        ; 2: 64-bit multiply, all ones: the carries
+        .byte   $02, $00, $00
         .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
         .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
         .byte   $01, $00, $00, $00, $00, $00, $00, $00, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-        ; 32-bit multiply; A's and B's bytes past it ignored; the product's past it 0
-        .byte   $01, $00
+        ; 3: 32-bit multiply; A's and B's bytes past it ignored; the product's past it 0
+        .byte   $01, $00, $00
         .byte   $EF, $CD, $AB, $89, $A5, $A5, $A5, $A5, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
         .byte   $98, $BA, $DC, $FE, $C3, $C3, $C3, $C3
         .byte   $E8, $EB, $05, $AD, $50, $2A, $0F, $89, $00, $00, $00, $00, $00, $00, $00, $00
-        ; 16-bit multiply
-        .byte   $00, $00
+        ; 4: 16-bit multiply
+        .byte   $00, $00, $00
         .byte   $CD, $AB, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
         .byte   $FF, $FF, $96, $96, $96, $96, $96, $96
         .byte   $33, $54, $CC, $AB, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        ; 64-bit divide
-        .byte   $82, $00
-        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE, $EF, $CD, $AB, $89, $67, $45, $23, $01
-        .byte   $87, $96, $A5, $B4, $C3, $D2, $E1, $F0
-        .byte   $5C, $80, $29, $41, $2A, $8D, $35, $01, $8C, $99, $EF, $5C, $0D, $1B, $17, $8A
-        ; 32-bit divide
-        .byte   $81, $00
-        .byte   $F0, $DE, $BC, $9A, $78, $56, $34, $12, $A5, $A5, $A5, $A5, $A5, $A5, $A5, $A5
-        .byte   $21, $43, $65, $87, $5A, $5A, $5A, $5A
-        .byte   $22, $90, $6B, $22, $00, $00, $00, $00, $8E, $64, $BC, $38, $00, $00, $00, $00
-        ; 16-bit divide
-        .byte   $80, $00
-        .byte   $78, $56, $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
-        .byte   $CD, $AB, $96, $96, $96, $96, $96, $96
-        .byte   $20, $1B, $00, $00, $00, $00, $00, $00, $D8, $3D, $00, $00, $00, $00, $00, $00
-        ; 16-bit divide by 0 (B's bytes past it not 0)
-        .byte   $80, $01
-        .byte   $78, $56, $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
-        .byte   $00, $00, $96, $96, $96, $96, $96, $96
-        .byte   $FF, $FF, $00, $00, $00, $00, $00, $00, $78, $56, $00, $00, $00, $00, $00, $00
-        ; 16-bit multiply after it: the flags cleared
-        .byte   $00, $00
-        .byte   $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
-        .byte   $02, $00, $96, $96, $96, $96, $96, $96
-        .byte   $68, $24, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        ; 32-bit divide by 0
-        .byte   $81, $01
-        .byte   $F0, $DE, $BC, $9A, $78, $56, $34, $12, $00, $00, $00, $00, $00, $00, $00, $00
-        .byte   $00, $00, $00, $00, $00, $00, $00, $00
-        .byte   $FF, $FF, $FF, $FF, $00, $00, $00, $00, $F0, $DE, $BC, $9A, $00, $00, $00, $00
-        ; 64-bit divide by 0
-        .byte   $82, $01
-        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE, $EF, $CD, $AB, $89, $67, $45, $23, $01
-        .byte   $00, $00, $00, $00, $00, $00, $00, $00
-        .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $10, $32, $54, $76, $98, $BA, $DC, $FE
-        ; 16-bit overflow: the high half equal to B
-        .byte   $80, $02
-        .byte   $01, $00, $CD, $AB, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
-        .byte   $CD, $AB, $96, $96, $96, $96, $96, $96
-        .byte   $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        ; 32-bit overflow
-        .byte   $81, $02
-        .byte   $00, $00, $00, $00, $22, $43, $65, $87, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
-        .byte   $21, $43, $65, $87, $5A, $5A, $5A, $5A
-        .byte   $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        ; 64-bit overflow
-        .byte   $82, $02
+        ; 5: 64-bit overflow
+        .byte   $82, $02, $00
         .byte   $00, $00, $00, $00, $00, $00, $00, $00, $88, $96, $A5, $B4, $C3, $D2, $E1, $F0
         .byte   $87, $96, $A5, $B4, $C3, $D2, $E1, $F0
         .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 6: 64-bit divide after it: OVF cleared
+        .byte   $82, $00, $00
+        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE, $EF, $CD, $AB, $89, $67, $45, $23, $01
+        .byte   $87, $96, $A5, $B4, $C3, $D2, $E1, $F0
+        .byte   $5C, $80, $29, $41, $2A, $8D, $35, $01, $8C, $99, $EF, $5C, $0D, $1B, $17, $8A
+        ; 7: 32-bit overflow
+        .byte   $81, $02, $00
+        .byte   $00, $00, $00, $00, $22, $43, $65, $87, $5A, $5A, $5A, $5A, $5A, $5A, $5A, $5A
+        .byte   $21, $43, $65, $87, $5A, $5A, $5A, $5A
+        .byte   $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 8: 32-bit divide after it: OVF cleared
+        .byte   $81, $00, $00
+        .byte   $F0, $DE, $BC, $9A, $78, $56, $34, $12, $A5, $A5, $A5, $A5, $A5, $A5, $A5, $A5
+        .byte   $21, $43, $65, $87, $5A, $5A, $5A, $5A
+        .byte   $22, $90, $6B, $22, $00, $00, $00, $00, $8E, $64, $BC, $38, $00, $00, $00, $00
+        ; 9: 16-bit overflow: the high half equal to B
+        .byte   $80, $02, $00
+        .byte   $01, $00, $CD, $AB, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $CD, $AB, $96, $96, $96, $96, $96, $96
+        .byte   $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 10: 16-bit divide after it: OVF cleared
+        .byte   $80, $00, $00
+        .byte   $78, $56, $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $CD, $AB, $96, $96, $96, $96, $96, $96
+        .byte   $20, $1B, $00, $00, $00, $00, $00, $00, $D8, $3D, $00, $00, $00, $00, $00, $00
+        ; 11: 16-bit divide by 0 (B's bytes past it not 0)
+        .byte   $80, $01, $00
+        .byte   $78, $56, $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $00, $00, $96, $96, $96, $96, $96, $96
+        .byte   $FF, $FF, $00, $00, $00, $00, $00, $00, $78, $56, $00, $00, $00, $00, $00, $00
+        ; 12: 16-bit multiply after it: DZ cleared
+        .byte   $00, $00, $00
+        .byte   $34, $12, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $02, $00, $96, $96, $96, $96, $96, $96
+        .byte   $68, $24, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        ; 13: 32-bit divide by 0
+        .byte   $81, $01, $00
+        .byte   $F0, $DE, $BC, $9A, $78, $56, $34, $12, $00, $00, $00, $00, $00, $00, $00, $00
+        .byte   $00, $00, $00, $00, $00, $00, $00, $00
+        .byte   $FF, $FF, $FF, $FF, $00, $00, $00, $00, $F0, $DE, $BC, $9A, $00, $00, $00, $00
+        ; 14: 64-bit divide by 0
+        .byte   $82, $01, $00
+        .byte   $10, $32, $54, $76, $98, $BA, $DC, $FE, $EF, $CD, $AB, $89, $67, $45, $23, $01
+        .byte   $00, $00, $00, $00, $00, $00, $00, $00
+        .byte   $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $10, $32, $54, $76, $98, $BA, $DC, $FE
+        ; 15: 16-bit divide, then B's $110 and $112-$117 written again: no start, the results kept
+        .byte   $80, $00, $80
+        .byte   $65, $87, $21, $43, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C, $3C
+        .byte   $A5, $C3, $96, $96, $96, $96, $96, $96
+        .byte   $D7, $57, $00, $00, $00, $00, $00, $00, $D2, $24, $00, $00, $00, $00, $00, $00
 MD_CASES = (* - md_cases) / MD_CASE
         .assert (* - md_cases) = MD_CASES * MD_CASE, error, "md_cases is whole cases"
 
