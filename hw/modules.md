@@ -204,7 +204,7 @@ and 3).
 | 0xA | sound, revision 3 (the device protocol; batch 4's) | a slot |
 | 0xB | USB, gamepads, game port and speaker; ID byte `$B2` (batch 5: the gamepads) | a slot |
 | 0xC | Disk II controller; ID byte `$C1` | a slot |
-| 0xD | the north bridge (registers); ID byte `$D5` (batch 2); `$D6` on the dual-816 card, revision 6 (2026-12-26) | the CPU card |
+| 0xD | the north bridge (registers); ID byte `$D5` (batch 2); `$D6` on the dual-816 card, revision 6 (2026-12-26); `$D7`, revision 7, revision 6 with the multiplier and divider (2026-12-31, from kit `oo2/0.17`) | the CPU card |
 | 0xE | Console (the front panel); ID byte `$E2` (batch 5: 24-bit addresses) | a slot |
 | 0xF | reserved: the idle bus's ID, the value PS0-PS3's pull-ups give a cycle no master drives; never a card's (B6). Once the clock's, which moved onto the CPU card, 2026-10-30 | |
 | none | the RAM card, 16 MB, by address: `$000000-$EFFFFF` for the CPU, the top megabyte by /TOPRAM; eight 1M × 16 3.3 V SRAMs, 8 ns, behind translators on the 5 V bus ([design.md](design.md#the-ram-card)). **Superseded 2026-12-26:** on the dual-816 card the same parts are on the CPU card ([design.md](design.md#the-ram-on-the-dual-816-card)); the row stays for the frozen kits | a slot |

@@ -204,8 +204,8 @@ are [design.md's](design.md#wait-states-and-the-read-budget). With 8 slots (abou
   and OODOS 2.x count time from it alone: a delay loop's count, the cycles that stand for a millisecond or a frame.
 - **The emulator's clock is the machine file's `clock` lines** ([design.md](design.md#the-machine-files-clock-lines)),
   not a constant in the code.
-- **No clock figure is written as a number elsewhere.** The OO-1's `tools/clock_literals.py` enforced that; it is to
-  port with the ROM ([PORTS.md](../PORTS.md)).
+- **No clock figure is written as a number elsewhere.** The OO-1's `tools/clock_literals.py` enforced that; it has
+  not been ported ([PORTS.md](../PORTS.md)): `tools/` here holds `make_kit.py` alone, so nothing checks the rule.
 - **Unchanged:** Apple IIe mode's 1.0205 MHz, the IIe's 17,030 cycles a frame, and the ES5503's own clock, which is
   the chip's, as on the IIgs, not the CPU's.
 
