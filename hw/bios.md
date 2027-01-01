@@ -24,7 +24,11 @@ back at `$B2`, whose Caps Lock is now its firmware's feature (firmware 1.1, LOCK
 revision or later ([decision 37](#bios-011-usb-fw)); the kit is `oo2/0.11`. BIOS 0.12 fixes the monitor's dump,
 which started again from `000000` after a dump to `FFFFFF` ([decision 41](#bios-012-dump-wrap)); the kit is `oo2/0.12`.
 BIOS 0.13 is 0.12's code, for a kit whose machine file has the OO-AP's line ([decision 43](#bios-013-ooap)); the kit
-is `oo2/0.13`.
+is `oo2/0.13`. BIOS 0.14 and 0.15 are the same code again, for the USB card's firmware 1.2 and the video card's
+firmware 1.1 in the machine file ([decisions 44](#bios-014-usb-fw12) and [45](#bios-015-video-fw11)); the kits are
+`oo2/0.14` and `oo2/0.15`. BIOS 0.16 is for the dual-816 CPU card ([decision 46](#bios-016-dual-816)); the kit is
+`oo2/0.16`. BIOS 0.17, the version `bios.inc` has now, takes the north bridge's revision 7
+([decision 47](#bios-017-nb-rev7)); the kit is `oo2/0.17`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -438,7 +442,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS 0.13", on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS" and its version (`bios.inc`'s `BIOS_TITLE`: "OO-2 BIOS 0.17" now), on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name (by its type and a revision at least the ROM's, decision 38). A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
@@ -509,7 +513,7 @@ banner, that a key skips it to the monitor, and that the call carries a pointer 
 What it left to the ROM is marked **PROPOSED** below, each with its reason. The OO-1's ROM is the precedent: it booted
 `/BOOT.BIN` (OOLDR) the same way, mounted as unit 1 and read by DMA, after its splash, a key meaning the monitor.
 
-**The order,** the reset's boot steps 11-13 ([the boot](#the-boot)):
+**The order,** the reset's boot steps 10-13 ([the boot](#the-boot)):
 
 1. The banner, then the card table, printed.
 2. **`BOOT.BIN` found** (`boot_find`): the card checked as `B` checks it (its module, a card present, started up);
@@ -702,7 +706,7 @@ design.md's ["Boot splash"](design.md#boot-splash), the ROM's side (`cards.s`'s 
 unchanged (`splashgen.py` rebuilds it byte for byte). `splash.s` puts it at the start of flash page 8; the rest of the
 page is erased. The emulator's `dpvideo` reads the same layout (its `raster::Splash`), so there is no format question.
 
-**How the ROM starts it,** at the end of `video_init` (boot step 8), once the console's screen is up and before the
+**How the ROM starts it,** at the end of `video_init` (boot step 9), once the console's screen is up and before the
 banner, by design.md's four steps:
 
 1. READY: `video_init` has waited for it already.
@@ -956,7 +960,8 @@ the pages, the sums, the figures, the times, the tests). What the BIOS keeps for
 - **The splash** may still be playing when they start: stage 0 resets the video card.
 - **The flash update** writes pages 6-7 whole, so a diagnostics build can be tried by `W` without rewriting the BIOS
   (its sums then disagree with page 7's table only if the BIOS's pages change too).
-- **The jump table** is still PROVISIONAL.
+- **The jump table:** `BIOS_DIAG` is one of the five entries frozen at OODOS 2.0 since BIOS 0.7; the rest are still
+  PROVISIONAL ([the jump table](#the-jump-table)).
 - **Pages:** 11-31 are free.
 - **Stage 10** (BIOS 0.4) drives the sound card itself, by the protocol; stage 0 resets it with the other protocol
   cards, so a splash's sound still playing stops.

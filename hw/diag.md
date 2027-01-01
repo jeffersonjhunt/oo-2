@@ -435,7 +435,8 @@ The plan above is at the level of what each stage checks. Left for later, each w
    content): the ROM work's, on batch 4's registers and commands. **R2b** built video's V1 and V2 and the protocol's
    P1-P7; **BIOS 0.4** built sound's (P5's four parts, S1, and stage 14's I4 tones:
    [above](#as-built-bios-04-stage-10)). Left are the video card's test card, the OO-AP's FADD, FMUL, FTOA and JOB
-   (no model yet), and stage 14's mouse, gamepads, paddles' buttons and joysticks; and for sound, beyond the plan, the
+   (not written: stage 11 runs the protocol's common tests and says its class's own are "NOT YET WRITTEN"; the
+   emulator's model of the card has been in the machine file since BIOS 0.13), and stage 14's mouse, gamepads, paddles' buttons and joysticks; and for sound, beyond the plan, the
    OO-1's other S-tests (the SIDs' and the ES5503's outputs heard through the card's LEVELS, the store's speed) if
    the owner wants them.
 2. **The ROM's side:** **built at R2b** ([above](#the-entry)): the entry in the fixed page, the monitor's `T`, the
