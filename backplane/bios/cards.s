@@ -400,7 +400,7 @@ splash_poll:
         lda     snd_on
         and     #<~SND_BOOT
         sta     snd_on
-        SCALL   c_bfree                ; (the same: 82 KB of the card's 8 MB held)
+        SCALL   c_bfree                ; (the same: 82 KB of the card's store held)
 @done:  rtl
 
 ; --- Apple IIe mode: the launcher ---------------------------------------------------------------------------------
