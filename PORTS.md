@@ -61,7 +61,8 @@ Each line has one of three notes:
 
 - **Video,** `hw/video-rev2.md` (2 MB private memory, the 64 KB aperture, layers), `hw/video640.md`,
   `hw/sprites640.md`: **as-is** for the register model, **redesign** for the aperture if the CPU reaches card memory
-  directly. **Ported 2026-12-02.**
+  directly. **Ported 2026-12-02;** the three files were removed the same day, when the spec's batches 4 and 5
+  rewrote the card in [hw/design.md, "Video"](hw/design.md#video).
 - **Video hardware,** `hw/video-card-hw.md` (the FPGA, SDRAM, the DAC, the Si5351A) and `hw/video/` (KiCad, the
   pin maps, the FPGA constraints, the generators): **as-is**, a card that has not been built yet. **Ported 2026-12-02.**
 - **Sound,** `hw/design.md`, "Sound card revision 3" (a device: an RP2350 with firmware, DMA and commands, the
@@ -97,7 +98,8 @@ Each line has one of three notes:
   sound card's firmware's).
 - `backplane/bios/demo/` and `demo.s`: **OO-1 only**, the video demo.
 - The diagnostics (`diag*.s`, `diag*.inc`, `hw/diag.md`) and `backplane/oohw/`: **redesign**, per card, from the
-  same plan. **`hw/diag.md` ported 2026-12-02;** the sources stay behind for the ROM work.
+  same plan. **`hw/diag.md` ported 2026-12-02;** the sources stay behind for the ROM work. The OO-2's own
+  diagnostics are `backplane/bios/diag6.s`, `diag7.s` and `diag.inc` (BIOS 0.3, 2026-12-03).
 - `machine/backplane.machine`: **redesign**, as a new `oo-2.machine` for ooe-6502, with its clock as config.
   **Done 2026-12-03:** [`machine/oo-2.machine`](machine/oo-2.machine), in the kit `oo2/0.1`.
 - `tools/clock_literals.py`: **as-is**, the rule that the clock is one constant.
