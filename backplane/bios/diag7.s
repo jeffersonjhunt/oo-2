@@ -986,7 +986,7 @@ parts:      .word   .loword(vp0), .loword(vp1), .loword(vp2)
 vp0:        .byte   "VIDEO_T_MEMORY (CARD MEMORY)", 0
 vp1:        .byte   "VIDEO_T_LINES (THE LINE BUFFERS, THE PALETTE)", 0
 vp2:        .byte   "VIDEO_T_DRAW (THE DRAW ENGINE)", 0
-sp0:        .byte   "SOUND_T_STORE (THE STORE, 8 MB)", 0
+sp0:        .byte   "SOUND_T_STORE (THE STORE)", 0
 sp1:        .byte   "SOUND_T_WAVE (THE ES5503'S WAVE RAM)", 0
 sp2:        .byte   "SOUND_T_SIDS (THE SIDS)", 0
 sp3:        .byte   "SOUND_T_CODEC (THE CODEC'S LOOP)", 0
