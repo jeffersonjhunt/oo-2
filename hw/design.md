@@ -109,7 +109,8 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > that moves or draws pixels is a command); and the sound card's firmware 1.1 plays **a sample of any length whole**
 > ([long samples](#long-samples), oo-2 issue 67). Nothing existing changes: every command, register and value keeps
 > its meaning, and the additions sit in reserved space. The details the issues left open (the records' layouts,
-> the feature bits, the clipping rules) are **proposed**, marked so, for the owner to confirm.
+> the feature bits, the clipping rules) were proposed, and were decided 2027-01-01 (the owner, "all as recommended",
+> on oo-2 pull requests 79 and 80); OODOS 2.19 freezes SCOLS's arguments.
 > The frozen kits `oo2/0.1` to `oo2/0.17` keep 8 MB, the video firmware 1.1 and the sound firmware 1.0; the
 > additions come with kit `oo2/0.18`.
 
@@ -3508,7 +3509,7 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 6 | WIDE256 | [bitmap 256's WIDE](#bitmap-256-wide) (oo-2 issue 36): CONFIG bit 3 on bitmap 256 shows 320 pixels across, doubled to 640. Firmware 1.1 on. (Not byte 0's WIDE, which is DP_DATA's words) |
 | 7 | BANK | [BANK surfaces](#bank-surfaces) (oo-2 issue 36): MEM_ALLOC's and SURF_ALLOC's flags bit 2, the surface held at a 64 KB bank's start of the aperture. Firmware 1.1 on |
 
-*Byte 3* (firmware 1.2 on; byte 2 is full). *Proposed:* this bit:
+*Byte 3* (firmware 1.2 on; byte 2 is full). *Decided 2027-01-01 (the owner):* this bit:
 
 | Bit | Name | Meaning |
 |---|---|---|
@@ -3571,8 +3572,9 @@ columns from card memory,** so a frame's walls are one DMA upload of the list an
 a column (about 320 a frame, some 4.5 ms of commands); general for any ray-cast or sprite-scaling game, not shaped
 for one (the owner: "make sure everything we add to OOGS is useful to most games, not just DOOM or Wolf"); the pixel
 rule OOGS G5's; sprite runs (a part of a column only) in the same command; its own feature bit in DP_FEATURES's byte
-3. The video firmware 1.2's feature **SCOLS** (DP_FEATURES's byte 3 bit 0). ***Proposed,*** for the owner to confirm:
-the command's arguments, the entry's layout, the placement by the host, the clipping, KEY and CMAP, and the reply.
+3. The video firmware 1.2's feature **SCOLS** (DP_FEATURES's byte 3 bit 0). *Decided 2027-01-01 (the owner, "all as
+recommended", on oo-2 pull requests 79 and 80):* the command's arguments, the entry's layout, the placement by the
+host, the clipping, KEY and CMAP, and the reply, as below. OODOS 2.19 freezes SCOLS's arguments.
 
 **SCOLS (`$45`)**, its arguments (26 bytes):
 
@@ -3583,12 +3585,16 @@ the command's arguments, the entry's layout, the placement by the host, the clip
 | +4-5 | the list: any handle, filled by MEM_WRITE |
 | +6-9 | the list's first entry, an offset into it |
 | +10-11 | *n*, the entries |
-| +12-13, +14-15 | the view's top left in the destination: x, y |
+| +12-13, +14-15 | the view's top left in the destination: x, y, unsigned |
 | +16-17, +18-19 | the view's width and height: nothing is drawn outside it |
 | +20-21 | *N*, the texels a column, 1-256 (64 for 64 × 64 wall textures) |
 | +22 | flags: bit 0 KEY, a texel equal to the key is not drawn; bit 1 CMAP, each texel is looked up in the colormap; bits 7-2 reserved, 0 |
 | +23 | the key, with KEY |
 | +24-25 | the colormap, with CMAP: a handle of at least 256 bytes, byte *i* the pixel for texel *i* |
+
+A handle's size, here the texture's, the list's and the colormap's, is the size the card gave it: MEM_ALLOC's reply,
+the request rounded up to the card's unit (a surface's likewise, which may be a little over SURF_ALLOC's pitch ×
+height). *Settled with the emulator's kit `oo2/0.18` (ooe-6502 pull request 186).*
 
 **An entry** (16 bytes, little-endian; the list's entries one after another):
 
@@ -3618,7 +3624,8 @@ colormap); with CMAP the texel's pixel is the colormap's byte for it.
   end, or a colormap under 256 bytes (`E_RANGE`); *N* of 0 or over 256, or a reserved flag (`E_PARAM`).
 - **Skipped, the rest drawn:** an entry whose TEX + T1 runs past the texture's end, or whose T0 is over T1 or T1 over
   *N*. **The reply** counts them: +0-1 the entries drawn, +2-3 those skipped. An entry with W or H 0, T0 equal to T1,
-  or wholly outside the view draws nothing and counts as drawn.
+  or wholly outside the view draws nothing and counts as drawn; a bad entry is skipped, and counted so, even if it
+  would draw nothing (kit `oo2/0.18`).
 - **The handles' rules hold:** SCOLS naming its destination hands it to the card, as every draw command does
   ([the surface contract](#surfaces-and-the-aperture)); the list and the texture may be rewritten once the reply has
   come, or a program keeps two lists and alternates. VSYNC before it draws it in the blank.
@@ -3934,8 +3941,9 @@ pieces with the CPU free between them, so no tick is lost.
 
 *Decided (oo-2 issue 67, requested by One Off Doom and filed on the owner's word, 2026-12-28; in the train the owner
 agreed on 2027-01-01):* a sample plays whole however long it is, up to what the store holds, and the book says what
-the longest is. The sound firmware 1.1's feature **LONG** (DP_FEATURES's byte 3 bit 5). ***Proposed,*** for the
-owner to confirm: the bit and the version, and that the store is the only limit.
+the longest is. The sound firmware 1.1's feature **LONG** (DP_FEATURES's byte 3 bit 5). *Decided 2027-01-01 (the
+owner, "all as recommended", on oo-2 pull requests 79 and 80):* the bit and the version, and that the store is the
+only limit.
 
 - **Where 32 KB came from.** The ES5503 plays from a wavetable of 256 bytes to 32 KB, a power of two, and loops only
   a whole table ([why the mixer](#mod-playback)). A sample goes into wave RAM as one table when a voice needs it, so a
@@ -3943,9 +3951,11 @@ owner to confirm: the bit and the version, and that the store is the only limit.
   the kits `oo2/0.1` to `oo2/0.17`) plays its first 32 KB. The book set no limit (SAMPLE_LOAD's length is 32 bits):
   this says what it meant.
 - **Firmware 1.1 plays it whole:** a one-shot to its last byte, and a looped sample from its start and then its loop,
-  loop start to loop end, each of any length. It sounds as a short sample does (its rate, PLAY's pitch offset, the
-  volume, the pan and the envelope; effects' or music's level on the same channels), and it is one voice, as any
-  sample is. VOICE_DONE comes at its end, at the time its length and rate give.
+  loop start to loop end, each of any length. The loop end is exclusive (kit `oo2/0.18`): a looped sample plays from
+  its start to just before its loop end, then from its loop start to just before its loop end again and again, and
+  its bytes from the loop end to its length never play. It sounds as a short sample does (its rate, PLAY's pitch
+  offset, the volume, the pan and the envelope; effects' or music's level on the same channels), and it is one voice,
+  as any sample is. VOICE_DONE comes at its end, at the time its length and rate give.
 - **How is the card's:** the firmware chains tables on the voice's oscillators, refilling wave RAM from the store as
   the sample plays, or plays it through the digital path's mixer as MOD's samples are; either meets this. A sample of
   32 KB or less plays as before, from one table, and a long one needs room in wave RAM for its tables as any sample
@@ -3993,7 +4003,7 @@ first), so revision 3's "+3" is "+0" here.
 | `$24` | TUNE_RESUME | none | none |
 | `$25` | TUNE_STATUS | none | 18 bytes ([below](#the-replies-results)) |
 | `$26` | TUNE_INFO | +0-1 a tune | 104 bytes: the header's fields and its three strings |
-| `$30` | SAMPLE_LOAD | +0-1 a handle; +2-5 the length; +6 flags: bit 0 8-bit signed (else unsigned, as the ES5503 wants), bit 1 `$00` bytes kept as stop markers (else made `$01`); +7 reserved, 0; +8-9 the rate it was recorded at, in Hz; +10-13 a loop start; +14-17 a loop end (0: none) | none; a transfer opens |
+| `$30` | SAMPLE_LOAD | +0-1 a handle; +2-5 the length; +6 flags: bit 0 8-bit signed (else unsigned, as the ES5503 wants), bit 1 `$00` bytes kept as stop markers (else made `$01`); +7 reserved, 0; +8-9 the rate it was recorded at, in Hz; +10-13 a loop start; +14-17 a loop end, exclusive (0: none) | none; a transfer opens |
 | `$31` | EFFECT_DEF | +0 an effect (0-255); +1 its kind (0 a SID effect, 1 a sample); +2… its definition ([below](#the-sound-banks-definitions)) | none |
 | `$32` | EFFECT_LOAD | +0 the first effect; +1-4 the table's length | none; a transfer opens for a table of definitions, many at once |
 | `$33` | PLAY | +0 the effect; +1 the volume (0-255); +2 the pan (0 left, 128 centre, 255 right); +3 the priority (0-3); +4-5 a pitch offset in cents (signed); +6 the chip: 0 any, 1 a SID, 2 the ES5503 | +0 a voice (1-255) |
