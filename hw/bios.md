@@ -27,8 +27,10 @@ BIOS 0.13 is 0.12's code, for a kit whose machine file has the OO-AP's line ([de
 is `oo2/0.13`. BIOS 0.14 and 0.15 are the same code again, for the USB card's firmware 1.2 and the video card's
 firmware 1.1 in the machine file ([decisions 44](#bios-014-usb-fw12) and [45](#bios-015-video-fw11)); the kits are
 `oo2/0.14` and `oo2/0.15`. BIOS 0.16 is for the dual-816 CPU card ([decision 46](#bios-016-dual-816)); the kit is
-`oo2/0.16`. BIOS 0.17, the version `bios.inc` has now, takes the north bridge's revision 7
-([decision 47](#bios-017-nb-rev7)); the kit is `oo2/0.17`.
+`oo2/0.16`. BIOS 0.17 takes the north bridge's revision 7
+([decision 47](#bios-017-nb-rev7)); the kit is `oo2/0.17`. BIOS 0.18, the version `bios.inc` has now, is for the video
+card's firmware 1.2 and the sound card's 1.1, both cards with 32 MB, in the machine file
+([decision 48](#bios-018-cards-32mb)); the kit is `oo2/0.18`.
 
 The owner's decisions for R0 and R1 (2026-12-03):
 
@@ -258,6 +260,14 @@ picture doubled to fill the screen):
 
     The banner says "OO-2 BIOS 0.17". `oo2/0.1` to `oo2/0.16` stay as they are.
 
+<a id="bios-018-cards-32mb"></a>BIOS 0.18's (ooe-6502 issue 185; the cards' 32 MB and the video firmware 1.2, the
+owner, 2027-01-01, [design.md](design.md#scaled-columns)):
+
+48. **The cards' firmware and memory in the machine file:** the `dpvideo` line is `fw=1.2 mem=32` (SCOLS) and the
+    `dpsound` line `fw=1.1 mem=32` (long samples), so the kit is `oo2/0.18`. The ROM's one change: the diagnostics'
+    sound self-test names its store "SOUND_T_STORE (THE STORE)", without a size, which is right on every kit (the
+    owner, 2027-01-01). The banner says "OO-2 BIOS 0.18". `oo2/0.1` to `oo2/0.17` stay as they are.
+
 ## The build
 
 `make -C backplane/bios` builds, from `core.s`, `monitor.s`, `boot.s`, `flash.s`, `cards.s`, `sd.s`, `splash.s`,
@@ -442,7 +452,7 @@ its page's slot.
      [its sound](#the-splashs-sound).
 
    If any of this fails, the BIOS says why on COM1 and goes on without the screen (or without the splash).
-10. **The banner,** "OO-2 BIOS" and its version (`bios.inc`'s `BIOS_TITLE`: "OO-2 BIOS 0.17" now), on COM1 and the screen (behind the splash, until it ends).
+10. **The banner,** "OO-2 BIOS" and its version (`bios.inc`'s `BIOS_TITLE`: "OO-2 BIOS 0.18" now), on COM1 and the screen (behind the splash, until it ends).
 11. **The card table** (page 2): modules 0-14 probed by their ID bytes at `+$07F` (`$FF` is an empty slot). Each card
     gets its module, its ID and its name (by its type and a revision at least the ROM's, decision 38). A protocol card (DP_MAGIC at `+$080`) also gets its class, its firmware
     version and its memory in 64 KB units.
