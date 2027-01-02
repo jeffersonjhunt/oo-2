@@ -102,13 +102,14 @@ The diagnostics, all in the ROM, are planned in [diag.md](diag.md).
 > blockers", agreed by the owner the same day, from the OOGS work packet, oocs issue 33):** the video and sound cards
 > have **32 MB** of card memory, DP_MEMSIZE 512 (oo-2 issues 39 and 51: the owner, 2026-12-21, "just push it to
 > 32mb", and 2026-12-23, "sound card to 32 MB"); DMA is the stated bulk path to the video card
-> ([which path for what](#which-path-for-what), oo-2 issue 40); the video card's firmware 1.2 adds **the pixel
-> port and the colormap port** ([the pixel ports](#the-pixel-ports), oo-2 issue 41) and **SCOLS, the scaled-column
-> list** ([scaled columns](#scaled-columns), oo-2 issue 42, in the shape the owner decided on 2026-12-25), each with a
-> bit in DP_FEATURES's byte 3; and the sound card's firmware 1.1 plays **a sample of any length whole**
+> ([which path for what](#which-path-for-what), oo-2 issue 40); the video card's firmware 1.2 adds **SCOLS, the
+> scaled-column list** ([scaled columns](#scaled-columns), oo-2 issue 42, in the shape the owner decided on
+> 2026-12-25), with a bit in DP_FEATURES's byte 3, and it adds no registers: the pixel ports of oo-2 issue 41 are
+> dropped, SCOLS replacing them (the owner, 2027-01-01: registers are only the display's settings, and everything
+> that moves or draws pixels is a command); and the sound card's firmware 1.1 plays **a sample of any length whole**
 > ([long samples](#long-samples), oo-2 issue 67). Nothing existing changes: every command, register and value keeps
-> its meaning, and the additions sit in reserved space. The details the issues left open (the registers' offsets,
-> the records' layouts, the feature bits, the clipping rules) are **proposed**, marked so, for the owner to confirm.
+> its meaning, and the additions sit in reserved space. The details the issues left open (the records' layouts,
+> the feature bits, the clipping rules) are **proposed**, marked so, for the owner to confirm.
 > The frozen kits `oo2/0.1` to `oo2/0.17` keep 8 MB, the video firmware 1.1 and the sound firmware 1.0; the
 > additions come with kit `oo2/0.18`.
 
@@ -2579,11 +2580,11 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 |---|---|---|---|---|
 | `$00` | CTRL | read/write | bit 0 the display on; bit 1 layer 0 on; bit 2 layer 1 on; bit 3 the sprites on | no |
 | `$01` | BORDER | read/write | the border's colour, a palette index | no |
-| `$02-$03` | PORTCM | read/write | [the pixel ports](#the-pixel-ports) (firmware 1.2): the colormap port's colormap, a handle of at least 256 bytes; 0 none. Reserved before firmware 1.2, as in revision 2 | no |
+| `$02-$03` | | | reserved (revision 2's too) | |
 | `$04` | IEN | read/write | bit 0 vertical blank, bit 1 the line LINE, bit 2 a sprite collision | |
 | `$05` | ISR | read; write 1 to clear | the same bits, pending, each set whether IEN has it or not. While ISR AND IEN isn't 0, DP_ISR's OWN is set and the card interrupts | |
 | `$06-$07` | LINE | read/write | write: the line interrupt's line, 16 bits (VTOTAL or more never matches); read: the line drawn | no |
-| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)), or the pointer's loaded shape can't be shown ([the pointer](#the-mouse-pointer)); bit 5 PORTBAD, a write to PORT or PORTMAP was dropped because PORTSURF or PORTCM can't be used ([the pixel ports](#the-pixel-ports), firmware 1.2); bit 4 reserved, 0; bits 3-0 COLL, the collision groups in the last collision | |
+| `$08` | STATUS | read | bit 7 VBLANK, in vertical blank; bit 6 SURFBAD, a handle latched at the last vertical blank shows nothing ([above](#card-memory-and-surfaces)), or a text layer's shape is out of range ([its cells](#the-text-layers-cells)), or the pointer's loaded shape can't be shown ([the pointer](#the-mouse-pointer)); bits 3-0 COLL, the collision groups in the last collision | |
 | `$09` | SPLASH | read/write | bit 0: play the boot splash from SPLASHSRC's handle; it clears itself when the splash ends ([the splash](#boot-splash)) | at the next vertical blank |
 | `$0A-$0B` | PAL | read/write | the palette's handle | yes |
 | `$0C-$0D` | SPRTAB | read/write | the sprite table's handle | yes |
@@ -2598,17 +2599,14 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$36` | PTRHOTX | read/write | the hotspot in the loaded shape: X | yes |
 | `$37` | PTRHOTY | read/write | Y | yes |
 | `$38-$39` | PTRIMG | read/write | the loaded shape's handle; 0 the card's default arrow | yes |
-| `$3A-$3B` | PORTSURF | read/write | [the pixel ports](#the-pixel-ports) (firmware 1.2): their surface, a handle (an I8 surface); 0 none | no |
-| `$3C-$3D` | PORT | write | each byte written, at either offset, a pixel: written at (PORTX, PORTY), then the position steps; so a 16-bit store writes two, the low byte's first. Reads 0 | no |
-| `$3E-$3F` | PORTMAP | write | each byte written a texel index: its entry in PORTCM's colormap written as PORT's pixel would be, then the position steps. Reads 0 | no |
+| `$3A-$3F` | | | reserved: with `$30-$39`, revision 2's slots (SLOT0-SLOT3), its port (PADDR, PDATA, PSTEP, PCTL) and MEMSIZE, gone | |
 | `$40-$41` | SPRIMG | read/write | the sprite images' handle: an entry's image is an offset into it | yes |
 | `$42-$43` | SPLASHSRC | read/write | the boot splash's handle | with SPLASH |
 | `$44-$45` | APBASE | read | where [the aperture's](#the-aperture) run starts in card memory, in 64 KB units; `$FFFF` on a card that maps the aperture by pages | |
 | `$46-$47` | SCREEN | read/write | [the screen mode](#screen-modes): an index into the card's list; 0 at reset | yes |
 | `$48-$49` | MODES | read | the entries in the list: 2 on this card | |
 | `$4A-$4B` | MODESEL | read/write | the entry MODEINFO shows | no |
-| `$4C-$4D` | PORTX | read/write | [the pixel ports](#the-pixel-ports) (firmware 1.2): the next pixel's X in PORTSURF's surface, 16 bits; read, where the port is now | no |
-| `$4E-$4F` | PORTY | read/write | its Y, 16 bits | no |
+| `$4C-$4F` | | | reserved | |
 | `$50-$6F` | MODEINFO | read | the entry MODESEL names: [a mode's entry](#a-modes-entry) | |
 | `$70` | CURCTL | read/write | [the text cursor](#the-text-cursor): bit 0 SHOW, bit 1 LAYER, bit 2 OWNCOL | yes |
 | `$71` | CURBLINK | read/write | the cursor's blink: 0 steady, else its half-period in frames | yes |
@@ -2617,8 +2615,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 | `$74-$75` | CURX | read/write | its column, 16 bits | yes |
 | `$76-$77` | CURY | read/write | its row, 16 bits | yes |
 | `$78` | CURCOL | read/write | its colour with OWNCOL, a palette index | yes |
-| `$79` | PORTCTL | read/write | [the pixel ports](#the-pixel-ports) (firmware 1.2): bit 0 DOWN, each pixel written steps PORTY (else PORTX); bits 7-1 reserved, 0 | no |
-| `$7A-$7E` | | | reserved | |
+| `$79-$7E` | | | reserved | |
 | `$7F` | ID | read | `$93` | |
 
 **A layer's registers** (layer 0 at `$10`, layer 1 at `$20`):
@@ -2653,11 +2650,6 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 - **Added for the mouse pointer** (oo-2 issue 29): PTRCTL, PTRPAL, PTRX, PTRY, PTRHOTX, PTRHOTY and PTRIMG, in what
   was the card's reserved `$30-$39` (revision 2's slots and port, gone), under DP_FEATURES's POINTER; 0 in each is the
   pointer hidden, its shape the card's default arrow ([the mouse pointer](#the-mouse-pointer)).
-- **Added for the pixel ports** (oo-2 issue 41, firmware 1.2): PORTCM, PORTSURF, PORT, PORTMAP, PORTX, PORTY and
-  PORTCTL, in what was the card's reserved `$02-$03`, `$3A-$3F` (revision 2's slots and port, gone), `$4C-$4F` and
-  `$79`, under DP_FEATURES's PORT; 0 in each is the ports naming no surface, so nothing is written
-  ([the pixel ports](#the-pixel-ports)). *Proposed:* these offsets, nearly the last free ones in the card's 128
-  bytes (`$7A` is left; `$7B-$7E` are kept for [a card's firmware version](#a-cards-firmware-version-and-features)).
 - **Latching.** The handle registers, the scroll registers, a text layer's CELLW, CELLH, COLS, ROWS, COLSHI and ROWSHI,
   SCREEN, (oo-2 issue 23) the cursor's registers and (oo-2 issue 29) the pointer's take effect at the next vertical
   blank (the start of the mode's line HEIGHT, 480 at 640×480), so one write flips between buffers without tearing;
@@ -2674,7 +2666,6 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 `VIDEO_SPRIMG`, `VIDEO_SPLASHSRC`, `VIDEO_APBASE`, `VIDEO_SCREEN`, `VIDEO_MODES`, `VIDEO_MODESEL`, `VIDEO_MODEINFO`,
 `VIDEO_CURCTL`, `VIDEO_CURBLINK`, `VIDEO_CURTOP`, `VIDEO_CURBOT`, `VIDEO_CURX`, `VIDEO_CURY`, `VIDEO_CURCOL`,
 `VIDEO_PTRCTL`, `VIDEO_PTRPAL`, `VIDEO_PTRX`, `VIDEO_PTRY`, `VIDEO_PTRHOTX`, `VIDEO_PTRHOTY`, `VIDEO_PTRIMG`,
-`VIDEO_PORTCM`, `VIDEO_PORTSURF`, `VIDEO_PORT`, `VIDEO_PORTMAP`, `VIDEO_PORTX`, `VIDEO_PORTY`, `VIDEO_PORTCTL`,
 `VIDEO_ID`; a mode's entry's fields `VIDEO_MI_WIDTH`, `VIDEO_MI_HEIGHT`, `VIDEO_MI_REFRESH`, `VIDEO_MI_HTOTAL`,
 `VIDEO_MI_VTOTAL`, `VIDEO_MI_PCLK`, `VIDEO_MI_FLAGS`, `VIDEO_MI_SPRWRAP`, `VIDEO_MI_DIRECT`, `VIDEO_MI_SPRITES`,
 `VIDEO_MI_SPRDIRECT`, `VIDEO_MI_FETCHES`, with `VIDEO_MI_SIZE` bytes; the layers `VIDEO_L0` and `VIDEO_L1`, with
@@ -2688,7 +2679,7 @@ value when its high byte is written, the protocol's rule, so a 16-bit store fits
 `VIDEO_TILE8BPP`, `VIDEO_MAP_W64`, `VIDEO_MAP_H64`, `VIDEO_BLINK`, `VIDEO_TEXT80B` and `VIDEO_WIDE`; `VIDEO_IRQ_VBLANK`,
 `VIDEO_IRQ_LINE`, `VIDEO_IRQ_COLLIDE`, `VIDEO_IRQ_ALL`; `VIDEO_ST_VBLANK`, `VIDEO_ST_SURFBAD`; `VIDEO_SPLASH_ON`;
 `VIDEO_SPR_FULL`, `VIDEO_SPRX_FULL`; CURCTL's `VIDEO_CUR_SHOW`, `VIDEO_CUR_L1` and `VIDEO_CUR_OWNCOL`; PTRCTL's
-`VIDEO_PTR_SHOW`; PORTCTL's `VIDEO_PORT_DOWN`; STATUS's `VIDEO_ST_PORTBAD`;
+`VIDEO_PTR_SHOW`;
 `VIDEO_VMODE_NATIVE`, `VIDEO_VMODE_SNES`; `VIDEO_APBASE_PAGED`; a mode's FLAGS `VIDEO_MF_HPOS` and `VIDEO_MF_VPOS`,
 and a sprite position's bits `VIDEO_SPR_POS`; the formats `VIDEO_FMT_I1`, `VIDEO_FMT_I4`, `VIDEO_FMT_I8`,
 `VIDEO_FMT_RGB444` and `VIDEO_DIRECT_T`; and the commands, flags, error and features below.
@@ -2956,7 +2947,7 @@ the cursor is hidden at reset.
 | `$74-$75` | CURX | read/write | the column, 16 bits, 0 at the layer's left (as COLS counts) | 0 |
 | `$76-$77` | CURY | read/write | the row, 16 bits, 0 at the layer's top (as ROWS counts) | 0 |
 | `$78` | CURCOL | read/write | with OWNCOL, its colour: a palette index, taken whole (PALOFS not added) | 0 |
-| `$79-$7E` | | | not the cursor's: `$79` is the pixel ports' PORTCTL (firmware 1.2), the rest reserved | |
+| `$79-$7E` | | | reserved | |
 
 - **The shape** is the lines CURTOP to CURBOT of the cell, both included, across the cell's whole shown width (CELLW,
   doubled for text 40). A block is 0 to CELLH less 1 (0 and 15 on today's 8×16 cell); an underline is the bottom
@@ -3517,13 +3508,12 @@ protocol's: `E_PARAM`, `E_HANDLE`, `E_RANGE`, `E_MEMORY`, `E_APERTURE`.
 | 6 | WIDE256 | [bitmap 256's WIDE](#bitmap-256-wide) (oo-2 issue 36): CONFIG bit 3 on bitmap 256 shows 320 pixels across, doubled to 640. Firmware 1.1 on. (Not byte 0's WIDE, which is DP_DATA's words) |
 | 7 | BANK | [BANK surfaces](#bank-surfaces) (oo-2 issue 36): MEM_ALLOC's and SURF_ALLOC's flags bit 2, the surface held at a 64 KB bank's start of the aperture. Firmware 1.1 on |
 
-*Byte 3* (firmware 1.2 on; byte 2 is full). *Proposed:* these two bits, in the order the owner put the work:
+*Byte 3* (firmware 1.2 on; byte 2 is full). *Proposed:* this bit:
 
 | Bit | Name | Meaning |
 |---|---|---|
-| 0 | PORT | [the pixel ports](#the-pixel-ports) (oo-2 issue 41): PORTCM, PORTSURF, PORT, PORTMAP, PORTX, PORTY and PORTCTL, and STATUS's PORTBAD |
-| 1 | SCOLS | [scaled columns](#scaled-columns) (oo-2 issue 42): the command SCOLS, `$45` |
-| 2-7 | | reserved, 0 |
+| 0 | SCOLS | [scaled columns](#scaled-columns) (oo-2 issue 42): the command SCOLS, `$45` |
+| 1-7 | | reserved, 0 |
 
 The protocol's byte 0 on this card: FWUPDATE, READ, WIDE, APERTURE and SELFTEST all set. Bitmap 640, direct 640 and the
 full-resolution sprites have no bit: they are part of `$93`'s definition, as the OO-1 made them part of revision 2's.
@@ -3536,11 +3526,10 @@ the version:
 |---|---|---|---|---|
 | **1.0** | `$01 $00` | `$3B` | `$00` | the card as the kits `oo2/0.1`-`oo2/0.14` model it (their `dpvideo` line has no `fw=`): DRAW, APPLE, MODES, CURSOR and POINTER |
 | **1.1** | `$01 $01` | `$FB` | `$00` | **WIDE256**, [bitmap 256's WIDE](#bitmap-256-wide) (the owner, 2026-12-20), and **BANK**, [BANK surfaces](#bank-surfaces) (2026-12-21), oo-2 issue 36; kits `oo2/0.15`-`oo2/0.17` |
-| **1.2** | `$01 $02` | `$FB` | `$03` | **PORT**, [the pixel ports](#the-pixel-ports) (oo-2 issue 41), and **SCOLS**, [scaled columns](#scaled-columns) (oo-2 issue 42), from the OOGS work packet (the owner, 2026-12-21 and 2026-12-25); kit `oo2/0.18` on, with the card's 32 MB |
+| **1.2** | `$01 $02` | `$FB` | `$01` | **SCOLS**, [scaled columns](#scaled-columns) (oo-2 issue 42), from the OOGS work packet (the owner, 2026-12-21 and 2026-12-25); kit `oo2/0.18` on, with the card's 32 MB |
 
-**What a program checks** for 1.2's additions: DP_FEATURES's byte 3 (`DP_FEATURES` + 3), bit 0 (`VIDEO_F3_PORT`)
-before it writes the port registers and bit 1 (`VIDEO_F3_SCOLS`) before it sends SCOLS; on a card without them the
-port's offsets are reserved (reads 0, writes ignored) and SCOLS is `E_UNKNOWN`. It reads DP_MEMSIZE, and MEM_INFO
+**What a program checks** for 1.2's addition: DP_FEATURES's byte 3 (`DP_FEATURES` + 3) bit 0 (`VIDEO_F3_SCOLS`)
+before it sends SCOLS; on a card without it SCOLS is `E_UNKNOWN`. It reads DP_MEMSIZE, and MEM_INFO
 for what is free, rather than taking 32 MB from the version; DP_FWVER is for showing. A card's memory and its
 firmware are separate things: the kits before `oo2/0.18` model 8 MB, and kit `oo2/0.18` 32 MB with firmware 1.2.
 
@@ -3550,7 +3539,7 @@ BLIT's flags `VIDEO_BL_AND`, `VIDEO_BL_OR`, `VIDEO_BL_XOR`, `VIDEO_BL_KEY`, `VID
 `VIDEO_TX_TRANSP` and `VIDEO_TX_WIDTH` (the width's bits); SELFTEST's `VIDEO_T_MEMORY`, `VIDEO_T_LINES`,
 `VIDEO_T_DRAW`; the error `VIDEO_E_FORMAT`; the features `VIDEO_F_DRAW`, `VIDEO_F_APPLE`, `VIDEO_F_SNES`,
 `VIDEO_F_MODES`, `VIDEO_F_CURSOR`, `VIDEO_F_POINTER`, `VIDEO_F_WIDE256`, `VIDEO_F_BANK` (DP_FEATURES's byte 2),
-`VIDEO_F3_PORT`, `VIDEO_F3_SCOLS` (byte 3); SCOLS `VIDEO_SCOLS`, its flags `VIDEO_SC_KEY` and `VIDEO_SC_CMAP`, and
+`VIDEO_F3_SCOLS` (byte 3); SCOLS `VIDEO_SCOLS`, its flags `VIDEO_SC_KEY` and `VIDEO_SC_CMAP`, and
 an entry's fields `VIDEO_SC_X`, `VIDEO_SC_W`, `VIDEO_SC_H`, `VIDEO_SC_Y`, `VIDEO_SC_TEX`, `VIDEO_SC_T0`,
 `VIDEO_SC_T1`, with `VIDEO_SC_SIZE` bytes.
 
@@ -3564,7 +3553,6 @@ choose the same way.
 |---|---|---|
 | **DMA through DP_DATA:** MEM_WRITE and RECT_WRITE (MEM_READ and RECT_READ back), on channel 1 ([transfers](#data-transfers-and-dma)) | **bulk:** a whole frame built in RAM, images, fonts, tiles, textures, a list for [SCOLS](#scaled-columns) | about 20.5 MB/s with WIDE, 10.2 without ([the figures](#transfers)), the CPU free between pieces |
 | **The aperture** ([above](#the-aperture)) | small, scattered or read access to a surface the host holds: a few pixels, a save-under, reading back what is there | about 3 MB/s of CPU stores; a read takes a wait state more |
-| **The pixel ports** (firmware 1.2, [below](#the-pixel-ports)) | a column or a span drawn by the CPU pixel by pixel, through a colormap or not | a store a pixel, the card stepping the address |
 | **The draw commands** ([above](#commands-1)) | drawing on the card: fills, copies, blits, lines, text, scaled columns | the card's own speed, at about 14 µs a command's round trip on the host's side |
 
 - **The crossover is about 100 bytes.** Below it the aperture is quicker, since a transfer costs a command and its
@@ -3576,62 +3564,6 @@ choose the same way.
 - **The card draws what it can.** A fill, a copy or a column list is one command, with no bytes crossing the bus but
   its record.
 
-### The pixel ports ###
-
-*Decided (the owner, 2026-12-21, the OOGS work packet; oo-2 issue 41):* a store to a fixed register writes one pixel
-and steps the address by a preset stride (1, or a row for columns); a store of a texel index is looked up in a
-colormap and the result written; a feature bit in a new DP_FEATURES byte. The video firmware 1.2's feature **PORT**
-(DP_FEATURES's byte 3 bit 0). ***Proposed,*** for the owner to confirm: the registers, their offsets and the rules
-below.
-
-**What they are for:** a column (a ray-cast wall, a scaled sprite's post) or a span drawn by the CPU a pixel at a
-time, where the CPU's work is the texels and the card's is the address. The work packet's estimate is about 15-20
-cycles a column pixel, against 30-40 through the aperture: **an estimate, to be measured on the emulator.**
-
-| Register | What |
-|---|---|
-| PORTSURF (`$3A-$3B`) | the surface the ports write: an I8 surface's handle; 0 none |
-| PORTCM (`$02-$03`) | the colormap: a handle of at least 256 bytes, byte *i* the pixel for index *i*; 0 none |
-| PORTX (`$4C-$4D`), PORTY (`$4E-$4F`) | the next pixel's place in the surface, 16 bits each, unsigned; read, where the port is now |
-| PORTCTL (`$79`) | bit 0 DOWN: each pixel steps PORTY (a column); clear, PORTX (a span). Bits 7-1 reserved, 0 |
-| PORT (`$3C-$3D`) | each byte written, at either offset, is a pixel value |
-| PORTMAP (`$3E-$3F`) | each byte written, at either offset, is an index into PORTCM's colormap |
-
-**How a byte written is drawn:**
-
-1. **Its value:** a byte written to PORT is the pixel; a byte *i* written to PORTMAP gives PORTCM's byte *i*.
-2. **Its place:** it is written at (PORTX, PORTY) of PORTSURF's surface, if that is inside the surface; outside, it
-   is dropped.
-3. **The step:** then PORTY (with DOWN) or PORTX goes up by 1, modulo 65,536, whether the pixel was written or not.
-
-- **So a column** is PORTSURF and DOWN once, then for each column PORTX, PORTY and its texels, one store each; a span
-  is the same with DOWN clear. A column that starts *n* rows above the surface's top starts at PORTY 65,536 − *n*: its
-  first *n* pixels are dropped, and the rest land from row 0, so the host doesn't clip at the top or the bottom.
-- **A 16-bit store writes two pixels,** the low byte's first, as the bus gives them, so a span at stride 1 goes two
-  pixels a store, and PORTMAP turns two indices into two pixels.
-- **What can't be used** drops the write and sets STATUS's **PORTBAD** (bit 5): a PORTSURF that names no handle, a
-  freed one or one that isn't an I8 surface, or, for PORTMAP, a PORTCM that names no handle or one under 256 bytes.
-  PORTBAD clears when PORTSURF or PORTCM is written. A place outside the surface is clipping, not an error: it sets
-  nothing.
-- **The registers act at once,** not at the vertical blank, a 16-bit one when its high byte is written (the card's
-  rule). Many colormaps (a light level each) are many handles, or one handle's 256-byte pieces as handles of their
-  own; the program writes PORTCM between columns.
-- **Order.** The ports' writes reach the card in the bus's order with aperture writes, and the card applies every
-  one it has taken before it takes a command whose doorbell came after it, the aperture's rule: a program draws its
-  columns and then sends the COPY or VSYNC that uses them, with no fence. A port write after a doorbell may land
-  before or after that command runs, so a program doesn't write by the ports into a surface that a command it hasn't
-  had the reply of names.
-- **No MEM_HOST.** The ports write card memory through the card, not through the aperture, so they need no
-  aperture address and work on any I8 surface, held or not, a BANK one or one too large to map. Naming a surface in
-  PORTSURF doesn't hand it to the card or back ([the surface contract](#surfaces-and-the-aperture)).
-- **Speed.** The card takes a port write on every bus cycle the CPU can make one: it posts each into the aperture's
-  write FIFO ([video-card-hw.md](video-card-hw.md#the-aperture-the-read-cache-and-the-write-fifo)), holding /WAIT
-  only while that is full, and the registers answer within the I/O wait state, as every register does.
-- **I8 only, in firmware 1.2.** Other formats (RGB444 with a colormap of words, I4) would be a later firmware's, with
-  a bit of their own; PORTCTL's reserved bits leave room for a stride other than 1.
-- **/RESET and DP_CTRL's RESET** set them to 0, as every register of the card's own: no surface, no colormap, a
-  span, at (0, 0).
-
 ### Scaled columns ###
 
 *Decided (the owner, 2026-12-25, OOGS G5's Q3; oo-2 issue 42):* **one command that reads a whole list of scaled
@@ -3639,7 +3571,7 @@ columns from card memory,** so a frame's walls are one DMA upload of the list an
 a column (about 320 a frame, some 4.5 ms of commands); general for any ray-cast or sprite-scaling game, not shaped
 for one (the owner: "make sure everything we add to OOGS is useful to most games, not just DOOM or Wolf"); the pixel
 rule OOGS G5's; sprite runs (a part of a column only) in the same command; its own feature bit in DP_FEATURES's byte
-3. The video firmware 1.2's feature **SCOLS** (DP_FEATURES's byte 3 bit 1). ***Proposed,*** for the owner to confirm:
+3. The video firmware 1.2's feature **SCOLS** (DP_FEATURES's byte 3 bit 0). ***Proposed,*** for the owner to confirm:
 the command's arguments, the entry's layout, the placement by the host, the clipping, KEY and CMAP, and the reply.
 
 **SCOLS (`$45`)**, its arguments (26 bytes):
@@ -6343,7 +6275,7 @@ own block, as now; the DMA controller has a line of its own, as now.
 | `space=io` | the OO-1's I/O hole: `000-7FF`, 128-byte blocks, module = offset ÷ `$80` | **a changed space:** with `northbridge oo2`, `0000-FFFF`, 4 KB blocks, module = offset ÷ `$1000`; the decoder takes the geometry from the bridge, and the OO-1 kit's file keeps today's |
 | `flash`, `space=rom` | `space=flash` is a name for memory `$F00000-$FFFFFF` (ROM A then ROM B); a chip is 256 KB | **a new space:** `rom`, the CPU card's flash, 21-bit offsets, reached only through the bridge's pages and DMA's FLASH; the flash model's size from its line (two 1 MB halves, even and odd bytes) |
 | `dma ... rev=4` | revision 3, ID `$83` | **a changed model** (an option, so the OO-1 kit keeps revision 3) |
-| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit. `dpvideo`'s `fw=1.1` is [the video firmware](#the-video-cards-firmware) with bitmap 256's WIDE and BANK surfaces (from `oo2/0.15`), and `fw=1.2` the pixel ports and SCOLS (from `oo2/0.18`); without `fw=`, firmware 1.0. `dpsound`'s `fw=1.1` is [the sound firmware](#the-sound-cards-firmware) with long samples (from `oo2/0.18`); without it, 1.0. *Proposed* (oo-2 issues 39 and 51): a `mem=32` on each, the card's memory in MB, since memory and firmware are separate things; without it 8 MB, the frozen kits' |
+| `dpvideo`, `dpsound` | `video` (revision 2) and `sound` (revision 3's byte FIFOs) | **new device types** on the protocol's base; the OO-1's `video` and `sound` stay for its kit. `dpvideo`'s `fw=1.1` is [the video firmware](#the-video-cards-firmware) with bitmap 256's WIDE and BANK surfaces (from `oo2/0.15`), and `fw=1.2` SCOLS (from `oo2/0.18`); without `fw=`, firmware 1.0. `dpsound`'s `fw=1.1` is [the sound firmware](#the-sound-cards-firmware) with long samples (from `oo2/0.18`); without it, 1.0. *Proposed* (oo-2 issues 39 and 51): a `mem=32` on each, the card's memory in MB, since memory and firmware are separate things; without it 8 MB, the frozen kits' |
 | `aperture ... video=` | 64 KB, forwarding to the card's four slots | **changed:** 512 KB flat, on `APBASE`'s run of card memory, a read one wait state |
 | `sd`, `usb`, `console` with `rev=2`; `usb` with `fw=` | the OO-1's cards | **changed models,** chosen by `rev=` (the ID byte's low digit), so the OO-1 kit's lines keep theirs; `usb`'s `fw=1.0`, `fw=1.1` or `fw=1.2` the firmware (without it, the unversioned card of the kits before `oo2/0.11`; `fw=1.2` from `oo2/0.14`) |
 | `serial ... wait=0` | holds one /WAIT unless `wait=` says otherwise | nothing new: the line says 0 (batch 5's 4: /WAIT only back to back, which the model leaves out) |
@@ -6456,7 +6388,7 @@ behaviour kept by an option or a type of its own. Carry: as it is, at its new ad
 | **The RAM** | carry | `ram` lines; the `topram` option on the part under the top megabyte | the decoder's /TOPRAM |
 | **DMA** (`dma_controller.h`, `rev=4`) | change | ID `$84`, its block at `$F88000`; ASPACE and DSPACE (`$n3`, `$nB`): the RAM bit pulls /TOPRAM in that side's top-megabyte cycles, FLASH makes ADDR a 21-bit offset into the flash, read with one wait state, a fly-by from it to a card included (the splash's image, the IIe images); starts no take from the external grant until RDY is released. Carried: the eight channels, the poll, fly-by, WIDE, BURST, AUTO, the mirror on channel 7 | the decoder; the flash |
 | **The device protocol's base** | new | once, for every protocol card ([the device protocol](#the-device-protocol)): the ID byte and the protocol's registers at `+$080-$0BF`; the command ring and its doorbell (DP_CMDHEAD's high byte), the event ring and DP_EVTTAIL, the 16-bit registers' latches; one REPLY a command in order, room kept for it, QUIET and FENCE, LOST; one transfer open at a time through DP_DATA, by the CPU or a DMA grant (bytes, words with WIDE), its /DREQ; DP_ISR and DP_IEN and the card's line; handles chosen by the host and the allocator over the card's memory (DP_MEMSIZE); MEM_HOST and the aperture's surfaces; the common commands (`$00-$1F`) and errors (`$01-$3F`); two firmware slots, FW_BEGIN and FW_COMMIT, the on-trial boot and FELLBACK, the slots kept across a session's power cycle; RESET, FWRESTART and READY (within 250 ms), the front end answering through a restart. A class adds its commands (`$20-$EF`), events, errors (`$40-$7F`), features and its own 128 bytes. Built from `sound_card3`'s front end, which is most of it, with `sound_fw`'s record handling split into a portable part the classes share | the decoder |
-| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now; (firmware 1.1, 2026-12-20 and 21, oo-2 issue 36, `fw=1.1`) bitmap 256's WIDE and BANK surfaces, DP_FEATURES's WIDE256 and BANK; (firmware 1.2, oo-2 issues 41 and 42, `fw=1.2`) the pixel ports and SCOLS, DP_FEATURES's byte 3 PORT and SCOLS; (oo-2 issue 39) 32 MB from kit `oo2/0.18`. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
+| **Video** (`dpvideo`, `aperture`) | change | the OO-1's `VideoCard` drawing code (the compositor, the layers, the sprites, the text layers, the splash's renderer) carried on the base: 8 MB; its registers naming surfaces by handle, latched at vertical blank; the surface formats I1, I4, I8 and RGB444; the draw and rectangle commands (SURF_, RECT_, the `$4x` draws, VSYNC, APPLE_CHARS); a displayed handle's memory kept until no latched register reads it; the 512 KB flat aperture at `APBASE`'s run, a read one wait state, **no cache misses** until the card's RTL gives their pattern ([clock-8mhz.md's question 3](clock-8mhz.md#open-questions)); the Apple II snoop on banks `$00` and `$01` as now; (firmware 1.1, 2026-12-20 and 21, oo-2 issue 36, `fw=1.1`) bitmap 256's WIDE and BANK surfaces, DP_FEATURES's WIDE256 and BANK; (firmware 1.2, oo-2 issue 42, `fw=1.2`) SCOLS, DP_FEATURES's byte 3 SCOLS; (oo-2 issue 39) 32 MB from kit `oo2/0.18`. Not carried: the slots, PADDR/PSTEP, MEMSIZE `$3F` | the base; DMA |
 | **Sound** (`dpsound`) | change | revision 3 moved onto the base: `sound_card3`'s front end becomes the base with ID `$A3`; `sound_fw` keeps the parser, the store's allocator (by handle now), the voice manager, the players, the sequencers, the streams and their decoders, the tone generator and the digital path, and gains **MOD**'s player and mixer (MOD_PLAY, MOD_POSITION, MOD_ENDED); its numbers into the class's ranges, INFO and BOOTSOUND among them; the 6510, the SIDs and the ES5503 unchanged; `memsize=` goes (8 MB; 32 MB from kit `oo2/0.18`, oo-2 issue 51); (firmware 1.1, oo-2 issue 67, `fw=1.1`) a sample of any length played whole, DP_FEATURES's byte 3 LONG | the base |
 | **The OO-AP** (`ooap`) | new | as [its emulator spec](expansion/ooap-emulator-spec.md) has it, on the base: the scalar registers, JOB, UCLOAD, vector memory as handles; its milestones are its own | the base; DMA |
 | **SD** (`sd`, `rev=2`) | change | ID `$72`; DATAW at `$14-$15`; a WIDE grant moves a word through DATA; IDENTIFY's flag bit 2. Carried: the commands, the buffers, FAT mounting, the timing | DMA |

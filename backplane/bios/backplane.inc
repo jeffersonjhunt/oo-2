@@ -33,10 +33,10 @@
 ;   - OO-2 (the multiplier and divider, 2026-12-31, oo-2 issue 74): the north bridge's revision 7 (NB_ID_V7, the
 ;     unit's block at NB + $100-$131 and its values), in the same part, after revision 6's, which kit oo2/0.16 keeps.
 ;     Every name in it is in hw/design.md's text. Nothing is deleted.
-;   - OO-2 (the cards' 32 MB and the video firmware 1.2, 2027-01-01, oo-2 issues 39-42, 51 and 67): the video card's
-;     pixel ports (VIDEO_PORTCM-VIDEO_PORTCTL, VIDEO_PORT_DOWN, VIDEO_ST_PORTBAD), SCOLS and its entry's fields
-;     (VIDEO_SCOLS, VIDEO_SC_*), DP_FEATURES byte 3's VIDEO_F3_PORT and VIDEO_F3_SCOLS, and the sound card's
-;     SOUND_FT2_LONG, in their cards' parts. Every name in it is in hw/design.md's text. Nothing is deleted.
+;   - OO-2 (the cards' 32 MB and the video firmware 1.2, 2027-01-01, oo-2 issues 39, 40, 42, 51 and 67): the video
+;     card's SCOLS and its entry's fields (VIDEO_SCOLS, VIDEO_SC_*), DP_FEATURES byte 3's VIDEO_F3_SCOLS, and the
+;     sound card's SOUND_FT2_LONG, in their cards' parts. No registers are added. Every name in it is in
+;     hw/design.md's text. Nothing is deleted.
 
 ; ---------------------------------------------------------------------------------------------------------------
 ; OO-2 (batch 1): the memory map (hw/design.md, "Memory"). One flat 24-bit map: the CPU's address is the physical
@@ -561,7 +561,6 @@ VIDEO_IEN       = VIDEO + $04          ; VIDEO_IRQ_*
 VIDEO_ISR       = VIDEO + $05          ; pending: write 1s to clear; ISR AND IEN sets DP_ISR's OWN
 VIDEO_LINE      = VIDEO + $06          ; 2 bytes: write the line to interrupt at; read the beam's line
 VIDEO_STATUS    = VIDEO + $08          ; VIDEO_ST_*, and bits 3-0 the last collision's groups
-VIDEO_PORTCM    = VIDEO + $02          ; 2 bytes: the colormap port's colormap, a handle (VIDEO_F3_PORT); issue 41
 VIDEO_SPLASH    = VIDEO + $09          ; the boot splash, from SPLASHSRC's handle
 VIDEO_PAL       = VIDEO + $0A          ; 2 bytes: the palette's handle
 VIDEO_SPRTAB    = VIDEO + $0C          ; 2 bytes: the sprite table's handle
@@ -600,17 +599,12 @@ VIDEO_PTRY      = VIDEO + $34          ;   2 bytes: its Y
 VIDEO_PTRHOTX   = VIDEO + $36          ;   the hotspot in the loaded shape: X
 VIDEO_PTRHOTY   = VIDEO + $37          ;   and Y
 VIDEO_PTRIMG    = VIDEO + $38          ;   2 bytes: the loaded shape's handle (I4, I8, RGB444; to 64x64); 0 the arrow
-VIDEO_PORTSURF  = VIDEO + $3A          ; 2 bytes: the pixel ports' I8 surface, a handle (VIDEO_F3_PORT); issue 41
-VIDEO_PORT      = VIDEO + $3C          ;   2 bytes, write: each byte a pixel at (PORTX, PORTY), then a step
-VIDEO_PORTMAP   = VIDEO + $3E          ;   2 bytes, write: each byte an index into PORTCM's colormap, then a step
 VIDEO_SPRIMG    = VIDEO + $40          ; 2 bytes: the sprite images' handle (an entry's offset x 256 into it)
 VIDEO_SPLASHSRC = VIDEO + $42          ; 2 bytes: the boot splash's image's handle
 VIDEO_APBASE    = VIDEO + $44          ; 2 bytes, read-only: the aperture's run in card memory, 64 KB units
 VIDEO_SCREEN    = VIDEO + $46          ; 2 bytes: the screen mode, an index into the card's list (0 at reset); issue 17
 VIDEO_MODES     = VIDEO + $48          ; 2 bytes, read-only: the entries in the list (0: no list, 640x480 alone)
 VIDEO_MODESEL   = VIDEO + $4A          ; 2 bytes: the entry MODEINFO shows
-VIDEO_PORTX     = VIDEO + $4C          ; 2 bytes: the pixel ports' next X (VIDEO_F3_PORT); issue 41
-VIDEO_PORTY     = VIDEO + $4E          ; 2 bytes: their next Y
 VIDEO_MODEINFO  = VIDEO + $50          ; VIDEO_MI_SIZE bytes, read-only: the entry MODESEL names
 VIDEO_MI_WIDTH  = VIDEO_MODEINFO + $00 ; 2 bytes: the pixels a line shows
 VIDEO_MI_HEIGHT = VIDEO_MODEINFO + $02 ; 2 bytes: the lines a frame shows (the vertical blank's line)
@@ -632,7 +626,6 @@ VIDEO_CURBOT    = VIDEO + $73          ;   its last line in the cell, 0-31
 VIDEO_CURX      = VIDEO + $74          ;   2 bytes: its column
 VIDEO_CURY      = VIDEO + $76          ;   2 bytes: its row
 VIDEO_CURCOL    = VIDEO + $78          ;   its colour with VIDEO_CUR_OWNCOL, a palette index
-VIDEO_PORTCTL   = VIDEO + $79          ; the pixel ports: VIDEO_PORT_DOWN (VIDEO_F3_PORT); issue 41
 VIDEO_ID        = VIDEO + $7F
 VIDEO_ID_V3     = $93                  ; module 9, revision 3: the OO-2's card
 VIDEO_TYPE      = $90                  ; ID's high nibble, the module: the card at any revision
@@ -661,7 +654,6 @@ VIDEO_IRQ_COLLIDE = $04                ; IEN, ISR: sprite collision
 VIDEO_IRQ_ALL   = $07
 VIDEO_ST_VBLANK = $80                  ; STATUS: in vertical blank
 VIDEO_ST_SURFBAD = $40                 ; STATUS: a latched handle or text layer's shape shows nothing
-VIDEO_ST_PORTBAD = $20                 ; STATUS: a pixel port's write dropped, PORTSURF or PORTCM unusable
 VIDEO_SPLASH_ON = $01                  ; SPLASH: play it (clears itself at the end)
 VIDEO_SPR_FULL  = $01                  ; SPRCTL: an entry's byte 3 bit 7 makes that sprite full resolution
 VIDEO_SPRX_FULL = $80                  ; a sprite entry's byte 3 (X high) bit 7: full resolution, 640x480 units
@@ -669,7 +661,6 @@ VIDEO_CUR_SHOW  = $01                  ; CURCTL: the cursor shown
 VIDEO_CUR_L1    = $02                  ; CURCTL: on layer 1 (else layer 0)
 VIDEO_CUR_OWNCOL = $04                 ; CURCTL: drawn in CURCOL (else the cell's colours swapped)
 VIDEO_PTR_SHOW  = $01                  ; PTRCTL: the pointer shown
-VIDEO_PORT_DOWN = $01                  ; PORTCTL: each pixel steps PORTY (a column); else PORTX (a span)
 VIDEO_VMODE_NATIVE = 0                 ; VMODE: the card's own layers and sprites
 VIDEO_VMODE_SNES = 1                   ; VMODE: the SNES mode, reserved (DP_FEATURES's VIDEO_F_SNES)
 VIDEO_APBASE_PAGED = $FFFF             ; APBASE on a card that maps the aperture by pages
@@ -723,8 +714,7 @@ VIDEO_F_CURSOR  = $10                  ;   the text cursor, VIDEO_CURCTL-VIDEO_C
 VIDEO_F_POINTER = $20                  ;   the mouse pointer, VIDEO_PTRCTL-VIDEO_PTRIMG; oo-2 issue 29
 VIDEO_F_WIDE256 = $40                  ;   bitmap 256's WIDE, CONFIG's VIDEO_WIDE (firmware 1.1); oo-2 issue 36
 VIDEO_F_BANK    = $80                  ;   BANK surfaces, DP_MA_BANK (firmware 1.1); oo-2 issue 36
-VIDEO_F3_PORT   = $01                  ; DP_FEATURES byte 3: the pixel ports (firmware 1.2); oo-2 issue 41
-VIDEO_F3_SCOLS  = $02                  ;   SCOLS, the scaled-column list (firmware 1.2); oo-2 issue 42
+VIDEO_F3_SCOLS  = $01                  ; DP_FEATURES byte 3: SCOLS, the scaled-column list (firmware 1.2); issue 42
 
 ; Bank 0's low RAM and system area, and who has them: the OO-2 BIOS keeps all of its RAM in the system area
 ; ($00F800-$00FFFF, BANK0_SYS): its direct page at $00F800, its code, buffers and stack, the IRQ table at IVBASE
