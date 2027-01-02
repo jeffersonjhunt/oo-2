@@ -387,7 +387,7 @@ Stage 10, the sound card's, in `diag7.s` (page 7), and its tones in stage 14.
 | Test | What it checks |
 |---|---|
 | P1-P4, P6 | the protocol's common checks, as stage 9's ([the protocol cards](#the-protocol-cards)): the registers, READY, IDENTIFY, MEM_INFO and 4 KB written by DMA (channel 4, WIDE where the card says), its CRC-32 and read back, the event line |
-| P5 | SELFTEST of every part; a part failing is named (`SOUND_T_STORE` the 8 MB store, `SOUND_T_WAVE` the ES5503's wave RAM, `SOUND_T_SIDS` the SIDs, `SOUND_T_CODEC` the codec's loop); and the card must have tested all four (its tested mask holds them), or P5 fails with the mask |
+| P5 | SELFTEST of every part; a part failing is named (`SOUND_T_STORE` the store, `SOUND_T_WAVE` the ES5503's wave RAM, `SOUND_T_SIDS` the SIDs, `SOUND_T_CODEC` the codec's loop); and the card must have tested all four (its tested mask holds them), or P5 fails with the mask |
 | S1 | a short stream's rate: 200 ms of 48 kHz 16-bit mono silence (9,600 frames, 19,200 bytes from stage 8's RAM) by STREAM_OPEN (a 64 KB ring), STREAM_DATA fed by DMA channel 4 (WIDE), XFERDONE, then STREAM_END, which starts it. The native cycles from STREAM_END's REPLY to STREAM_ENDED, by the timebase, against 200 ms at `HZ`; and STREAM_ENDED's frames all 9,600. Then STREAM_CLOSE |
 | P7 | FREEALL and CTRL's RESET |
 

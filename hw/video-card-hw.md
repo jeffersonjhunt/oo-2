@@ -29,7 +29,7 @@ its 14):** that reading, and the LFE5U-45F planned for the OO-2's card ([below](
 | FPGA | Lattice ECP5 **LFE5U-25F-6BG256C**, on a Muse Lab **iCESugar-Pro** module (DDR2 SODIMM-200, 106 user I/O) | the protocol's front end, a draw engine and a soft processor added; the splash ROM gone |
 | Card | The module in a socket on an **OO carrier**: the 98-contact edge, level shifters, clocks, DVI and VGA. A chip-down card with the same parts is the alternative | /TOPRAM an input; both polls on D9 |
 | Toolchain | Yosys, nextpnr-ecp5 and Project Trellis, all open; Verilator checks the RTL against the emulator's golden frames | none |
-| Card memory | **SDRAM** (decided, the owner, 2026-11-20): the module's IS42S16160B, 32 MB, 16 bits, at 100.7 MHz. Software sees **8 MB** (DP_MEMSIZE 128; the kickoff's 13d) | named by handles; the OO-1's frozen layout gone |
+| Card memory | **SDRAM** (decided, the owner, 2026-11-20): the module's IS42S16160B, 32 MB, 16 bits, at 100.7 MHz. Software sees **all 32 MB** (DP_MEMSIZE 512; the owner, 2026-12-21, oo-2 issue 39; the kickoff's 13d had 8 MB) | named by handles; the OO-1's frozen layout gone |
 | CPU access | **The 512 KB aperture** at `$F00000`, one run of card memory from APBASE, through **a read cache in block RAM** (decided 2026-11-27) and **a combining write FIFO** | one built-in wait state on every read (batch 2); the four slots gone |
 | Data | **The protocol's transfers** through DP_DATA, by DMA on channel 1, a word a cycle | the port (PADDR, PDATA, PSTEP) gone |
 | Bandwidth | About 170 MB/s from the SDRAM: **about 335 fetches of 16 bytes a line** | the interleave's 227 gone |
@@ -56,8 +56,10 @@ These are the demands that size the parts, from design.md's Video and the bus.
 - **Scan out 640×480 at 60 Hz** (25.175 MHz): two layers, 64 sprites (32 a line, either size), the palette, read from
   card memory through the handles the registers latched; the Apple modes with NTSC artifact colour.
 - **Play the boot splash** from a handle in card memory, with the running-sum blur and the zoom.
-- **Run the protocol's commands and the draw commands** (fill, copy, blit, line, text, the rectangle transfers):
-  a small processor for the protocol and a draw engine in logic beside it.
+- **Run the protocol's commands and the draw commands** (fill, copy, blit, line, text, the rectangle transfers, and
+  firmware 1.2's scaled-column list, SCOLS): a small processor for the protocol and a draw engine in logic beside it.
+- **Take the pixel ports' writes** (firmware 1.2): a store to PORT or PORTMAP posted like an aperture write, the
+  colormap looked up and the address stepped on the card ([design.md, "The pixel ports"](design.md#the-pixel-ports)).
 - **Keep the front end answering through a firmware restart** ([below](#the-firmware-on-an-fpga)).
 
 ## Card memory: SDRAM
@@ -65,8 +67,9 @@ These are the demands that size the parts, from design.md's Video and the bus.
 ### The choice
 
 **Decided (the owner, 2026-11-20): SDRAM,** which replaced a two-SRAM plan of the same day. The kickoff's 8 MB (13d)
-fits it: one 32 MB part holds the design's 8 MB, the card's own needs included ([design.md, "Card memory and
-surfaces"](design.md#card-memory-and-surfaces)), with room to spare that nothing relies on.
+fitted it with room to spare; since the owner's decision of 2026-12-21 (oo-2 issue 39, "just push it to 32mb") the
+design uses the whole 32 MB part, the card's own needs included ([design.md, "Card memory and
+surfaces"](design.md#card-memory-and-surfaces)). A chip-down card, or any other build, needs at least 32 MB.
 
 | Kind | Example | For | Against | Verdict |
 | --- | --- | --- | --- | --- |
@@ -83,13 +86,14 @@ surfaces"](design.md#card-memory-and-surfaces)), with room to spare that nothing
   The module's speed grade and its routing are to check at 100 MHz on the bench ([the prototype](#the-prototype)); at
   50 MHz the bandwidth below halves, and two direct 640 layers would no longer fit.
 - **Refresh:** 8,192 rows every 64 ms, one AUTO REFRESH every 7.8 µs, about four a scan line.
-- **What software sees: 8 MB** (DP_MEMSIZE 128), named by handles. The card keeps a table from handle to place; a
-  handle is one run of card memory (a surface's rows end to end at its pitch), which keeps the scan-out's and the
-  draw engine's address arithmetic to one base and one pitch.
-- **The card's own needs come out of the 8 MB** (design.md's rule): the Apple II modes' copy of banks `$00`-`$01`
+- **What software sees: 32 MB** (DP_MEMSIZE 512; 8 MB, DP_MEMSIZE 128, until oo-2 issue 39), named by handles. The card
+  keeps a table from handle to place; a handle is one run of card memory (a surface's rows end to end at its pitch),
+  which keeps the scan-out's and the draw engine's address arithmetic to one base and one pitch.
+- **The card's own needs come out of the 32 MB** (design.md's rule): the Apple II modes' copy of banks `$00`-`$01`
   and their character set (about 140 KB), and whatever scan-out and the draw engine keep; MEM_INFO reports what is
-  left. **The chip's other 24 MB is spare:** no part of the design counts on it (decided, the owner, 2026-12-10). A
-  later feature that wants more card memory (a SNES mode's, a larger screen) is a change to the spec first.
+  left. *Changed (the owner, 2026-12-21, oo-2 issue 39):* until then the chip's other 24 MB was spare, with no part of
+  the design counting on it (the owner, 2026-12-10). The bandwidth is the same either way: more memory is more room,
+  not more fetches.
 - **No fixed layout:** the OO-1's frozen layout (OODOS's `$000000-$03FFFF`, Apple II mode's `$1C0000-$1FFFFF`) goes;
   the card places handles as it likes, and may move one between frames (design.md).
 
@@ -333,7 +337,7 @@ its bandwidth; 640×480 stays the default.
 | ADV7123 | 330 MHz | never the limit |
 | ECP5-25F | about 150 MHz in a pixel pipeline; no SERDES | 1080p with a 2-pixel pipeline |
 | SDRAM, 16 bits | about 170 MB/s | **the first limit:** 8-bit layers to 1280×1024, 16-bit to 720p |
-| SDRAM, size | 32 MB fitted, the design's 8 MB used | double-buffered 1080p at 16 bits, if a later card's spec takes more |
+| SDRAM, size | 32 MB fitted, all of it the design's (oo-2 issue 39) | double-buffered 1080p at 16 bits |
 | The bus | about 10.2 MB/s by DMA, 20.5 with words | the CPU can't fill a large screen: higher resolutions need the card to draw for itself |
 
 - **More bandwidth, later:** a chip-down card with two SDRAMs on 32 bits (about 300 MB/s or more).
@@ -419,7 +423,8 @@ sets of bus parts and five carrier boards: **about $280-340.**
 
 1. **The card's form:** the module on the OO carrier as the card itself (proposed), or the carrier only for the
    prototype and a chip-down card after?
-2. **What software sees:** closed by the kickoff's 13d: 8 MB, DP_MEMSIZE 128.
+2. **What software sees:** closed by the kickoff's 13d: 8 MB, DP_MEMSIZE 128; since the owner's decision of
+   2026-12-21 (oo-2 issue 39), 32 MB, DP_MEMSIZE 512.
 3. **The front end through a reconfiguration:** closed by batch 4's 15 (decided 2026-12-02): FWRESTART restarts only
    the soft core, and a new bitstream loads at power-on.
 4. **The part's size:** closed by batch 4's 14 (decided 2026-12-02): the pin-compatible 45F for the OO-2's card.
