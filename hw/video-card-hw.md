@@ -58,8 +58,6 @@ These are the demands that size the parts, from design.md's Video and the bus.
 - **Play the boot splash** from a handle in card memory, with the running-sum blur and the zoom.
 - **Run the protocol's commands and the draw commands** (fill, copy, blit, line, text, the rectangle transfers, and
   firmware 1.2's scaled-column list, SCOLS): a small processor for the protocol and a draw engine in logic beside it.
-- **Take the pixel ports' writes** (firmware 1.2): a store to PORT or PORTMAP posted like an aperture write, the
-  colormap looked up and the address stepped on the card ([design.md, "The pixel ports"](design.md#the-pixel-ports)).
 - **Keep the front end answering through a firmware restart** ([below](#the-firmware-on-an-fpga)).
 
 ## Card memory: SDRAM
